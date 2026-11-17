@@ -1,5 +1,5 @@
 import { MoreHorizontal, Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DEMO_NOW } from '../../mock/demoToday'
 import { useStore } from '../../mock/store'
 import type { Dependency, Task } from '../../mock/types'
@@ -34,8 +34,8 @@ export function TaskListPage() {
   const list = useMemo(() => buildList(ctx, url.filters, url.q, url.nhom), [ctx, url.filters, url.q, url.nhom])
   const pinned = useMemo(() => pinnedCounts(ctx), [ctx])
 
-  // R-115: nhớ kiểu xem + lọc dùng gần nhất trong phiên (không kèm việc đang mở).
-  useEffect(() => {
+  // R-115: nhớ kiểu xem + lọc dùng gần nhất trong phiên (không kèm việc đang mở). Layout effect để ghi xong trước khi người dùng kịp bấm đi chỗ khác.
+  useLayoutEffect(() => {
     const p = new URLSearchParams(window.location.search)
     p.delete('viec')
     p.delete('tab')
