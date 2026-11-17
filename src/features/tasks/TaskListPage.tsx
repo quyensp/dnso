@@ -1,0 +1,100 @@
+import { MoreHorizontal, Plus } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { DEMO_NOW } from '../../mock/demoToday'
+import { useStore } from '../../mock/store'
+import type { Dependency, Task } from '../../mock/types'
+import { Button } from '../../shared/ui/Button'
+import { Popover } from '../../shared/ui/Popover'
+import { useToast } from '../../shared/ui/Toast'
+import type { NewRelation } from './components/DependencyAdder'
+import { TaskTable } from './components/TaskTable'
+import { TaskToolbar, type ExtraColumn } from './components/TaskToolbar'
+import { DISABLED_TIP } from './labels'
+import { NewTaskModal } from './NewTaskModal'
+import { buildList, makeCtx, matchesFilters, pinnedCounts } from './selectors'
+import { TaskDetailPanel } from './TaskDetailPanel'
+import { useTaskUrlState } from './useTaskUrlState'
+
+/** SCR-P-TASK-001. Danh sách luôn mounted; panel là overlay anh em (R-15). */
+export function TaskListPage() {
+  const { tasks, dependencies } = useStore()
+  const url = useTaskUrlState()
+  const toast = useToast()
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [extra, setExtra] = useState<ExtraColumn[]>([])
+  const [newOpen, setNewOpen] = useState(false)
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+
+  const ctx = useMemo(() => makeCtx(tasks, dependencies), [tasks, dependencies])
+  const list = useMemo(() => buildList(ctx, url.filters, url.q, url.nhom), [ctx, url.filters, url.q, url.nhom])
+  const pinned = useMemo(() => pinnedCounts(ctx), [ctx])
+
+  // R-15: đổi q/loc/nhom thì cuộn danh sách về đầu.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 })
+  }, [url.q, url.loc, url.nhom])
+
+  // R-73: sau khi tạo, tô sáng nếu khớp lọc, ngược lại báo trong toast và không xoá lọc.
+  const onCreated = (task: Task, rels: NewRelation[]) => {
+    const nextDeps: Dependency[] = rels.map((r, i) => ({
+      ...r,
+      id: `D-new-${i}`,
+      since: DEMO_NOW,
+      checkpointSatisfied: r.type === 'MOC' ? false : undefined,
+    }))
+    const nextCtx = makeCtx([...tasks, task], [...dependencies, ...nextDeps])
+    const visible = matchesFilters(task, url.filters, url.q, nextCtx)
+    toast({
+      title: `Đã giao việc ${task.id}`,
+      detail: visible ? undefined : 'Không hiện trong danh sách vì bộ lọc đang bật',
+      action: { label: 'Xem việc', onClick: () => url.openTask(task.id) },
+    })
+    if (visible) {
+      setHighlightId(task.id)
+      window.setTimeout(() => setHighlightId(null), 3000)
+    }
+  }
+
+  useEffect(() => {
+    if (!highlightId) return
+    scrollRef.current?.querySelector(`[data-task-id="${highlightId}"]`)?.scrollIntoView({ block: 'center' })
+  }, [highlightId])
+
+  return (
+    <div className="relative flex h-full flex-col bg-slate-50">
+      <div className="flex shrink-0 items-center gap-2 bg-white px-3 pb-1 pt-3 md:px-5">
+        <h1 className="mr-auto text-xl font-bold">Giao việc</h1>
+        <Button variant="primary" onClick={() => setNewOpen(true)}>
+          <Plus size={16} /> Giao việc mới
+        </Button>
+        <Popover
+          align="right"
+          width={220}
+          trigger={({ toggle }) => (
+            <Button aria-label="Thêm" onClick={toggle}>
+              <MoreHorizontal size={16} /> Thêm
+            </Button>
+          )}
+        >
+          {() => (
+            <ul>
+              {['Nhập từ Excel', 'Kết nối trợ lý AI'].map((x) => (
+                <li key={x}>
+                  <button type="button" disabled title={DISABLED_TIP} className="w-full cursor-not-allowed rounded px-2 py-1.5 text-left text-sm text-slate-400">
+                    {x}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Popover>
+      </div>
+      <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} matchCount={list.matchCount} />
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
+        <TaskTable groups={list.groups} ctx={ctx} extra={extra} url={url} active={list.active} highlightId={highlightId} />
+      </div>
+      {url.viec && <TaskDetailPanel url={url} />}
+      {newOpen && <NewTaskModal onClose={() => setNewOpen(false)} onCreated={onCreated} />}
+    </div>
+  )
+}

@@ -1,0 +1,23 @@
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { TaskListPage } from '../features/tasks/TaskListPage'
+import { AppShell } from './AppShell'
+import { PlaceholderPage } from './PlaceholderPage'
+
+/** R-33: route lạ → trang "Chưa có trong bản demo" với tên mục. */
+function UnknownRoute() {
+  const { pathname } = useLocation()
+  return <Navigate to={`/chua-co?muc=${encodeURIComponent(pathname.replace(/^\//, ''))}`} replace />
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route path="/" element={<Navigate to="/giao-viec" replace />} />
+        <Route path="/giao-viec" element={<TaskListPage />} />
+        <Route path="/chua-co" element={<PlaceholderPage />} />
+        <Route path="*" element={<UnknownRoute />} />
+      </Route>
+    </Routes>
+  )
+}

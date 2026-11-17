@@ -1,0 +1,191 @@
+import { DEMO_NOW, ME } from '../../mock/demoToday'
+import { personName } from '../../mock/directory'
+import { projects } from '../../mock/projects'
+import type { Dependency, StatusCode, Task } from '../../mock/types'
+import { isBefore, normalize } from '../../shared/format'
+import { blockedByOf, blockingOutOf, isClosed, toTaskMap, type TaskMap } from './rules'
+
+export type Scope = 'all' | 'own' | 'assigned' | 'follow' | 'approve'
+export type Flag = 'overdue' | 'blocked' | 'blocking'
+
+export interface Filters {
+  scope: Scope
+  statuses: StatusCode[]
+  flags: Flag[]
+}
+
+export const EMPTY_FILTERS: Filters = { scope: 'all', statuses: [], flags: [] }
+
+export const SCOPE_LABELS: Record<Scope, string> = {
+  all: 'Tất cả',
+  own: 'Tôi phụ trách',
+  assigned: 'Việc tôi giao',
+  follow: 'Tôi theo dõi',
+  approve: 'Chờ tôi duyệt',
+}
+
+export const FLAG_LABELS: Record<Flag, string> = {
+  overdue: 'Quá hạn',
+  blocked: 'Bị chặn',
+  blocking: 'Đang chặn',
+}
+
+const SCOPES = Object.keys(SCOPE_LABELS) as Scope[]
+const FLAGS = Object.keys(FLAG_LABELS) as Flag[]
+const STATUSES: StatusCode[] = ['MOI', 'DANG_LAM', 'CHO_DUYET', 'HOAN_THANH', 'DA_HUY']
+
+/** `loc` trên URL: danh sách token cách nhau dấu phẩy, ví dụ `scope:approve,st:MOI,flag:blocked`. */
+export function parseLoc(loc: string | null): Filters {
+  const f: Filters = { scope: 'all', statuses: [], flags: [] }
+  for (const token of (loc ?? '').split(',')) {
+    const [k, v] = token.split(':')
+    if (k === 'scope' && SCOPES.includes(v as Scope)) f.scope = v as Scope
+    else if (k === 'st' && STATUSES.includes(v as StatusCode) && !f.statuses.includes(v as StatusCode)) f.statuses.push(v as StatusCode)
+    else if (k === 'flag' && FLAGS.includes(v as Flag) && !f.flags.includes(v as Flag)) f.flags.push(v as Flag)
+  }
+  return f
+}
+
+export function serializeLoc(f: Filters): string {
+  const tokens: string[] = []
+  if (f.scope !== 'all') tokens.push(`scope:${f.scope}`)
+  for (const s of f.statuses) tokens.push(`st:${s}`)
+  for (const fl of f.flags) tokens.push(`flag:${fl}`)
+  return tokens.join(',')
+}
+
+export const countFilters = (f: Filters): number => (f.scope !== 'all' ? 1 : 0) + f.statuses.length + f.flags.length
+
+/** R-25 */
+export const isOverdue = (t: Task): boolean => !isClosed(t.status) && isBefore(t.due, DEMO_NOW)
+
+export interface DataCtx {
+  tasks: Task[]
+  deps: Dependency[]
+  byId: TaskMap
+}
+
+export const makeCtx = (tasks: Task[], deps: Dependency[]): DataCtx => ({ tasks, deps, byId: toTaskMap(tasks) })
+
+export function matchesScope(t: Task, scope: Scope): boolean {
+  switch (scope) {
+    case 'own':
+      return t.ownerId === ME
+    case 'assigned':
+      return t.assignerId === ME && t.ownerId !== ME
+    case 'follow':
+      return t.followerIds.includes(ME)
+    case 'approve':
+      return t.status === 'CHO_DUYET' && t.approverId === ME
+    default:
+      return true
+  }
+}
+
+export function taskFlags(t: Task, ctx: DataCtx) {
+  return {
+    overdue: isOverdue(t),
+    blocked: blockedByOf(t.id, ctx.deps, ctx.byId).length > 0,
+    blocking: blockingOutOf(t.id, ctx.deps, ctx.byId).length > 0,
+  }
+}
+
+/** R-26 */
+export function matchesQuery(t: Task, q: string): boolean {
+  const n = normalize(q.trim())
+  if (!n) return true
+  return normalize(t.name).includes(n) || normalize(t.id).includes(n)
+}
+
+export function matchesFilters(t: Task, f: Filters, q: string, ctx: DataCtx): boolean {
+  if (!matchesScope(t, f.scope)) return false
+  if (f.statuses.length && !f.statuses.includes(t.status)) return false
+  if (f.flags.length) {
+    const flags = taskFlags(t, ctx)
+    if (!f.flags.every((fl) => flags[fl])) return false
+  }
+  return matchesQuery(t, q)
+}
+
+export function pinnedCounts(ctx: DataCtx) {
+  return {
+    approve: ctx.tasks.filter((t) => matchesScope(t, 'approve')).length,
+    blocked: ctx.tasks.filter((t) => taskFlags(t, ctx).blocked).length,
+  }
+}
+
+/** Sắp xếp mặc định: Quá hạn trước, rồi Hạn tăng dần. */
+export function compareTasks(a: Task, b: Task): number {
+  const oa = isOverdue(a) ? 0 : 1
+  const ob = isOverdue(b) ? 0 : 1
+  if (oa !== ob) return oa - ob
+  const da = new Date(a.due).getTime()
+  const db = new Date(b.due).getTime()
+  if (da !== db) return da - db
+  return a.id.localeCompare(b.id)
+}
+
+export interface Row {
+  task: Task
+  /** Hàng mẹ không khớp lọc, chỉ hiện làm ngữ cảnh cho việc nhỏ khớp. */
+  muted: boolean
+  children: Row[]
+}
+
+export interface Group {
+  id: string
+  title: string
+  rows: Row[]
+  emptyLabel?: string
+}
+
+export type GroupMode = 'du-an' | 'khong'
+
+export function buildList(ctx: DataCtx, f: Filters, q: string, mode: GroupMode) {
+  const active = countFilters(f) > 0 || q.trim().length > 0
+  const matches = new Set(ctx.tasks.filter((t) => matchesFilters(t, f, q, ctx)).map((t) => t.id))
+  const roots: Row[] = []
+  for (const t of [...ctx.tasks].filter((x) => !x.parentId).sort(compareTasks)) {
+    const subs = ctx.tasks.filter((x) => x.parentId === t.id).sort(compareTasks)
+    const children = (active ? subs.filter((s) => matches.has(s.id)) : subs).map((s) => ({
+      task: s,
+      muted: false,
+      children: [],
+    }))
+    const selfMatch = matches.has(t.id)
+    if (!active || selfMatch || children.length > 0) {
+      roots.push({ task: t, muted: active && !selfMatch, children })
+    }
+  }
+  const matchCount = matches.size
+  if (mode === 'khong') {
+    return { groups: [{ id: 'all', title: '', rows: roots }] as Group[], matchCount, active }
+  }
+  const groups: Group[] = projects.map((p) => ({
+    id: p.id,
+    title: p.name,
+    rows: roots.filter((r) => r.task.projectId === p.id),
+    emptyLabel: 'Chưa có việc',
+  }))
+  groups.push({
+    id: 'none',
+    title: 'Không thuộc dự án',
+    rows: roots.filter((r) => !r.task.projectId),
+  })
+  return { groups: groups.filter((g) => g.rows.length > 0 || !active), matchCount, active }
+}
+
+/** R-07: ô Phụ thuộc trong danh sách. */
+export function dependencyCell(t: Task, ctx: DataCtx): string[] {
+  const waits = blockedByOf(t.id, ctx.deps, ctx.byId)
+  const blocks = blockingOutOf(t.id, ctx.deps, ctx.byId)
+  const out: string[] = []
+  if (waits.length === 1) {
+    const a = ctx.byId.get(waits[0].blockerId)
+    out.push(`⏳ Chờ ${personName(a?.ownerId)}`)
+  } else if (waits.length >= 2) {
+    out.push(`⏳ Chờ ${waits.length} việc`)
+  }
+  if (blocks.length > 0) out.push(`⛔ Chặn ${blocks.length} việc`)
+  return out
+}

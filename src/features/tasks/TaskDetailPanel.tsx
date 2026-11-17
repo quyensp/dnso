@@ -1,0 +1,180 @@
+import { ArrowLeft, CheckCircle2, Maximize2, Minimize2, Plus, Undo2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ME } from '../../mock/demoToday'
+import { personName, projectById } from '../../mock/directory'
+import { useDispatch, useLookups } from '../../mock/store'
+import type { Task } from '../../mock/types'
+import { useIsMobile } from '../../shared/useMediaQuery'
+import { Button } from '../../shared/ui/Button'
+import { Drawer } from '../../shared/ui/Drawer'
+import { ChecklistSection } from './components/ChecklistSection'
+import { DependencyPanel } from './components/DependencyPanel'
+import { TaskDiscussion } from './components/TaskDiscussion'
+import { TaskDocs } from './components/TaskDocs'
+import { TaskPropertyBar } from './components/TaskPropertyBar'
+import { TaskResult } from './components/TaskResult'
+import type { TaskUrlState } from './useTaskUrlState'
+
+function ApproveBlock({ task }: { task: Task }) {
+  const dispatch = useDispatch()
+  const [note, setNote] = useState('')
+  if (task.status !== 'CHO_DUYET') return null
+  if (task.approverId !== ME) {
+    return <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Chờ {personName(task.approverId)} duyệt</p>
+  }
+  return (
+    <section aria-label="Duyệt" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+      <h3 className="text-sm font-semibold text-amber-900">Việc này đang chờ bạn duyệt</h3>
+      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Ghi chú khi trả lại (tuỳ chọn)" aria-label="Ghi chú khi trả lại" className="w-full rounded border border-amber-200 bg-white p-2 text-sm" />
+      <div className="flex gap-2">
+        <Button variant="primary" size="sm" onClick={() => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { status: 'HOAN_THANH' } })}>
+          <CheckCircle2 size={14} /> Duyệt
+        </Button>
+        <Button size="sm" onClick={() => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { status: 'DANG_LAM' } })}>
+          <Undo2 size={14} /> Trả lại
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+function Description({ task }: { task: Task }) {
+  const dispatch = useDispatch()
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(task.description)
+  const save = () => {
+    dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { description: draft.trim() } })
+    setEditing(false)
+  }
+  if (editing) {
+    return (
+      <section aria-label="Mô tả" className="space-y-2">
+        <h3 className="text-sm font-semibold text-slate-800">Mô tả</h3>
+        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={4} aria-label="Mô tả" className="w-full rounded border border-slate-300 p-2 text-sm" />
+        <div className="flex gap-2">
+          <Button size="sm" variant="primary" onClick={save}>Lưu</Button>
+          <Button size="sm" onClick={() => { setDraft(task.description); setEditing(false) }}>Huỷ</Button>
+        </div>
+      </section>
+    )
+  }
+  if (!task.description) {
+    return (
+      <Button size="sm" onClick={() => { setDraft(''); setEditing(true) }}>
+        <Plus size={14} /> Thêm mô tả
+      </Button>
+    )
+  }
+  return (
+    <section aria-label="Mô tả" className="space-y-1">
+      <h3 className="text-sm font-semibold text-slate-800">Mô tả</h3>
+      <p className={`text-sm text-slate-700 ${open ? '' : 'line-clamp-2'}`}>{task.description}</p>
+      <div className="flex gap-3 text-xs">
+        <button type="button" className="text-indigo-700 underline" onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem thêm'}</button>
+        <button type="button" className="text-slate-600 underline" onClick={() => { setDraft(task.description); setEditing(true) }}>Sửa</button>
+      </div>
+    </section>
+  )
+}
+
+/** SCR-P-TASK-002. Overlay anh em của danh sách (R-15). */
+export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
+  const { taskById } = useLookups()
+  const mobile = useIsMobile()
+  const [expanded, setExpanded] = useState(false)
+  const [tab, setTab] = useState<'detail' | 'chat'>('detail')
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const id = url.viec ?? ''
+  const task = taskById.get(id)
+  const prev = url.previous ? taskById.get(url.previous) : undefined
+
+  const [tabFor, setTabFor] = useState(id)
+  if (tabFor !== id) {
+    setTabFor(id)
+    setTab('detail')
+  }
+
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 })
+  }, [id])
+
+  const toolbar = (
+    <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
+      {url.previous && (
+        <button type="button" onClick={url.goBack} className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-indigo-700 hover:underline">
+          <ArrowLeft size={15} className="shrink-0" />
+          <span className="truncate">Quay lại {url.previous}{prev ? ` · ${prev.name}` : ''}</span>
+        </button>
+      )}
+      <span className="ml-auto flex shrink-0 gap-1">
+        {!mobile && (
+          <button type="button" aria-label={expanded ? 'Thu nhỏ' : 'Mở rộng'} title={expanded ? 'Thu nhỏ' : 'Mở rộng'} onClick={() => setExpanded(!expanded)} className="rounded p-1.5 text-slate-600 hover:bg-slate-100">
+            {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          </button>
+        )}
+        <button type="button" aria-label="Đóng" onClick={url.closePanel} className="rounded p-1.5 text-slate-600 hover:bg-slate-100">
+          <X size={18} />
+        </button>
+      </span>
+    </div>
+  )
+
+  if (!task) {
+    return (
+      <Drawer expanded={expanded} onClose={url.closePanel}>
+        {toolbar}
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+          <p className="text-base font-semibold">Không tìm thấy việc {id}</p>
+          <Button variant="primary" onClick={url.closePanel}>Đóng</Button>
+        </div>
+      </Drawer>
+    )
+  }
+
+  const parent = task.parentId ? taskById.get(task.parentId) : undefined
+  const project = task.projectId ? projectById.get(task.projectId) : undefined
+
+  return (
+    <Drawer expanded={expanded} onClose={url.closePanel}>
+      {toolbar}
+      {mobile && (
+        <div role="tablist" className="flex border-b border-slate-200">
+          {([['detail', 'Chi tiết'], ['chat', 'Trao đổi']] as const).map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)} className={`flex-1 py-2 text-sm font-medium ${tab === k ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-500'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="px-4 pb-2 pt-3">
+          <p className="text-xs text-slate-500">
+            {task.id}
+            {project ? ` · ${project.name}` : ' · Không thuộc dự án'}
+          </p>
+          <h2 className="text-lg font-semibold leading-snug">{task.name}</h2>
+          {parent && (
+            <button type="button" onClick={() => url.openTask(parent.id, true)} className="mt-1 text-xs text-indigo-700 hover:underline">
+              Việc nhỏ của {parent.id} · {parent.name}
+            </button>
+          )}
+        </div>
+        <TaskPropertyBar task={task} />
+        <div key={task.id} className="space-y-4 px-4 py-4">
+          {(!mobile || tab === 'detail') && (
+            <>
+              <ApproveBlock task={task} />
+              <TaskResult task={task} />
+              <DependencyPanel task={task} url={url} />
+              <ChecklistSection task={task} url={url} />
+              <TaskDocs task={task} />
+              <Description task={task} />
+            </>
+          )}
+          {(!mobile || tab === 'chat') && <TaskDiscussion task={task} />}
+        </div>
+      </div>
+    </Drawer>
+  )
+}

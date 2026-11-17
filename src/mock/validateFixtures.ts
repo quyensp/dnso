@@ -1,0 +1,103 @@
+import { findCycle } from '../features/tasks/rules'
+import { DEMO_NOW } from './demoToday'
+import { baselineDependencies } from './dependencies'
+import { baselineDocs, baselineTaskDocs } from './docs'
+import { messages } from './messages'
+import { people } from './people'
+import { projects } from './projects'
+import { baselineTasks } from './tasks'
+import { units } from './units'
+
+/** Kiểm 8 invariant của mục 5 trong UI Outline. Trả về danh sách vi phạm (rỗng = sạch). */
+export function validateFixtures(): string[] {
+  const errors: string[] = []
+  const fail = (n: number, msg: string) => errors.push(`INV-${n}: ${msg}`)
+
+  // 1. ID tồn tại, không trùng
+  const groups: Record<string, string[]> = {
+    units: units.map((x) => x.id),
+    people: people.map((x) => x.id),
+    projects: projects.map((x) => x.id),
+    tasks: baselineTasks.map((x) => x.id),
+    dependencies: baselineDependencies.map((x) => x.id),
+    docs: baselineDocs.map((x) => x.id),
+    messages: messages.map((x) => x.id),
+  }
+  for (const [name, ids] of Object.entries(groups)) {
+    if (new Set(ids).size !== ids.length) fail(1, `ID trùng trong ${name}`)
+  }
+  const has = (name: string, id: string | undefined) => !id || groups[name].includes(id)
+  for (const p of people) if (!has('units', p.unitId)) fail(1, `${p.id}.unitId=${p.unitId}`)
+  for (const p of projects) if (!has('people', p.ownerId)) fail(1, `${p.id}.ownerId`)
+  for (const t of baselineTasks) {
+    if (!has('projects', t.projectId)) fail(1, `${t.id}.projectId`)
+    if (!has('tasks', t.parentId)) fail(1, `${t.id}.parentId`)
+    for (const id of [t.ownerId, t.assignerId, t.approverId, ...t.followerIds]) {
+      if (!has('people', id)) fail(1, `${t.id} trỏ người ${id}`)
+    }
+  }
+  for (const d of baselineDependencies) {
+    if (!has('tasks', d.blockerId) || !has('tasks', d.waitingId)) fail(1, `${d.id} trỏ việc không có`)
+  }
+  for (const td of baselineTaskDocs) {
+    if (!has('tasks', td.taskId) || !has('docs', td.docId)) fail(1, `taskDoc ${td.taskId}/${td.docId}`)
+  }
+  for (const m of messages) {
+    if (!has('tasks', m.taskId) || !has('people', m.authorId) || !has('docs', m.docId)) fail(1, `${m.id} tham chiếu lệch`)
+  }
+  for (const d of baselineDocs) if (!has('people', d.uploaderId)) fail(1, `${d.id}.uploaderId`)
+
+  // 2. CHO_DUYET => approverId
+  for (const t of baselineTasks) if (t.status === 'CHO_DUYET' && !t.approverId) fail(2, `${t.id} thiếu approverId`)
+
+  // 3. không tự trỏ, không trùng cặp, không vòng
+  const seen = new Set<string>()
+  for (const d of baselineDependencies) {
+    if (d.blockerId === d.waitingId) fail(3, `${d.id} tự trỏ`)
+    const key = [d.blockerId, d.waitingId].sort().join('|')
+    if (seen.has(key)) fail(3, `${d.id} trùng cặp ${key}`)
+    seen.add(key)
+    const cycle = findCycle(baselineDependencies, d.blockerId, d.waitingId, d.id)
+    if ((d.type === 'CHAN_CUNG' || d.type === 'MOC') && cycle) fail(3, `${d.id} nằm trong vòng ${cycle.join('>')}`)
+  }
+
+  // 4. Mốc => nhãn
+  for (const d of baselineDependencies) {
+    if (d.type === 'MOC' && !d.checkpointLabel?.trim()) fail(4, `${d.id} thiếu checkpointLabel`)
+  }
+
+  // 5. tối đa 1 primary/task, primary => Kết quả
+  const primaryCount = new Map<string, number>()
+  for (const td of baselineTaskDocs) {
+    if (!td.primary) continue
+    primaryCount.set(td.taskId, (primaryCount.get(td.taskId) ?? 0) + 1)
+    if (td.role !== 'KET_QUA') fail(5, `${td.taskId}/${td.docId} primary nhưng role ${td.role}`)
+  }
+  for (const [taskId, n] of primaryCount) if (n > 1) fail(5, `${taskId} có ${n} Output chính`)
+
+  // 6. việc nhỏ từ checklist: mục không còn ở mẹ
+  for (const t of baselineTasks) {
+    if (!t.fromChecklistItemId) continue
+    const parent = baselineTasks.find((p) => p.id === t.parentId)
+    if (!parent) fail(6, `${t.id} có fromChecklistItemId nhưng không có mẹ`)
+    else if (parent.checklist.some((c) => c.id === t.fromChecklistItemId)) {
+      fail(6, `${t.id}: mục ${t.fromChecklistItemId} vẫn còn trong checklist của ${parent.id}`)
+    }
+  }
+
+  // 7. một cấp
+  for (const t of baselineTasks) {
+    if (!t.parentId) continue
+    const parent = baselineTasks.find((p) => p.id === t.parentId)
+    if (parent?.parentId) fail(7, `${t.id} lồng quá một cấp`)
+  }
+
+  // 8. ngày theo DEMO_NOW
+  const now = new Date(DEMO_NOW).getTime()
+  for (const d of baselineDependencies) {
+    if (new Date(d.since).getTime() > now) fail(8, `${d.id}.since sau DEMO_NOW`)
+  }
+  for (const m of messages) if (new Date(m.at).getTime() > now) fail(8, `${m.id}.at sau DEMO_NOW`)
+
+  return errors
+}

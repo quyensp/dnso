@@ -1,0 +1,233 @@
+import type {
+  DepType,
+  Dependency,
+  ChecklistItem,
+  StatusCode,
+  Task,
+  TaskDoc,
+  DocRole,
+} from '../../mock/types'
+import { daysSince, formatShortDate } from '../../shared/format'
+
+export type TaskMap = Map<string, Task>
+
+export const toTaskMap = (tasks: Task[]): TaskMap => new Map(tasks.map((t) => [t.id, t]))
+
+export const isClosed = (status: StatusCode): boolean => status === 'HOAN_THANH' || status === 'DA_HUY'
+
+export const isBlockingType = (type: DepType): boolean => type === 'CHAN_CUNG' || type === 'MOC'
+
+export type RelationLike = Pick<Dependency, 'blockerId' | 'waitingId' | 'type'> & { id?: string }
+
+/** Bảng 4.1: quan hệ đã thoả chưa. */
+export function isSatisfied(dep: Dependency, byId: TaskMap): boolean {
+  const a = byId.get(dep.blockerId)
+  const aDone = a?.status === 'HOAN_THANH'
+  switch (dep.type) {
+    case 'CHAN_CUNG':
+      return aDone
+    case 'MOC':
+      return dep.checkpointSatisfied === true || aDone
+    case 'HAU_KIEM':
+      return aDone
+    default:
+      return false
+  }
+}
+
+/** R-01: quan hệ đang chặn. */
+export function isActiveBlocking(dep: Dependency, byId: TaskMap): boolean {
+  if (!isBlockingType(dep.type)) return false
+  const a = byId.get(dep.blockerId)
+  if (!a || a.status === 'DA_HUY') return false
+  return !isSatisfied(dep, byId)
+}
+
+/** R-01: việc chặn đã huỷ, cần xem lại. */
+export function needsReview(dep: Dependency, byId: TaskMap): boolean {
+  if (!isBlockingType(dep.type)) return false
+  return byId.get(dep.blockerId)?.status === 'DA_HUY' && !isSatisfied(dep, byId)
+}
+
+/** R-02: các quan hệ đang chặn trỏ vào B (rỗng nếu B đã đóng). */
+export function blockedByOf(taskId: string, deps: Dependency[], byId: TaskMap): Dependency[] {
+  const b = byId.get(taskId)
+  if (!b || isClosed(b.status)) return []
+  return deps.filter((d) => d.waitingId === taskId && isActiveBlocking(d, byId))
+}
+
+/** R-03: các quan hệ đang chặn đi từ A tới một B chưa đóng. */
+export function blockingOutOf(taskId: string, deps: Dependency[], byId: TaskMap): Dependency[] {
+  return deps.filter((d) => {
+    if (d.blockerId !== taskId || !isActiveBlocking(d, byId)) return false
+    const b = byId.get(d.waitingId)
+    return !!b && !isClosed(b.status)
+  })
+}
+
+export function impactOf(taskId: string, deps: Dependency[], byId: TaskMap) {
+  const out = blockingOutOf(taskId, deps, byId)
+  const owners = new Set(out.map((d) => byId.get(d.waitingId)?.ownerId))
+  return { count: out.length, people: owners.size, deps: out }
+}
+
+/** R-04 */
+export function sinceText(dep: Dependency): string {
+  return `chờ từ ${formatShortDate(dep.since)} (${daysSince(dep.since)} ngày)`
+}
+
+export type RelationTone = 'block' | 'ok' | 'info' | 'warn'
+
+/** Câu hiển thị ở việc B (bảng 4.1). */
+export function describeForWaiting(dep: Dependency, byId: TaskMap): { text: string; tone: RelationTone } {
+  const a = dep.blockerId
+  if (needsReview(dep, byId)) return { text: 'Việc chặn đã huỷ: cần xem lại', tone: 'warn' }
+  const sat = isSatisfied(dep, byId)
+  switch (dep.type) {
+    case 'CHAN_CUNG':
+      return sat
+        ? { text: `${a} đã xong, hết chờ`, tone: 'ok' }
+        : { text: `Đang chờ ${a}`, tone: 'block' }
+    case 'MOC':
+      return sat
+        ? { text: `Đã đạt mốc '${dep.checkpointLabel}' của ${a}`, tone: 'ok' }
+        : { text: `Đang chờ mốc '${dep.checkpointLabel}' của ${a}`, tone: 'block' }
+    case 'SONG_SONG':
+      return { text: `Chạy song song với ${a}`, tone: 'info' }
+    case 'HAU_KIEM':
+      return {
+        text: `Sẽ được hậu kiểm bởi ${a} · ${sat ? 'đã kiểm' : 'chưa kiểm'}`,
+        tone: 'info',
+      }
+  }
+}
+
+/** Câu hiển thị ở việc A (bảng 4.1). */
+export function describeForBlocker(dep: Dependency, byId: TaskMap): { text: string; tone: RelationTone } {
+  const b = dep.waitingId
+  if (needsReview(dep, byId)) return { text: 'Việc chặn đã huỷ: cần xem lại', tone: 'warn' }
+  const sat = isSatisfied(dep, byId)
+  switch (dep.type) {
+    case 'CHAN_CUNG':
+      return sat ? { text: `Đã hết chặn ${b}`, tone: 'ok' } : { text: `Đang chặn ${b}`, tone: 'block' }
+    case 'MOC':
+      return sat
+        ? { text: `Đã đạt mốc '${dep.checkpointLabel}' cho ${b}`, tone: 'ok' }
+        : { text: `${b} chờ mốc '${dep.checkpointLabel}'`, tone: 'block' }
+    case 'SONG_SONG':
+      return { text: `Chạy song song với ${b}`, tone: 'info' }
+    case 'HAU_KIEM':
+      return { text: `Hậu kiểm ${b}`, tone: 'info' }
+  }
+}
+
+/** R-09: tìm vòng nếu thêm cạnh blocker → waiting. Trả về chuỗi ID của vòng, hoặc null. */
+export function findCycle(
+  relations: RelationLike[],
+  blockerId: string,
+  waitingId: string,
+  ignoreId?: string,
+): string[] | null {
+  const edges = relations.filter((r) => isBlockingType(r.type) && (!ignoreId || r.id !== ignoreId))
+  const seen = new Set<string>()
+  const walk = (node: string, path: string[]): string[] | null => {
+    if (node === blockerId) return path
+    if (seen.has(node)) return null
+    seen.add(node)
+    for (const e of edges) {
+      if (e.blockerId === node) {
+        const found = walk(e.waitingId, [...path, e.waitingId])
+        if (found) return found
+      }
+    }
+    return null
+  }
+  const path = walk(waitingId, [waitingId])
+  return path ? [blockerId, ...path] : null
+}
+
+/** R-09: kiểm tra thêm hoặc đổi loại. Trả về thông báo lỗi hoặc null. */
+export function validateRelation(
+  relations: RelationLike[],
+  blockerId: string,
+  waitingId: string,
+  type: DepType,
+  ignoreId?: string,
+): string | null {
+  if (blockerId === waitingId) return 'Không thể: một việc không thể phụ thuộc chính nó'
+  const dup = relations.some(
+    (r) =>
+      (!ignoreId || r.id !== ignoreId) &&
+      ((r.blockerId === blockerId && r.waitingId === waitingId) ||
+        (r.blockerId === waitingId && r.waitingId === blockerId)),
+  )
+  if (dup) return `Không thể: đã có quan hệ giữa ${blockerId} và ${waitingId}`
+  if (isBlockingType(type)) {
+    const cycle = findCycle(relations, blockerId, waitingId, ignoreId)
+    if (cycle) return `Không thể: sẽ tạo vòng phụ thuộc ${cycle.join(' → ')}`
+  }
+  return null
+}
+
+/** R-52 */
+export function progressOf(task: Task, all: Task[]): { done: number; total: number } | null {
+  const subs = all.filter((t) => t.parentId === task.id && t.status !== 'DA_HUY')
+  const total = task.checklist.length + subs.length
+  if (total === 0) return null
+  const done = task.checklist.filter((c) => c.done).length + subs.filter((t) => t.status === 'HOAN_THANH').length
+  return { done, total }
+}
+
+/** R-61 */
+export function applyDocRole(taskDocs: TaskDoc[], taskId: string, docId: string, role: DocRole): TaskDoc[] {
+  return taskDocs.map((td) =>
+    td.taskId === taskId && td.docId === docId
+      ? { ...td, role, primary: role === 'KET_QUA' ? td.primary : false }
+      : td,
+  )
+}
+
+/** R-61: mỗi task tối đa một Output chính; chỉ tệp vai trò Kết quả. */
+export function applyPrimaryDoc(taskDocs: TaskDoc[], taskId: string, docId: string): TaskDoc[] {
+  const target = taskDocs.find((td) => td.taskId === taskId && td.docId === docId)
+  if (!target || target.role !== 'KET_QUA') return taskDocs
+  return taskDocs.map((td) => (td.taskId === taskId ? { ...td, primary: td.docId === docId } : td))
+}
+
+/** R-40: chuyển sang Chờ duyệt mà thiếu approverId thì gán assignerId. */
+export function statusPatch(task: Task, status: StatusCode): Partial<Task> {
+  if (status === 'CHO_DUYET' && !task.approverId) return { status, approverId: task.assignerId }
+  return { status }
+}
+
+export const formatTaskId = (n: number): string => `T-${String(n).padStart(3, '0')}`
+
+/** R-51 */
+export function buildSubtask(parent: Task, item: ChecklistItem, id: string): Task {
+  return {
+    id,
+    name: item.text,
+    projectId: parent.projectId,
+    parentId: parent.id,
+    fromChecklistItemId: item.id,
+    ownerId: parent.ownerId,
+    assignerId: parent.assignerId,
+    approverId: parent.approverId ?? parent.assignerId,
+    followerIds: [],
+    status: item.done ? 'HOAN_THANH' : 'MOI',
+    priority: parent.priority,
+    due: parent.due,
+    description: '',
+    expectedOutput: '',
+    checklist: [],
+    outputAcceptance: 'CHUA',
+  }
+}
+
+/** R-70 */
+export function validateTaskName(name: string): string | null {
+  const t = name.trim()
+  if (!t) return 'Vui lòng nhập tên việc'
+  if (t.length > 200) return 'Tên việc tối đa 200 ký tự'
+  return null
+}
