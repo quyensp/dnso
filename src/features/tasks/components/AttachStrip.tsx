@@ -1,6 +1,8 @@
 import { File, FileImage, FileSpreadsheet, FileText, X } from 'lucide-react'
 import { formatSize } from '../../../shared/format'
 import type { DraftFile } from '../useComposerDraft'
+import { draftEntry } from '../../viewer/items'
+import { useDocViewer } from '../../viewer/ViewerContext'
 
 export function FileKindIcon({ kind, size = 18 }: { kind: string; size?: number }) {
   if (kind === 'PNG' || kind === 'JPG' || kind === 'JPEG' || kind === 'GIF') return <FileImage size={size} className="text-sky-600" />
@@ -11,14 +13,16 @@ export function FileKindIcon({ kind, size = 18 }: { kind: string; size?: number 
 
 /** R-125: dải xem trước trước khi gửi: biểu tượng loại, tên, cỡ, ô chú thích, nút ×. */
 export function AttachStrip({ files, onChange }: { files: DraftFile[]; onChange: (files: DraftFile[]) => void }) {
+  const { openViewer } = useDocViewer()
   if (files.length === 0) return null
+  const view = (i: number) => openViewer(files.map((f) => draftEntry(f)), i)
   return (
     <ul data-attach-strip aria-label="Tệp sẽ gửi kèm" className="mb-2 max-h-40 space-y-1.5 overflow-y-auto">
-      {files.map((f) => (
+      {files.map((f, i) => (
         <li key={f.key} data-draft-file={f.name} className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs">
           <FileKindIcon kind={f.kind} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium text-slate-800">{f.name}</span>
+            <button type="button" title={`Xem ${f.name}`} onClick={() => view(i)} className="block max-w-full truncate text-left font-medium text-slate-800 hover:text-indigo-700 hover:underline">{f.name}</button>
             <span className="block text-slate-500">{formatSize(f.sizeKb)}{f.source === 'VIEC' ? ' · tài liệu của việc' : f.source === 'KHO' ? ' · Kho tài liệu' : ''}</span>
           </span>
           <input

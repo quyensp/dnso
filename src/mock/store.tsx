@@ -13,6 +13,7 @@ import { readSession, writeSession } from '../shared/useSessionState'
 import { kindFromName } from '../features/tasks/docRules'
 import type { DraftFile } from '../features/tasks/useComposerDraft'
 import { fakeDocName, messageAt } from '../features/tasks/rules'
+import { persistUpload } from '../features/viewer/fileStore'
 
 export interface StoreState {
   tasks: Task[]
@@ -54,7 +55,7 @@ export type StoreAction =
   | { type: 'UPDATE_DEP'; id: string; patch: Partial<Dependency> }
   | { type: 'REMOVE_DEP'; id: string }
   | { type: 'SET_TASKDOCS'; taskDocs: TaskDoc[] }
-  | { type: 'UPLOAD_DOC'; taskId: string; name: string; caption: string; seriesId: string; version: number; sizeKb?: number }
+  | { type: 'UPLOAD_DOC'; taskId: string; name: string; caption: string; seriesId: string; version: number; sizeKb?: number; fileKey?: string }
   | { type: 'REMOVE_TASK'; id: string }
   | { type: 'ENSURE_DM'; personId: string }
   | { type: 'TOGGLE_REACTION'; messageId: string; emoji: string; personId: string }
@@ -76,7 +77,7 @@ export type StoreAction =
   | { type: 'TOGGLE_PIN'; key: string; messageId: string }
   | { type: 'FORWARD_MESSAGE'; messageId: string; from: string; to: { taskId: string } | { convId: string } }
   | { type: 'SYSTEM_MESSAGE'; convId?: string; taskId?: string; text: string }
-  | { type: 'ADD_FILES_TO_TASK'; taskId: string; role: DocRole; files: { name: string; sizeKb: number; caption?: string }[] }
+  | { type: 'ADD_FILES_TO_TASK'; taskId: string; role: DocRole; files: { name: string; sizeKb: number; caption?: string; fileKey?: string }[] }
   | { type: 'ATTACH_DOC_TO_TASK'; taskId: string; docId: string }
   | { type: 'TOGGLE_ACK'; messageId: string; personId: string }
   | { type: 'ADD_SUBTASK_FROM_MESSAGE'; task: Task; messageId: string }
@@ -126,6 +127,7 @@ interface DocOpt {
   seriesId?: string
   version?: number
   sizeKb?: number
+  fileKey?: string
 }
 
 /** Thêm một Doc (chưa gắn vào việc nào). */
@@ -143,6 +145,7 @@ function addDoc(state: StoreState, opt: DocOpt = {}): { state: StoreState; docId
     uploadedAt: messageAt(state.nextMinute),
     version: opt.version ?? 1,
     seriesId: opt.seriesId || id,
+    ...(opt.fileKey ? { fileKey: opt.fileKey } : {}),
   }
   return { state: { ...state, docs: [...state.docs, doc], nextDocNum: state.nextDocNum + 1, nextMinute: state.nextMinute + 1 }, docId: id }
 }
@@ -170,8 +173,8 @@ function attachFiles(state: StoreState, taskId: string | undefined, files: Draft
       continue
     }
     const r = taskId
-      ? withFakeDoc(cur, taskId, 'TRAO_DOI', { name: f.name, sizeKb: f.sizeKb, caption: f.caption })
-      : addDoc(cur, { name: f.name, sizeKb: f.sizeKb, caption: f.caption })
+      ? withFakeDoc(cur, taskId, 'TRAO_DOI', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.source === 'MAY' ? f.key : undefined })
+      : addDoc(cur, { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.source === 'MAY' ? f.key : undefined })
     cur = r.state
     attachments.push({ docId: r.docId, caption: f.caption || undefined, uploading: true })
   }
@@ -259,7 +262,7 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
       return pushMessage(state, { convId: action.convId, taskId: action.taskId, text: action.text, system: true })
     case 'ADD_FILES_TO_TASK': {
       let cur = state
-      for (const f of action.files) cur = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption }, action.role).state
+      for (const f of action.files) cur = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.fileKey }, action.role).state
       return cur
     }
     case 'ATTACH_DOC_TO_TASK':
@@ -394,8 +397,29 @@ function conversationsFor(state: StoreState): Conversation[] {
     })
 }
 
+/**
+ * R-149: dữ liệu demo nhớ trong phiên (sessionStorage) để tải lại trang vẫn còn việc/tệp vừa tạo và xem lại được tệp đã tải lên.
+ * Reset demo ghi đè bằng dữ liệu ban đầu. Đổi `STATE_VERSION` khi cấu trúc state đổi.
+ */
+export const STATE_SESSION_KEY = 'sp007.state'
+const STATE_VERSION = 1
+
+function readSavedState(): StoreState | null {
+  try {
+    const raw = readSession(STATE_SESSION_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { v: number; state: StoreState }
+    if (parsed.v !== STATE_VERSION || !parsed.state || !Array.isArray(parsed.state.tasks)) return null
+    const st = { ...createInitialState(), ...parsed.state }
+    // Thanh tiến độ giả bị ngắt giữa chừng khi tải lại: coi như đã gửi xong.
+    return { ...st, messages: st.messages.map((m) => (m.attachments?.some((a) => a.uploading) ? { ...m, attachments: m.attachments.map((a) => ({ ...a, uploading: false })) } : m)) }
+  } catch {
+    return null
+  }
+}
+
 function initState(): StoreState {
-  const s = createInitialState()
+  const s = readSavedState() ?? createInitialState()
   const saved = readSession(ME_SESSION_KEY)
   return isPersona(saved) ? { ...s, meId: saved } : s
 }
@@ -405,6 +429,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Gán người dùng hiện tại ngay trong lúc render để mọi con đọc `ME` thấy đúng người ở cùng lượt vẽ.
   setMe(raw.meId)
   useEffect(() => writeSession(ME_SESSION_KEY, raw.meId), [raw.meId])
+  useEffect(() => writeSession(STATE_SESSION_KEY, JSON.stringify({ v: STATE_VERSION, state: raw })), [raw])
+  // R-149: tệp thật vừa thành tài liệu → ghi nội dung vào IndexedDB theo mã tài liệu (tệp của đơn từ theo khoá tệp).
+  useEffect(() => {
+    for (const d of raw.docs) if (d.fileKey) persistUpload(d.id, d.fileKey)
+    for (const r of raw.leaveRequests) for (const f of r.files) if (f.fileKey) persistUpload(f.fileKey, f.fileKey)
+  }, [raw.docs, raw.leaveRequests])
   const state = useMemo(() => ({ ...raw, conversations: conversationsFor(raw) }), [raw])
   return (
     <StateCtx.Provider value={state}>

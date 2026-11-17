@@ -8,7 +8,7 @@ import { Button } from '../../../shared/ui/Button'
 import { MoreButton, useContextMenu } from '../../../shared/ui/ContextMenu'
 import { useToast } from '../../../shared/ui/Toast'
 import { ROLE_LABELS, ROLE_ORDER } from '../labels'
-import { DOWNLOAD_TOAST } from './FileViewer'
+import { downloadItem } from '../../viewer/fileStore'
 import { ForwardDialog } from './TargetDialogs'
 import { copyText } from '../../../shared/clipboard'
 import { useDispatch } from '../../../mock/store'
@@ -31,7 +31,7 @@ export function DocCard({ doc, td, older, onView, onRole, onPrimary, onRemove }:
   const toast = useToast()
   const [confirming, setConfirming] = useState(false)
   const [showOlder, setShowOlder] = useState(false)
-  const download = () => toast({ title: DOWNLOAD_TOAST })
+  const download = () => void downloadItem(doc, toast)
   const [fwd, setFwd] = useState(false)
   const dispatch = useDispatch()
   // R-148: Xem/Tải → thao tác chính → chuyển tiếp/sao chép → nguy hiểm

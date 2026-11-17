@@ -15,6 +15,10 @@ import { FileKindIcon } from './components/AttachStrip'
 import { draftFromFile, draftFromPasted, dragHasFiles } from './chatFiles'
 import { suggestStandardName } from './docRules'
 import type { DraftFile } from './useComposerDraft'
+import { draftEntry } from '../viewer/items'
+import { hasMemoryFile } from '../viewer/fileStore'
+import { useDocViewer } from '../viewer/ViewerContext'
+import { ViewableRow, ViewButton } from '../viewer/ViewableRow'
 import { DependencyAdder, type NewRelation } from './components/DependencyAdder'
 import { PeopleMultiPicker, PeoplePicker } from './components/PeoplePicker'
 import { leaveDueWarning } from '../hr/leaveRules'
@@ -120,6 +124,10 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
     fileRows.length > 0 ||
     rels.length > 0
 
+  const { openViewer } = useDocViewer()
+  // R-149: xem tệp đính kèm ngay trong form (←/→ qua các tệp của form).
+  const viewRow = (key: string) => openViewer(fileRows.map((x) => draftEntry({ key: x.key, name: x.name, sizeKb: x.sizeKb, kind: x.kind, source: 'MAY', caption: x.caption })), fileRows.findIndex((x) => x.key === key))
+
   /** R-128: thêm tệp từ hộp chọn R-125, tên chuẩn gợi ý, vai trò mặc định Đầu vào, tối đa 10. */
   const addFiles = (more: DraftFile[]) => {
     setOpen((o) => (o.includes('files') ? o : [...o, 'files']))
@@ -176,7 +184,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
     }
     // R-128: tệp đính kèm thành tài liệu của việc mới với vai trò đã chọn (source = việc).
     for (const role of ['DAU_VAO', 'THAM_KHAO', 'DANG_LAM'] as const) {
-      const files = fileRows.filter((f) => f.role === role).map((f) => ({ name: f.name.trim() || 'Tai_lieu.pdf', sizeKb: f.sizeKb, caption: f.caption.trim() || undefined }))
+      const files = fileRows.filter((f) => f.role === role).map((f) => ({ name: f.name.trim() || 'Tai_lieu.pdf', sizeKb: f.sizeKb, caption: f.caption.trim() || undefined, fileKey: hasMemoryFile(f.key) ? f.key : undefined }))
       if (files.length) dispatch({ type: 'ADD_FILES_TO_TASK', taskId: task.id, role, files })
     }
     onCreated(task, rels)
@@ -329,8 +337,9 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
             <FileDropZone legacyAttr={false} onFiles={addFiles} error={overLimit ? `Tối đa ${MAX_FILES} tệp mỗi lần; các tệp thừa đã bị bỏ qua.` : null} />
             <ul className="space-y-1.5">
               {fileRows.map((f) => (
-                <li key={f.key} data-file-row={f.name} className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs">
+                <ViewableRow key={f.key} data-file-row={f.name} onView={() => viewRow(f.key)} onRemove={() => setFileRows(fileRows.filter((x) => x.key !== f.key))} className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs">
                   <FileKindIcon kind={f.kind} />
+                  <ViewButton name={f.name} onView={() => viewRow(f.key)} />
                   <input
                     aria-label="Tên chuẩn"
                     value={f.name}
@@ -355,7 +364,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
                   <button type="button" aria-label={`Bỏ ${f.name}`} onClick={() => setFileRows(fileRows.filter((x) => x.key !== f.key))} className="rounded p-1 text-slate-500 hover:bg-slate-200">
                     <Trash2 size={14} />
                   </button>
-                </li>
+                </ViewableRow>
               ))}
             </ul>
           </div>

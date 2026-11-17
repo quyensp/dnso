@@ -12,6 +12,8 @@ export interface LeaveFile {
   name: string
   sizeKb: number
   kind: string
+  /** R-149: tệp thật đã tải lên. */
+  fileKey?: string
 }
 
 export interface LeaveRequest {

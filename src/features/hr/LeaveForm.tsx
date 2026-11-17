@@ -16,6 +16,10 @@ import { FileKindIcon } from '../tasks/components/AttachStrip'
 import { FileDropZone } from '../tasks/components/FileDropZone'
 import { PeoplePicker } from '../tasks/components/PeoplePicker'
 import type { DraftFile } from '../tasks/useComposerDraft'
+import { draftEntry } from '../viewer/items'
+import { hasMemoryFile } from '../viewer/fileStore'
+import { useDocViewer } from '../viewer/ViewerContext'
+import { ViewableRow } from '../viewer/ViewableRow'
 import {
   DAY_PRESETS,
   GROUP_LABELS,
@@ -169,12 +173,16 @@ export function LeaveForm({ actorId, editing, onClose, onSent }: { actorId: stri
     setType(t)
   }
 
+  const { openViewer } = useDocViewer()
+  // R-149: xem tệp đính kèm trong form; tệp đã lưu của đơn (sửa nháp) mở bằng khoá tệp đã có.
+  const viewRow = (key: string) =>
+    openViewer(files.map((x) => draftEntry({ key: x.key, name: x.name, sizeKb: x.sizeKb, kind: x.kind, source: 'MAY', caption: '', fileKey: x.fileKey })), files.findIndex((x) => x.key === key))
   const addFiles = (more: DraftFile[]) => {
     setOpen((o) => (o.includes('files') ? o : [...o, 'files']))
     setFiles((rows) => {
       const room = MAX_FILES - rows.length
       setOverLimit(more.length > room)
-      return [...rows, ...more.slice(0, Math.max(0, room)).map((f) => ({ key: f.key, name: f.name, sizeKb: f.sizeKb, kind: f.kind }))]
+      return [...rows, ...more.slice(0, Math.max(0, room)).map((f) => ({ key: f.key, name: f.name, sizeKb: f.sizeKb, kind: f.kind, fileKey: hasMemoryFile(f.key) ? f.key : undefined }))]
     })
   }
 
@@ -199,7 +207,7 @@ export function LeaveForm({ actorId, editing, onClose, onSent }: { actorId: stri
       reason: reason.trim(),
       group: proposal ? group || 'KHAC' : undefined,
       money: proposal && hasMoney(group || undefined) && money > 0 ? money : undefined,
-      files: files.map(({ name, sizeKb, kind }) => ({ name, sizeKb, kind })),
+      files: files.map(({ name, sizeKb, kind, fileKey }) => ({ name, sizeKb, kind, ...(fileKey ? { fileKey } : {}) })),
       handoverId: handoverId || undefined,
       taskId: taskId || undefined,
       createdAt: init?.createdAt ?? DEMO_NOW,
@@ -412,13 +420,13 @@ export function LeaveForm({ actorId, editing, onClose, onSent }: { actorId: stri
             <FileDropZone legacyAttr={false} onFiles={addFiles} error={overLimit ? `Tối đa ${MAX_FILES} tệp; các tệp thừa đã bị bỏ qua.` : null} />
             <ul className="mt-2 space-y-1.5">
               {files.map((f) => (
-                <li key={f.key} data-file-row={f.name} className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs">
+                <ViewableRow key={f.key} data-file-row={f.name} onView={() => viewRow(f.key)} onRemove={() => setFiles(files.filter((x) => x.key !== f.key))} className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs">
                   <FileKindIcon kind={f.kind} />
-                  <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
+                  <button type="button" title={`Xem ${f.name}`} onClick={() => viewRow(f.key)} className="min-w-0 flex-1 truncate text-left font-medium hover:text-indigo-700 hover:underline">{f.name}</button>
                   <button type="button" aria-label={`Bỏ ${f.name}`} onClick={() => setFiles(files.filter((x) => x.key !== f.key))} className="rounded p-1 text-slate-500 hover:bg-slate-200">
                     <Trash2 size={14} />
                   </button>
-                </li>
+                </ViewableRow>
               ))}
             </ul>
           </div>

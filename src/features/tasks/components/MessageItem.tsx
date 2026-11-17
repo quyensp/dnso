@@ -19,6 +19,8 @@ import { ViewersDialog } from './ViewersDialog'
 import { PersonName } from '../../people/PersonName'
 import { useChatScope } from './ChatScope'
 import { AttachToTaskDialog, ForwardDialog } from './TargetDialogs'
+import { useDocViewer } from '../../viewer/ViewerContext'
+import { downloadItem } from '../../viewer/fileStore'
 
 export interface CreateAction {
   /** "Tạo việc nhỏ" trong việc, "Tạo việc" ở Nhắn tin. */
@@ -33,7 +35,8 @@ interface Props {
   highlighted: boolean
   onReply: (m: Message) => void
   onJump: (id: string) => void
-  onOpenFile: (docId: string) => void
+  /** R-84: "Mở trong Tài liệu" (sang tab Chi tiết của việc); bỏ trống nếu không áp dụng. */
+  onOpenFile?: (docId: string) => void
   /** Null khi không áp dụng (việc nhỏ, R-53). Ẩn nếu tin đã tạo việc. */
   create: CreateAction | null
   /** Bấm nhãn "→ T-0xx". */
@@ -44,8 +47,9 @@ const FILE_ROLES: DocRole[] = ['DAU_VAO', 'DANG_LAM', 'KET_QUA', 'THAM_KHAO']
 const hoverOnly = '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100'
 
 /** Tệp gửi kèm trong tin: chip, tiến độ giả, menu R-126 (Đưa vào tài liệu việc ▸ vai trò / Gắn vào việc…). */
-function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc: Doc; onOpenFile: (docId: string) => void }) {
-  const { taskDocs } = useStore()
+function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc: Doc; onOpenFile?: (docId: string) => void }) {
+  const { taskDocs, messages } = useStore()
+  const { openViewer } = useDocViewer()
   const dispatch = useDispatch()
   const toast = useToast()
   const scope = useChatScope()
@@ -60,9 +64,16 @@ function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc:
   }
 
   const [fwd, setFwd] = useState(false)
+  // R-149: xem trong trình xem, ←/→ qua mọi tệp gửi trong cùng cuộc trao đổi (việc, đơn hoặc hội thoại).
+  const view = () => {
+    const ids = [...new Set(messages.filter((m) => !m.recalled && (m.convId === scope.key || m.taskId === scope.key)).flatMap((m) => (m.attachments ?? (m.docId ? [{ docId: m.docId }] : [])).map((a) => a.docId)))]
+    const list = ids.includes(doc.id) ? ids : [doc.id]
+    openViewer(list, list.indexOf(doc.id))
+  }
   const cm = useContextMenu(() => [
-    { label: 'Xem', icon: <Eye size={14} />, shortcut: 'Enter', onClick: () => onOpenFile(doc.id) },
-    { label: 'Tải về', onClick: () => toast({ title: 'Bản demo: không tải tệp thật' }) },
+    { label: 'Xem', icon: <Eye size={14} />, shortcut: 'Enter', onClick: view },
+    { label: 'Tải về', onClick: () => void downloadItem(doc, toast) },
+    ...(onOpenFile ? [{ label: 'Mở trong Tài liệu của việc', onClick: () => onOpenFile(doc.id) }] : []),
     { separator: true },
     scope.taskId
       ? { label: 'Lưu vào tài liệu việc', icon: <FolderInput size={14} />, sub: FILE_ROLES.map((r) => ({ label: ROLE_LABELS[r], onClick: () => setRole(r) })) }
@@ -75,7 +86,7 @@ function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc:
   return (
     <div data-attachment={doc.id} onContextMenu={cm.onContextMenu} onKeyDown={cm.onKeyDown} className="mt-1 max-w-full">
       <div className="inline-flex max-w-full items-center gap-1 rounded bg-slate-100 pr-1 text-xs text-slate-700">
-        <button type="button" title="Mở trong Tài liệu" onClick={() => onOpenFile(doc.id)} className="inline-flex min-w-0 items-center gap-1.5 rounded px-2 py-1 hover:bg-slate-200">
+        <button type="button" title={`Xem ${doc.name}`} onClick={view} className="inline-flex min-w-0 items-center gap-1.5 rounded px-2 py-1 hover:bg-slate-200">
           <FileKindIcon kind={doc.kind} size={14} />
           <span className="truncate">{doc.name}</span>
           <span className="shrink-0 text-slate-500">{formatSize(doc.sizeKb)}</span>

@@ -18,8 +18,10 @@ export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: 
   const unit = unitById.get(personById.get(ME)?.unitId ?? '')
   const [raw, setRaw] = useState('')
   const [sizeKb, setSizeKb] = useState<number | undefined>(undefined)
+  /** R-149: khoá tệp thật của tệp đầu tiên (bỏ khi gõ tay tên gốc khác). */
+  const [firstKey, setFirstKey] = useState<string | undefined>(undefined)
   /** Tệp thêm (từ tệp thứ hai trở đi): mỗi tệp một tên chuẩn gợi ý, tải lên cùng lúc. */
-  const [more, setMore] = useState<{ key: string; raw: string; std: string; sizeKb: number }[]>([])
+  const [more, setMore] = useState<{ key: string; raw: string; std: string; sizeKb: number; fileKey?: string }[]>([])
   const [std, setStd] = useState<string | null>(null)
   const [caption, setCaption] = useState('')
   const finalName = std ?? suggestStandardName(mine, raw, unit?.code ?? 'KH')
@@ -32,10 +34,11 @@ export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: 
       setRaw(first.name)
       setStd(null)
       setSizeKb(first.sizeKb)
+      setFirstKey(first.source === 'MAY' ? first.key : undefined)
     } else if (first) {
       rest.unshift(first)
     }
-    setMore((m) => [...m, ...rest.map((f) => ({ key: f.key, raw: f.name, std: suggestStandardName(mine, f.name, unit?.code ?? 'KH'), sizeKb: f.sizeKb }))])
+    setMore((m) => [...m, ...rest.map((f) => ({ key: f.key, raw: f.name, std: suggestStandardName(mine, f.name, unit?.code ?? 'KH'), sizeKb: f.sizeKb, fileKey: f.source === 'MAY' ? f.key : undefined }))])
   }
 
   return (
@@ -51,10 +54,10 @@ export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: 
             variant="primary"
             disabled={(!raw.trim() || !finalName.trim()) && more.length === 0}
             onClick={() => {
-              if (raw.trim() && finalName.trim()) dispatch({ type: 'UPLOAD_DOC', taskId, name: finalName.trim(), caption: caption.trim(), seriesId: plan.seriesId ?? '', version: plan.version, sizeKb })
+              if (raw.trim() && finalName.trim()) dispatch({ type: 'UPLOAD_DOC', taskId, name: finalName.trim(), caption: caption.trim(), seriesId: plan.seriesId ?? '', version: plan.version, sizeKb, fileKey: firstKey })
               for (const f of more) {
                 const p = planVersion(mine, f.std)
-                dispatch({ type: 'UPLOAD_DOC', taskId, name: f.std.trim(), caption: '', seriesId: p.seriesId ?? '', version: p.version, sizeKb: f.sizeKb })
+                dispatch({ type: 'UPLOAD_DOC', taskId, name: f.std.trim(), caption: '', seriesId: p.seriesId ?? '', version: p.version, sizeKb: f.sizeKb, fileKey: f.fileKey })
               }
               onClose()
             }}

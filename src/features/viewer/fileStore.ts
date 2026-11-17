@@ -1,0 +1,108 @@
+/**
+ * R-149: nội dung thật của tệp người dùng tải lên trong phiên.
+ * - Bộ nhớ: `Map` theo khoá tệp (`DraftFile.key`, ghi vào `Doc.fileKey`), không đưa File vào state của reducer.
+ * - IndexedDB: lưu bền theo mã tài liệu (`F-19`…) để tải lại trang vẫn xem được; tệp của đơn từ lưu theo khoá tệp.
+ * - Reset demo xoá cả hai.
+ */
+
+const mem = new Map<string, File>()
+const persisted = new Set<string>()
+
+const DB_NAME = 'sp007-files'
+const STORE = 'blobs'
+
+let dbPromise: Promise<IDBDatabase | null> | null = null
+
+function openDb(): Promise<IDBDatabase | null> {
+  if (dbPromise) return dbPromise
+  dbPromise = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(DB_NAME, 1)
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE)
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => resolve(null)
+    } catch {
+      resolve(null)
+    }
+  })
+  return dbPromise
+}
+
+function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
+  return openDb().then(
+    (db) =>
+      new Promise<T | undefined>((resolve) => {
+        if (!db) return resolve(undefined)
+        try {
+          const req = run(db.transaction(STORE, mode).objectStore(STORE))
+          req.onsuccess = () => resolve(req.result)
+          req.onerror = () => resolve(undefined)
+        } catch {
+          resolve(undefined)
+        }
+      }),
+  )
+}
+
+/** Giữ tệp thật (gọi từ `draftFromFile`). */
+export function registerFile(key: string, file: File): void {
+  mem.set(key, file)
+}
+
+export const hasMemoryFile = (key: string | undefined): boolean => !!key && mem.has(key)
+
+/** Ghi tệp vào IndexedDB theo `storeKey` (mã tài liệu) nếu tệp còn trong bộ nhớ và chưa ghi. */
+export function persistUpload(storeKey: string, fileKey: string): void {
+  const f = mem.get(fileKey)
+  if (!f || persisted.has(storeKey)) return
+  persisted.add(storeKey)
+  void tx('readwrite', (s) => s.put(f, storeKey))
+}
+
+/** Mục xem được có nội dung thật: tìm trong bộ nhớ, rồi IndexedDB theo mã, rồi theo khoá tệp. */
+export async function loadRealFile(item: { id: string; fileKey?: string }): Promise<File | undefined> {
+  if (!item.fileKey) return undefined
+  const inMem = mem.get(item.fileKey)
+  if (inMem) return inMem
+  const got = (await tx<File>('readonly', (s) => s.get(item.id))) ?? (await tx<File>('readonly', (s) => s.get(item.fileKey!)))
+  if (got instanceof Blob) {
+    const file = got instanceof File ? got : new File([got], item.id)
+    mem.set(item.fileKey, file)
+    return file
+  }
+  return undefined
+}
+
+/** Reset demo: bỏ mọi tệp thật. */
+export function clearUploads(): void {
+  mem.clear()
+  persisted.clear()
+  void tx('readwrite', (s) => s.clear())
+}
+
+export const MOCK_DOWNLOAD_TOAST = 'Bản demo: tệp mẫu không có nội dung thật'
+
+/** Tải về: tệp thật thì tải đúng nội dung, tệp mẫu thì báo toast. */
+export async function downloadItem(item: { id: string; name: string; fileKey?: string }, toast: (t: { title: string }) => void): Promise<void> {
+  const f = await loadRealFile(item)
+  if (!f) {
+    toast({ title: MOCK_DOWNLOAD_TOAST })
+    return
+  }
+  const url = URL.createObjectURL(f)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = item.name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Mở tệp thật trong tab mới; URL được thu hồi sau 60 giây. */
+export function openBlobInNewTab(file: Blob): boolean {
+  const url = URL.createObjectURL(file)
+  const w = window.open(url, '_blank')
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return !!w
+}

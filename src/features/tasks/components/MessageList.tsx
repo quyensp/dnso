@@ -26,7 +26,7 @@ export function MessageList({
   /** Tăng mỗi lần gửi, để cuộn xuống tin mới. */
   sentTick: number
   onReply: (m: Message) => void
-  onOpenFile: (docId: string) => void
+  onOpenFile?: (docId: string) => void
   createFor: (m: Message) => CreateAction | null
   onOpenCreated: (taskId: string) => void
 }) {

@@ -16,7 +16,7 @@ import { TaskDocs } from './components/TaskDocs'
 import { TaskLeaveNotes } from './components/TaskLeaveNotes'
 import { TaskPropertyBar } from './components/TaskPropertyBar'
 import { TaskResult } from './components/TaskResult'
-import { dragHasFiles } from './chatFiles'
+import { draftFromFile, dragHasFiles } from './chatFiles'
 import { ROLE_LABELS } from './labels'
 import { useDrafts } from './useComposerDraft'
 import type { TaskUrlState } from './useTaskUrlState'
@@ -115,7 +115,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
     bodyRef.current?.scrollTo({ top: 0 })
   }, [id])
 
-  const addFiles = (files: { name: string; sizeKb: number }[], role: DocRole) => {
+  const addFiles = (files: { name: string; sizeKb: number; fileKey?: string }[], role: DocRole) => {
     if (!task || files.length === 0) return
     dispatch({ type: 'ADD_FILES_TO_TASK', taskId: task.id, role, files })
     toast({ title: `Đã thêm ${files.length} tệp vào ${ROLE_LABELS[role]}` })
@@ -209,7 +209,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
       dragDepth.current = 0
       setFileDrag(false)
       // R-127: thả ở chỗ khác trong panel → Chưa phân loại.
-      addFiles(Array.from(e.dataTransfer.files).map((f) => ({ name: f.name, sizeKb: Math.max(1, Math.round(f.size / 1024)) })), 'CHUA_PHAN_LOAI')
+      addFiles(Array.from(e.dataTransfer.files).map((f) => draftFromFile(f)).map((d) => ({ name: d.name, sizeKb: d.sizeKb, fileKey: d.key })), 'CHUA_PHAN_LOAI')
     },
   }
 

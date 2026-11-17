@@ -1,4 +1,4 @@
-import { CheckCircle2, Maximize2, Minimize2, Pencil, Undo2, X, XCircle } from 'lucide-react'
+import { CheckCircle2, Download, Maximize2, Minimize2, Pencil, Undo2, X, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { personName } from '../../mock/directory'
@@ -35,6 +35,10 @@ import {
   isMine,
 } from './leaveRules'
 import { useLeaveActions } from './useLeaveActions'
+import { downloadItem } from '../viewer/fileStore'
+import { leaveFileEntry } from '../viewer/items'
+import { useDocViewer } from '../viewer/ViewerContext'
+import { ViewableRow } from '../viewer/ViewableRow'
 
 export const leaveTitle = (r: LeaveRequest) => (r.type === 'DE_NGHI' ? `Đề nghị · ${r.group ? GROUP_LABELS[r.group] : 'Khác'}` : `${TYPE_LABELS[r.type]} · ${describePeriod(r)}`)
 
@@ -134,6 +138,8 @@ export function LeavePanel({
   const mobile = useIsMobile()
   const navigate = useNavigate()
   const { messages, tasks } = useStore()
+  const toast = useToast()
+  const { openViewer } = useDocViewer()
   const drafts = useDrafts()
   const { withdraw, discardDraft } = useLeaveActions(actorId)
   const [expanded, setExpanded] = useState(false)
@@ -212,7 +218,6 @@ export function LeavePanel({
                 emptyText="Chưa có trao đổi. Gửi tin đầu tiên…"
                 sentTick={sentTick}
                 onReply={(m) => drafts.patch(r.id, { replyTo: m, quote: null })}
-                onOpenFile={() => onTab(null)}
                 createFor={() => null}
                 onOpenCreated={() => {}}
               />
@@ -277,13 +282,22 @@ export function LeavePanel({
                 <p className="text-sm text-slate-500">Không có tệp.</p>
               ) : (
                 <ul className="space-y-1.5">
-                  {r.files.map((f) => (
-                    <li key={f.name} data-leave-file={f.name} className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm">
-                      <FileKindIcon kind={f.kind} />
-                      <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
-                      <span className="text-xs text-slate-500">{formatSize(f.sizeKb)}</span>
-                    </li>
-                  ))}
+                  {r.files.map((f, i) => {
+                    const view = () => openViewer(r.files.map((x, j) => leaveFileEntry(r, x, j)), i)
+                    return (
+                      <ViewableRow
+                        key={f.name + i}
+                        data-leave-file={f.name}
+                        onView={view}
+                        extra={[{ label: 'Tải về', icon: <Download size={14} />, onClick: () => void downloadItem({ id: `${r.id}#${i + 1}`, name: f.name, fileKey: f.fileKey }, toast) }]}
+                        className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-sm"
+                      >
+                        <FileKindIcon kind={f.kind} />
+                        <button type="button" title={`Xem ${f.name}`} onClick={view} className="min-w-0 flex-1 truncate text-left font-medium text-indigo-700 hover:underline">{f.name}</button>
+                        <span className="text-xs text-slate-500">{formatSize(f.sizeKb)}</span>
+                      </ViewableRow>
+                    )
+                  })}
                 </ul>
               )}
             </section>

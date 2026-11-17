@@ -6,6 +6,8 @@ import { clearAvatarImages } from '../mock/avatarStore'
 import { setPrefill } from '../features/messages/chatPrefill'
 import { OPEN_CHAT_EVENT, PersonName } from '../features/people/PersonName'
 import { ChatDock } from '../features/messages/ChatDock'
+import { clearUploads } from '../features/viewer/fileStore'
+import { ViewerProvider } from '../features/viewer/ViewerContext'
 import { EMPTY_DOCK, dockReducer } from '../features/messages/dockState'
 import { MessagePopover, useUnreadMessageCount } from '../features/messages/MessagePopover'
 import { NotificationPanel, useUnreadNotifCount } from '../features/notifications/NotificationPanel'
@@ -112,6 +114,7 @@ export function AppShell() {
     setMsgOpen(false)
     dockDispatch({ type: 'CLEAR' })
     clearAvatarImages()
+    clearUploads()
     // R-119/R-137: Reset đóng hết khung chat và đưa panel/khung chat về vị trí mặc định.
     try {
       Object.keys(sessionStorage).filter((k) => k.startsWith('sp007.win.')).forEach((k) => sessionStorage.removeItem(k))
@@ -222,6 +225,7 @@ export function AppShell() {
     `flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium ${active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-100'} ${extra}`
 
   return (
+    <ViewerProvider>
     <div className="flex h-dvh flex-col overflow-hidden">
       <header className="relative z-[45] flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-4">
         <button
@@ -471,5 +475,6 @@ export function AppShell() {
       <ChatDock dock={dock} dispatch={dockDispatch} onExpand={expandChat} />
       {serverDown && <ServerErrorOverlay onRetry={() => setServerDown(false)} />}
     </div>
+    </ViewerProvider>
   )
 }

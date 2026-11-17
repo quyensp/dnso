@@ -1,10 +1,13 @@
 import type { Doc } from '../../mock/types'
 import type { WarehouseFile } from '../../mock/warehouse'
 import { kindFromName } from './docRules'
+import { registerFile } from '../viewer/fileStore'
 import type { DraftFile } from './useComposerDraft'
 
 let seq = 0
-const nextKey = () => `df-${++seq}`
+// Khoá duy nhất cả khi tải lại trang (tệp đã lưu IndexedDB giữ khoá cũ).
+const session = Math.random().toString(36).slice(2, 10)
+const nextKey = () => `df-${session}-${++seq}`
 
 /** Tên tệp ảnh dán từ clipboard (trình duyệt thường đặt tên chung là image.png). */
 let shot = 0
@@ -12,10 +15,13 @@ export const nextShotName = (): string => `Anh_chup_man_hinh_${++shot}.png`
 
 const kb = (bytes: number) => Math.max(1, Math.round(bytes / 1024))
 
-/** R-125: chỉ đọc tên, cỡ, loại của tệp thật; không đọc và không giữ nội dung. */
+/** R-125: tên, cỡ, loại của tệp thật. */
 export function draftFromFile(file: { name: string; size: number; type?: string }, rename?: string): DraftFile {
   const name = rename ?? file.name
-  return { key: nextKey(), name, sizeKb: kb(file.size), kind: kindFromName(name), source: 'MAY', caption: '' }
+  const key = nextKey()
+  // R-149: giữ nội dung tệp thật (bộ nhớ, rồi IndexedDB khi thành tài liệu) để xem lại được.
+  if (typeof File !== 'undefined' && file instanceof File) registerFile(key, file)
+  return { key, name, sizeKb: kb(file.size), kind: kindFromName(name), source: 'MAY', caption: '' }
 }
 
 /** Ảnh dán: đổi tên chung thành Anh_chup_man_hinh_N.png. */

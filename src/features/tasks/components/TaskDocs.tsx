@@ -8,7 +8,7 @@ import { cardsFor, seriesDocIds, type DocSort } from '../docRules'
 import { ROLE_LABELS, ROLE_ORDER } from '../labels'
 import { applyDocRole, applyPrimaryDoc } from '../rules'
 import { DocCard } from './DocCard'
-import { FileViewer } from './FileViewer'
+import { useDocViewer } from '../../viewer/ViewerContext'
 import { UploadDocDialog } from './UploadDocDialog'
 
 const SORT_LABELS: Record<DocSort, string> = { time: 'Thời gian tải', name: 'Tên A→Z' }
@@ -21,7 +21,7 @@ export function TaskDocs({ task, onlyRole, exceptRole }: { task: Task; onlyRole?
   const { taskDocs, docs } = useStore()
   const dispatch = useDispatch()
   const [sort, setSort] = useSessionState<DocSort>('sp007.docs.sort', 'time')
-  const [viewIndex, setViewIndex] = useState<number | null>(null)
+  const { openViewer } = useDocViewer()
   const [uploading, setUploading] = useState(false)
   const mineCount = taskDocs.filter((td) => td.taskId === task.id).length
 
@@ -31,7 +31,8 @@ export function TaskDocs({ task, onlyRole, exceptRole }: { task: Task; onlyRole?
   if (onlyRole && groups.length === 0) return null
   // R-106: danh sách xem theo đúng thứ tự hiển thị, gồm cả bản cũ của tài liệu nhiều phiên bản.
   const viewable = groups.flatMap((g) => g.cards.flatMap((c) => [c.doc, ...[...c.older].reverse()]))
-  const open = (docId: string) => setViewIndex(Math.max(0, viewable.findIndex((d) => d.id === docId)))
+  // R-149: mở trình xem với danh sách tài liệu của việc.
+  const open = (docId: string) => openViewer(viewable.map((d) => d.id), Math.max(0, viewable.findIndex((d) => d.id === docId)))
 
   // R-108: cả chuỗi phiên bản cùng seriesId đổi vai trò / bị gỡ cùng nhau.
   const setRole = (docId: string, role: DocRole) =>
@@ -75,7 +76,6 @@ export function TaskDocs({ task, onlyRole, exceptRole }: { task: Task; onlyRole?
           </ul>
         </div>
       ))}
-      {viewIndex !== null && <FileViewer files={viewable} index={viewIndex} onIndex={setViewIndex} onClose={() => setViewIndex(null)} />}
       {!onlyRole && uploading && <UploadDocDialog taskId={task.id} onClose={() => setUploading(false)} />}
     </section>
   )

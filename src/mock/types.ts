@@ -86,6 +86,8 @@ export interface Doc {
   version: number
   /** Các bản của cùng một tài liệu cùng seriesId (R-108). */
   seriesId: string
+  /** R-149: tệp thật người dùng tải lên (nội dung ở bộ nhớ + IndexedDB, không nằm trong state). */
+  fileKey?: string
 }
 
 export interface TaskDoc {

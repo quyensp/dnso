@@ -49,3 +49,75 @@ body[data-float="min-m"] .toast-stack {
     width: 100%;
   }
 }
+
+/* R-149: trình xem tài liệu: tô kết quả tìm (CSS Custom Highlight API). */
+::highlight(viewer-hit) {
+  background-color: #fde047;
+  color: inherit;
+}
+::highlight(viewer-hit-current) {
+  background-color: #f97316;
+  color: #fff;
+}
+
+/* docx-preview: bỏ nền xám riêng, để nền của trình xem. */
+.viewer-docx .docx-wrapper {
+  background: transparent;
+  padding: 0;
+}
+.viewer-docx .docx-wrapper > section.docx {
+  margin-bottom: 16px;
+}
+
+/* R-149: In chỉ in tài liệu đang xem. */
+@page {
+  size: A4;
+  margin: 0;
+}
+@page slide {
+  size: A4 landscape;
+  margin: 0;
+}
+@media print {
+  html[data-viewer-open] body > :not([data-doc-viewer]) {
+    display: none !important;
+  }
+  html[data-viewer-open],
+  html[data-viewer-open] body,
+  html[data-viewer-open] #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  [data-doc-viewer] [data-viewer-chrome] {
+    display: none !important;
+  }
+  [data-doc-viewer],
+  [data-doc-viewer] [data-print-flow],
+  [data-doc-viewer] [data-viewer-scroll] {
+    position: static !important;
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  [data-doc-viewer] [data-viewer-content] {
+    zoom: 1 !important;
+  }
+  [data-doc-viewer] [data-viewer-content] > div {
+    gap: 0 !important;
+  }
+  [data-doc-viewer] .viewer-page {
+    box-shadow: none !important;
+    margin: 0 auto !important;
+    break-after: page;
+  }
+  [data-doc-viewer] .viewer-slide {
+    page: slide;
+  }
+  [data-doc-viewer] th,
+  [data-doc-viewer] td {
+    position: static !important;
+  }
+}
