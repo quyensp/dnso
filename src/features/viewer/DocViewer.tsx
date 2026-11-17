@@ -550,7 +550,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
               <RealPdf file={file} name={doc.name} frameRef={frame} />
             </div>
           ) : (
-            <div ref={scroller} data-viewer-scroll onScroll={onScroll} className="min-h-0 flex-1 overflow-auto overscroll-contain p-2 md:p-6">
+            <div ref={scroller} data-viewer-scroll onScroll={onScroll} className={`min-h-0 flex-1 overflow-auto overscroll-contain p-2 md:p-6 ${total > 1 ? 'px-12 md:px-20' : ''}`}>
               <div ref={content} data-viewer-content data-mode={mode} style={{ zoom: hasZoom ? zoom : 1 }} className={mode === 'synth-sheet' || mode === 'real-sheet' ? 'w-fit' : 'mx-auto w-fit'}>
                 {body()}
               </div>
@@ -577,10 +577,10 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
 
           {total > 1 && (
             <>
-              <button type="button" data-viewer-chrome aria-label="Tệp trước" title="Tệp trước (←)" disabled={index === 0} onClick={() => onIndex(index - 1)} className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-slate-900/70 p-2 text-white shadow-lg hover:bg-slate-900 disabled:opacity-30 md:left-4 md:p-3">
+              <button type="button" data-viewer-chrome aria-label="Tệp trước" title="Tệp trước (←)" disabled={index === 0} onClick={() => onIndex(index - 1)} className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/15 p-2 text-white shadow-lg hover:bg-white/30 disabled:opacity-30 md:left-4 md:p-3">
                 <ChevronLeft size={22} />
               </button>
-              <button type="button" data-viewer-chrome aria-label="Tệp sau" title="Tệp sau (→)" disabled={index === total - 1} onClick={() => onIndex(index + 1)} className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-slate-900/70 p-2 text-white shadow-lg hover:bg-slate-900 disabled:opacity-30 md:right-4 md:p-3">
+              <button type="button" data-viewer-chrome aria-label="Tệp sau" title="Tệp sau (→)" disabled={index === total - 1} onClick={() => onIndex(index + 1)} className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/15 p-2 text-white shadow-lg hover:bg-white/30 disabled:opacity-30 md:right-4 md:p-3">
                 <ChevronRight size={22} />
               </button>
               <span data-viewer-chrome data-viewer-count className={`pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-900/80 px-3 py-1 text-xs font-medium tabular-nums text-white ${sheets ? 'bottom-12' : 'bottom-3'}`}>
@@ -680,7 +680,7 @@ export function DocViewer({ entries, index, onIndex, onReplace, onOpenUse, onClo
 
   if (!doc) return null
   return createPortal(
-    <div data-doc-viewer data-print-flow className="fixed inset-0 z-[58] flex bg-slate-900/95">
+    <div data-doc-viewer data-print-flow className="fixed inset-0 z-[58] flex bg-slate-900">
       <div ref={root} role="dialog" aria-modal="true" aria-label={`Xem tệp ${doc.name}`} tabIndex={-1} data-print-flow className="relative flex min-w-0 flex-1 flex-col outline-none">
         <ViewerFrame
           key={doc.id}

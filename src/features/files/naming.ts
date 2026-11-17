@@ -12,7 +12,7 @@ export const DEMO_YYMMDD = `${DEMO_NOW.slice(2, 4)}${DEMO_NOW.slice(5, 7)}${DEMO
 
 const ABBR = ['HTQT', 'DMST', 'CDS', 'NCPT', 'HCTH', 'KH', 'UBND', 'SKHCN']
 const ORG = ['thihub']
-const TYPE_WORDS = ['slide', 'file', 'ban', 'final', 'copy', 'moi']
+const TYPE_WORDS = ['slide', 'file', 'final', 'copy']
 const FILLER = ['va', 'cua', 've', 'cho', 'the', 'de']
 
 export interface NamingOptions {
