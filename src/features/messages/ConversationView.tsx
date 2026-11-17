@@ -1,11 +1,15 @@
 import { ArrowLeft, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ME } from '../../mock/demoToday'
+import { personName } from '../../mock/directory'
 import { useDispatch, useStore } from '../../mock/store'
 import type { Conversation, Message } from '../../mock/types'
 import { formatDateTime } from '../../shared/format'
 import { useToast } from '../../shared/ui/Toast'
 import { useDrafts } from '../tasks/useComposerDraft'
+import { ChatDropArea } from '../tasks/components/ChatDropArea'
+import { ChatScopeProvider } from '../tasks/components/ChatScope'
 import { MessageComposer } from '../tasks/components/MessageComposer'
 import { MessageList } from '../tasks/components/MessageList'
 import { NewTaskModal } from '../tasks/NewTaskModal'
@@ -23,7 +27,8 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
   const [creating, setCreating] = useState<Message | null>(null)
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
+    <ChatScopeProvider value={{ key: conv.id, label: conv.name, onQuote: (m, fragment) => drafts.patch(conv.id, { replyTo: m, quote: fragment }) }}>
+    <ChatDropArea className="flex h-full min-h-0 flex-col bg-white" onFiles={(f) => drafts.patch(conv.id, { files: [...draft.files, ...f] })}>
       {header ?? (
       <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
         {onBack && (
@@ -44,7 +49,7 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
         list={messagesOfConv(messages, conv.id)}
         emptyText="Chưa có tin nhắn. Gửi tin đầu tiên…"
         sentTick={sentTick}
-        onReply={(m) => drafts.patch(conv.id, { replyTo: m })}
+        onReply={(m) => drafts.patch(conv.id, { replyTo: m, quote: null })}
         onOpenFile={() => {}}
         createFor={(m) => ({ label: 'Tạo việc từ tin nhắn', run: () => setCreating(m) })}
         onOpenCreated={(id) => navigate(`/giao-viec?viec=${id}`)}
@@ -52,7 +57,6 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
       <MessageComposer
         target={{ convId: conv.id }}
         relatedIds={conv.memberIds}
-        allowAttach={false}
         draft={draft}
         onDraft={(p) => drafts.patch(conv.id, p)}
         onSent={() => setSentTick((t) => t + 1)}
@@ -62,14 +66,18 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
           prefill={{
             name: creating.text.replace(/\s+/g, ' ').trim().slice(0, 80),
             description: `${creating.text.trim()}\n\nNguồn: ${conv.name} · ${formatDateTime(creating.at)}`,
+            // R-127: người trong hội thoại thành người theo dõi của việc mới.
+            followerIds: conv.memberIds.filter((id) => id !== ME),
           }}
           onClose={() => setCreating(null)}
           onCreated={(task) => {
             dispatch({ type: 'LINK_MESSAGE_TASK', messageId: creating.id, taskId: task.id })
+            dispatch({ type: 'SYSTEM_MESSAGE', convId: conv.id, text: `${personName(ME)} đã tạo việc ${task.id} từ tin nhắn` })
             toast({ title: `Đã giao việc ${task.id}`, action: { label: 'Xem việc', onClick: () => navigate(`/giao-viec?viec=${task.id}`) } })
           }}
         />
       )}
-    </div>
+    </ChatDropArea>
+    </ChatScopeProvider>
   )
 }

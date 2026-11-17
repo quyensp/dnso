@@ -13,8 +13,6 @@ npm run lint       # oxlint
 npx tsc --noEmit
 ```
 
-Ô chọn ngày giờ dùng control gốc của trình duyệt nên định dạng hiển thị theo ngôn ngữ của trình duyệt; dữ liệu và nhãn trong app luôn theo dd/mm/yyyy.
-
 Ngày mô phỏng cố định `DEMO_NOW = 20/11/2026 09:00 (+07)` trong `src/mock/demoToday.ts`. Người dùng demo là `P-01` (Phạm Minh Khôi). Nút "Reset demo" khôi phục dữ liệu (kể cả tin nhắn, Đã nhận) và bộ đếm ID, bộ đếm phút của tin. Giờ tin mới = `DEMO_NOW` + số phút theo bộ đếm, không dùng giờ thật.
 
 Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.
@@ -40,6 +38,8 @@ Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.
    - Nút Tin nhắn trên thanh trên (R-119): panel 380px với 8 hội thoại gần nhất; bấm một hội thoại mở khung chat đóng dưới đáy (tối đa 3 khung, cũ hơn thành bong bóng, lệch trái khỏi panel việc), không rời trang đang làm; Thu nhỏ, Mở rộng (sang Nhắn tin), Đóng; ở 390px là một sheet toàn màn.
    - Bốn kiểu xem (R-120…R-122): Hiển thị → Danh sách / Bảng / Lịch / Gantt dùng chung tiêu đề, thanh công cụ, hàng 3 thẻ số và lọc; Bảng kéo thẻ Mới → Đang làm (hoặc mũi tên, menu Chuyển sang); kéo T-007 vào Hoàn thành hỏi vì đang bị chặn bởi T-003; Gantt thấy mũi tên T-003 → T-007/T-008/T-011 đỏ, Mốc nét đứt, Tuần/Tháng, nhóm theo Người phụ trách/Đơn vị/Dự án.
    - Tổng quan (R-123, `/tong-quan`): 4 thẻ số bấm sang danh sách đã lọc, khối Điểm nghẽn đứng đầu là T-003 (đang chặn 3 việc của 2 người, chờ lâu nhất 8 ngày).
+   - Chat kiểu Bitrix24 (R-124…R-127): rê chuột lên tin có thanh Trả lời · 👍 · ⋯ (Chuyển tiếp, Ghim tin, Sao chép, Tạo việc trong ⋯); bôi đen một đoạn → nút "Trích dẫn"; nút ghim trong ô soạn mở menu Tải từ máy / Chọn từ tài liệu của việc / Chọn từ Kho tài liệu; dán ảnh, kéo thả tệp; gửi được tệp không kèm chữ; tệp trong chat của việc vào Chưa phân loại, menu tệp có "Đưa vào tài liệu việc ▸" hoặc "Gắn vào việc…"; kéo tệp vào panel hiện vùng thả theo vai trò.
+   - Form Giao việc (R-128, R-129): nhóm "+ Tệp đính kèm" (tối đa 10, vai trò mặc định Đầu vào); ô ngày giờ luôn là dd/mm/yyyy HH:mm 24 giờ với bộ chọn tự dựng, không theo ngôn ngữ trình duyệt.
    - Nhãn theo bảng tên (R-S10-19); form Giao việc: "Giao lúc 20/11/2026 09:00", chip "1 ngày" ra "→ 21/11/2026 09:00" (R-S10-18); tab trình duyệt "dnso" (R-S04-01).
 
 Deep link kiểm thêm: `/giao-viec?viec=T-007` (panel mở sẵn, Đóng vẫn ở trong app), `/giao-viec?viec=T-007&tab=trao-doi` (mở thẳng tab Trao đổi), `/giao-viec?xem=lich` (Lịch), `/nhan-tin?hoi-thoai=C-07` và `/giao-viec?viec=T-999` ("Không tìm thấy việc T-999").

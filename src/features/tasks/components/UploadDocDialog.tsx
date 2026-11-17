@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ME } from '../../../mock/demoToday'
 import { personById, unitById } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
@@ -14,6 +14,8 @@ export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: 
   const dispatch = useDispatch()
   const unit = unitById.get(personById.get(ME)?.unitId ?? '')
   const [raw, setRaw] = useState('')
+  const [sizeKb, setSizeKb] = useState<number | undefined>(undefined)
+  const fileInput = useRef<HTMLInputElement>(null)
   const [std, setStd] = useState<string | null>(null)
   const [caption, setCaption] = useState('')
   const finalName = std ?? suggestStandardName(mine, raw, unit?.code ?? 'KH')
@@ -32,7 +34,7 @@ export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: 
             variant="primary"
             disabled={!raw.trim() || !finalName.trim()}
             onClick={() => {
-              dispatch({ type: 'UPLOAD_DOC', taskId, name: finalName.trim(), caption: caption.trim(), seriesId: plan.seriesId ?? '', version: plan.version })
+              dispatch({ type: 'UPLOAD_DOC', taskId, name: finalName.trim(), caption: caption.trim(), seriesId: plan.seriesId ?? '', version: plan.version, sizeKb })
               onClose()
             }}
           >
@@ -42,6 +44,25 @@ export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: 
       }
     >
       <div className="space-y-3">
+        <div>
+          <Button size="sm" onClick={() => fileInput.current?.click()}>Chọn tệp từ máy…</Button>
+          <input
+            ref={fileInput}
+            type="file"
+            data-file-input
+            aria-label="Chọn tệp từ máy"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) {
+                setRaw(f.name)
+                setStd(null)
+                setSizeKb(Math.max(1, Math.round(f.size / 1024)))
+              }
+              e.target.value = ''
+            }}
+          />
+        </div>
         <div>
           <label htmlFor="up-raw" className="mb-1 block text-xs font-semibold text-slate-600">Tên tệp gốc</label>
           <input id="up-raw" autoFocus value={raw} onChange={(e) => { setRaw(e.target.value); setStd(null) }} placeholder="Ví dụ: Báo cáo khảo sát.docx" className={input} />

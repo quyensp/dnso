@@ -1,19 +1,21 @@
-import { Paperclip, Send, X } from 'lucide-react'
+import { Send, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { ME } from '../../../mock/demoToday'
 import { personName } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
-import type { ComposerDraft } from '../useComposerDraft'
 import { Button } from '../../../shared/ui/Button'
-import { activeMention, fakeDocName, firstLine, insertMention } from '../rules'
+import { draftFromPasted } from '../chatFiles'
+import { activeMention, firstLine, insertMention } from '../rules'
 import { mentionCandidates, type MentionCandidate } from '../selectors'
+import type { ComposerDraft, DraftFile } from '../useComposerDraft'
+import { AttachMenu } from './AttachMenu'
+import { AttachStrip } from './AttachStrip'
 import { MentionPicker } from './MentionPicker'
 
-/** R-80…R-84: ô soạn cố định ở đáy tab Trao đổi. */
+/** R-80…R-84, R-124, R-125: ô soạn cố định ở đáy khung chat; gửi được tệp không kèm chữ. */
 export function MessageComposer({
   target,
   relatedIds,
-  allowAttach = true,
   draft,
   onDraft,
   onSent,
@@ -21,18 +23,16 @@ export function MessageComposer({
   /** Gửi vào việc (taskId) hoặc hội thoại (convId). */
   target: { taskId: string } | { convId: string }
   relatedIds: string[]
-  allowAttach?: boolean
-  /** Nháp do cha giữ (R: chuyển tab không mất nháp). */
+  /** Nháp do cha giữ (chuyển tab không mất nháp). */
   draft: ComposerDraft
   onDraft: (patch: Partial<ComposerDraft>) => void
   onSent: () => void
 }) {
   const dispatch = useDispatch()
-  const { nextDocNum } = useStore()
-  const { text, picked, attach, replyTo } = draft
+  const { nextMsgNum } = useStore()
+  const { text, picked, files, replyTo, quote } = draft
   const [caret, setCaret] = useState(text.length)
   const setText = (v: string) => onDraft({ text: v })
-  const setAttach = (v: boolean) => onDraft({ attach: v })
   const [index, setIndex] = useState(0)
   const [dismissed, setDismissed] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -40,7 +40,11 @@ export function MessageComposer({
   const mention = dismissed ? null : activeMention(text, caret)
   const candidates = useMemo(() => (mention ? mentionCandidates(relatedIds, mention.query) : []), [relatedIds, mention])
   const pickerOpen = candidates.length > 0
-  const canSend = text.trim().length > 0
+  // R-125: gửi được tệp không kèm chữ.
+  const canSend = text.trim().length > 0 || files.length > 0
+  const taskId = 'taskId' in target ? target.taskId : undefined
+
+  const addFiles = (more: DraftFile[]) => onDraft({ files: [...files, ...more] })
 
   const place = (value: string, pos: number) => {
     setText(value)
@@ -64,8 +68,11 @@ export function MessageComposer({
     const body = text.trim()
     // chỉ giữ người còn được nhắc trong nội dung cuối cùng
     const mentionIds = picked.filter((c) => body.includes(`@${c.name}`)).map((c) => c.id)
-    dispatch({ type: 'SEND_MESSAGE', ...target, text: body, replyToId: replyTo?.id, mentionIds, attach })
-    onDraft({ text: '', picked: [], attach: false, replyTo: null })
+    const messageId = `M-${String(nextMsgNum).padStart(2, '0')}`
+    dispatch({ type: 'SEND_MESSAGE', ...target, text: body, replyToId: replyTo?.id, quote: quote ?? undefined, mentionIds, files })
+    // R-125: thanh tiến độ giả khoảng 1 giây (Đang tải → Đã gửi).
+    if (files.length > 0) window.setTimeout(() => dispatch({ type: 'SETTLE_UPLOADS', messageId }), 1000)
+    onDraft({ text: '', picked: [], files: [], replyTo: null, quote: null })
     setCaret(0)
     setDismissed(false)
     onSent()
@@ -103,40 +110,30 @@ export function MessageComposer({
     }
   }
 
+  /** R-125: dán ảnh chụp màn hình (Ctrl+V) thêm tệp ảnh. */
+  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/'))
+    if (imgs.length === 0) return
+    e.preventDefault()
+    addFiles(imgs.map((f) => draftFromPasted(f)))
+  }
+
   return (
     <div className="shrink-0 border-t border-slate-200 bg-white px-3 pb-3 pt-2">
       {replyTo && (
         <div className="mb-2 flex items-start gap-2 rounded border-l-4 border-indigo-400 bg-slate-50 px-2 py-1 text-xs">
-          <p className="min-w-0 flex-1 truncate text-slate-600">
-            Trả lời <strong className="text-slate-800">{personName(replyTo.authorId)}</strong>: {firstLine(replyTo.text)}
+          <p className="min-w-0 flex-1 truncate text-slate-600" data-reply-frame>
+            Trả lời <strong className="text-slate-800">{personName(replyTo.authorId)}</strong>: {quote ? <em>“{quote}”</em> : firstLine(replyTo.text) || 'Tệp đính kèm'}
           </p>
-          <button type="button" aria-label="Bỏ trả lời" onClick={() => onDraft({ replyTo: null })} className="rounded p-0.5 text-slate-500 hover:bg-slate-200">
+          <button type="button" aria-label="Bỏ trả lời" onClick={() => onDraft({ replyTo: null, quote: null })} className="rounded p-0.5 text-slate-500 hover:bg-slate-200">
             <X size={14} />
           </button>
         </div>
       )}
-      {attach && (
-        <p className="mb-2 inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-xs text-slate-700">
-          <Paperclip size={12} /> {fakeDocName(nextDocNum)}
-          <button type="button" aria-label="Bỏ tệp đính kèm" onClick={() => setAttach(false)} className="ml-1 rounded hover:bg-slate-200">
-            <X size={12} />
-          </button>
-        </p>
-      )}
+      <AttachStrip files={files} onChange={(f) => onDraft({ files: f })} />
       <div className="relative flex items-end gap-2">
         {pickerOpen && <MentionPicker items={candidates} index={Math.min(index, candidates.length - 1)} onPick={pick} onHover={setIndex} />}
-        {allowAttach && (
-        <button
-          type="button"
-          aria-label="Đính kèm tệp"
-          title="Đính kèm tệp giả"
-          disabled={attach}
-          onClick={() => setAttach(true)}
-          className="rounded p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
-        >
-          <Paperclip size={18} />
-        </button>
-        )}
+        <AttachMenu taskId={taskId} onFiles={addFiles} />
         <textarea
           ref={ref}
           value={text}
@@ -152,6 +149,7 @@ export function MessageComposer({
           }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
         />
         <Button variant="primary" onClick={send} disabled={!canSend} aria-label="Gửi">
           <Send size={15} /> Gửi

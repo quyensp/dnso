@@ -1,4 +1,4 @@
-import { Eye, Filter, Hourglass, Search, ShieldCheck, X } from 'lucide-react'
+import { ChevronDown, Eye, Filter, Hourglass, Search, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { StatusCode } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
@@ -13,6 +13,9 @@ import {
 } from '../selectors'
 import type { GanttGroup, TaskUrlState } from '../useTaskUrlState'
 import { GANTT_GROUP_LABELS } from './TaskGantt'
+
+/** Tên kiểu xem trên nút đổi kiểu xem (R-120). */
+export const VIEW_NAMES = { 'danh-sach': 'Danh sách', bang: 'Bảng', lich: 'Lịch', gantt: 'Gantt' } as const
 
 export type ExtraColumn = 'code' | 'unit' | 'progress' | 'assigner'
 
@@ -138,6 +141,33 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount, mat
                 ))}
               </fieldset>
             </div>
+          )}
+        </Popover>
+        <Popover
+          align="right"
+          width={180}
+          trigger={({ toggle: t }) => (
+            <Button size="md" onClick={t} className="h-9" aria-label="Đổi kiểu xem">
+              {VIEW_NAMES[url.xem ?? 'danh-sach']} <ChevronDown size={14} />
+            </Button>
+          )}
+        >
+          {(close) => (
+            <ul>
+              {(Object.keys(VIEW_NAMES) as (keyof typeof VIEW_NAMES)[]).map((k) => (
+                <li key={k}>
+                  <button
+                    type="button"
+                    data-view-option={k}
+                    aria-pressed={(url.xem ?? 'danh-sach') === k}
+                    onClick={() => { url.setView(k === 'danh-sach' ? null : k); close() }}
+                    className={`w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 ${(url.xem ?? 'danh-sach') === k ? 'font-semibold text-indigo-700' : ''}`}
+                  >
+                    {VIEW_NAMES[k]}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </Popover>
         <Popover

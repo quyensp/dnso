@@ -5,9 +5,10 @@ import { baselineConversations, baselineConvMessages } from './conversations'
 import { baselineMessages } from './messages'
 import { personById } from './directory'
 import { baselineTasks } from './tasks'
-import type { Conversation, Dependency, Doc, Message, Task, TaskDoc } from './types'
+import type { Conversation, DocRole, Dependency, Doc, Message, MessageAttachment, Task, TaskDoc } from './types'
 import { DEMO_NOW, ME } from './demoToday'
 import { kindFromName } from '../features/tasks/docRules'
+import type { DraftFile } from '../features/tasks/useComposerDraft'
 import { fakeDocName, messageAt } from '../features/tasks/rules'
 
 export interface StoreState {
@@ -19,6 +20,8 @@ export interface StoreState {
   conversations: Conversation[]
   /** Khoá thông báo đã đọc (R-114). */
   readNotifs: string[]
+  /** Tin ghim theo việc hoặc hội thoại, tối đa 3 (R-124). */
+  pins: Record<string, string[]>
   /** Bộ đếm ID: về baseline khi RESET (R-75). */
   nextTaskNum: number
   nextDepNum: number
@@ -36,13 +39,19 @@ export type StoreAction =
   | { type: 'UPDATE_DEP'; id: string; patch: Partial<Dependency> }
   | { type: 'REMOVE_DEP'; id: string }
   | { type: 'SET_TASKDOCS'; taskDocs: TaskDoc[] }
-  | { type: 'UPLOAD_DOC'; taskId: string; name: string; caption: string; seriesId: string; version: number }
+  | { type: 'UPLOAD_DOC'; taskId: string; name: string; caption: string; seriesId: string; version: number; sizeKb?: number }
   | { type: 'REMOVE_TASK'; id: string }
   | { type: 'MARK_VIEWED'; taskId: string; personId: string }
   | { type: 'OPEN_CONV'; convId: string }
   | { type: 'LINK_MESSAGE_TASK'; messageId: string; taskId: string }
   | { type: 'MARK_NOTIFS_READ'; keys: string[] }
-  | { type: 'SEND_MESSAGE'; taskId?: string; convId?: string; text: string; replyToId?: string; mentionIds: string[]; attach: boolean }
+  | { type: 'SEND_MESSAGE'; taskId?: string; convId?: string; text: string; replyToId?: string; quote?: string; mentionIds: string[]; files: DraftFile[] }
+  | { type: 'SETTLE_UPLOADS'; messageId: string }
+  | { type: 'TOGGLE_PIN'; key: string; messageId: string }
+  | { type: 'FORWARD_MESSAGE'; messageId: string; from: string; to: { taskId: string } | { convId: string } }
+  | { type: 'SYSTEM_MESSAGE'; convId: string; text: string }
+  | { type: 'ADD_FILES_TO_TASK'; taskId: string; role: DocRole; files: { name: string; sizeKb: number; caption?: string }[] }
+  | { type: 'ATTACH_DOC_TO_TASK'; taskId: string; docId: string }
   | { type: 'TOGGLE_ACK'; messageId: string; personId: string }
   | { type: 'ADD_SUBTASK_FROM_MESSAGE'; task: Task; messageId: string }
 
@@ -57,6 +66,7 @@ export function createInitialState(): StoreState {
     messages: [...baselineMessages, ...baselineConvMessages],
     conversations: baselineConversations,
     readNotifs: [],
+    pins: {},
     nextTaskNum: maxNum(baselineTasks.map((t) => t.id)) + 1,
     nextDepNum: maxNum(baselineDependencies.map((d) => d.id)) + 1,
     nextDocNum: maxNum(baselineDocs.map((d) => d.id)) + 1,
@@ -67,32 +77,70 @@ export function createInitialState(): StoreState {
 
 const idOf = (prefix: string, n: number) => `${prefix}-${String(n).padStart(2, '0')}`
 
-/** Tạo tệp giả + quan hệ taskDoc (R-64, R-84, R-108). */
+interface DocOpt {
+  name?: string
+  caption?: string
+  seriesId?: string
+  version?: number
+  sizeKb?: number
+}
+
+/** Thêm một Doc (chưa gắn vào việc nào). */
+function addDoc(state: StoreState, opt: DocOpt = {}): { state: StoreState; docId: string } {
+  const id = idOf('F', state.nextDocNum)
+  const name = opt.name ?? fakeDocName(state.nextDocNum)
+  const doc: Doc = {
+    id,
+    name,
+    caption: opt.caption || 'Tệp giả do bản demo tạo',
+    kind: opt.name ? kindFromName(name) : 'PDF',
+    sizeKb: opt.sizeKb ?? 120 + state.nextDocNum * 7,
+    uploaderId: ME,
+    unitId: personById.get(ME)?.unitId ?? 'U-02',
+    uploadedAt: messageAt(state.nextMinute),
+    version: opt.version ?? 1,
+    seriesId: opt.seriesId || id,
+  }
+  return { state: { ...state, docs: [...state.docs, doc], nextDocNum: state.nextDocNum + 1, nextMinute: state.nextMinute + 1 }, docId: id }
+}
+
+/** Tạo tệp giả + quan hệ taskDoc (R-64, R-84, R-108, R-127). */
 function withFakeDoc(
   state: StoreState,
   taskId: string,
   source: TaskDoc['source'],
-  opt?: { name: string; caption: string; seriesId: string; version: number },
+  opt: DocOpt = {},
+  role: DocRole = 'CHUA_PHAN_LOAI',
 ): { state: StoreState; docId: string } {
-  const id = idOf('F', state.nextDocNum)
-  const doc: Doc = {
-    id,
-    name: opt?.name ?? fakeDocName(state.nextDocNum),
-    caption: opt?.caption || 'Tệp giả do bản demo tạo',
-    kind: opt ? kindFromName(opt.name) : 'PDF',
-    sizeKb: 120 + state.nextDocNum * 7,
-    uploaderId: ME,
-    unitId: personById.get(ME)?.unitId ?? 'U-02',
-    uploadedAt: messageAt(state.nextMinute),
-    version: opt?.version ?? 1,
-    seriesId: opt?.seriesId || id,
-  }
-  const td: TaskDoc = { taskId, docId: id, role: 'CHUA_PHAN_LOAI', primary: false, source }
-  return {
-    state: { ...state, docs: [...state.docs, doc], taskDocs: [...state.taskDocs, td], nextDocNum: state.nextDocNum + 1, nextMinute: state.nextMinute + 1 },
-    docId: id,
-  }
+  const added = addDoc(state, opt)
+  const td: TaskDoc = { taskId, docId: added.docId, role, primary: false, source }
+  return { state: { ...added.state, taskDocs: [...added.state.taskDocs, td] }, docId: added.docId }
 }
+
+/** R-125, R-126: tệp gửi kèm tin. Tệp từ máy/kho tạo Doc mới (vào Chưa phân loại nếu là chat của việc); tệp chọn từ tài liệu việc chỉ liên kết. */
+function attachFiles(state: StoreState, taskId: string | undefined, files: DraftFile[]): { state: StoreState; attachments: MessageAttachment[] } {
+  let cur = state
+  const attachments: MessageAttachment[] = []
+  for (const f of files) {
+    if (f.source === 'VIEC' && f.docId) {
+      attachments.push({ docId: f.docId, caption: f.caption || undefined, uploading: true })
+      continue
+    }
+    const r = taskId
+      ? withFakeDoc(cur, taskId, 'TRAO_DOI', { name: f.name, sizeKb: f.sizeKb, caption: f.caption })
+      : addDoc(cur, { name: f.name, sizeKb: f.sizeKb, caption: f.caption })
+    cur = r.state
+    attachments.push({ docId: r.docId, caption: f.caption || undefined, uploading: true })
+  }
+  return { state: cur, attachments }
+}
+
+const pushMessage = (state: StoreState, m: Partial<Message> & { text: string }): StoreState => ({
+  ...state,
+  messages: [...state.messages, { mentionIds: [], ackIds: [], authorId: ME, ...m, id: idOf('M', state.nextMsgNum), at: messageAt(state.nextMinute) }],
+  nextMsgNum: state.nextMsgNum + 1,
+  nextMinute: state.nextMinute + 1,
+})
 
 function reducer(state: StoreState, action: StoreAction): StoreState {
   switch (action.type) {
@@ -123,21 +171,50 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
     case 'UPLOAD_DOC':
       return withFakeDoc(state, action.taskId, 'VIEC', action).state
     case 'SEND_MESSAGE': {
-      const withDoc = action.attach && action.taskId ? withFakeDoc(state, action.taskId, 'TRAO_DOI') : { state, docId: undefined }
-      const message: Message = {
-        id: idOf('M', state.nextMsgNum),
+      const att = attachFiles(state, action.taskId, action.files)
+      return pushMessage(att.state, {
         taskId: action.taskId,
         convId: action.convId,
-        authorId: ME,
-        at: messageAt(state.nextMinute),
         text: action.text,
-        docId: withDoc.docId,
         replyToId: action.replyToId,
+        quote: action.quote,
         mentionIds: action.mentionIds,
-        ackIds: [],
-      }
-      return { ...withDoc.state, messages: [...state.messages, message], nextMsgNum: state.nextMsgNum + 1, nextMinute: withDoc.state.nextMinute + 1 }
+        attachments: att.attachments.length ? att.attachments : undefined,
+      })
     }
+    case 'SETTLE_UPLOADS':
+      return {
+        ...state,
+        messages: state.messages.map((m) =>
+          m.id === action.messageId && m.attachments ? { ...m, attachments: m.attachments.map((a) => ({ ...a, uploading: false })) } : m,
+        ),
+      }
+    case 'TOGGLE_PIN': {
+      const cur = state.pins[action.key] ?? []
+      const next = cur.includes(action.messageId) ? cur.filter((x) => x !== action.messageId) : cur.length >= 3 ? cur : [...cur, action.messageId]
+      return { ...state, pins: { ...state.pins, [action.key]: next } }
+    }
+    case 'FORWARD_MESSAGE': {
+      const src = state.messages.find((m) => m.id === action.messageId)
+      if (!src) return state
+      return pushMessage(state, {
+        ...action.to,
+        text: src.text,
+        forwardedFrom: action.from,
+        attachments: src.attachments ?? (src.docId ? [{ docId: src.docId }] : undefined),
+      })
+    }
+    case 'SYSTEM_MESSAGE':
+      return pushMessage(state, { convId: action.convId, text: action.text, system: true })
+    case 'ADD_FILES_TO_TASK': {
+      let cur = state
+      for (const f of action.files) cur = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption }, action.role).state
+      return cur
+    }
+    case 'ATTACH_DOC_TO_TASK':
+      return state.taskDocs.some((td) => td.taskId === action.taskId && td.docId === action.docId)
+        ? state
+        : { ...state, taskDocs: [...state.taskDocs, { taskId: action.taskId, docId: action.docId, role: 'CHUA_PHAN_LOAI', primary: false, source: 'TRAO_DOI' }] }
     case 'REMOVE_TASK':
       return {
         ...state,

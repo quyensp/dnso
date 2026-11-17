@@ -1,22 +1,30 @@
 import { Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DEMO_NOW, ME } from '../../mock/demoToday'
 import { useDispatch, useStore } from '../../mock/store'
 import { projects } from '../../mock/projects'
 import type { ChecklistItem, Priority, Task } from '../../mock/types'
 import { addMinutes, formatDateTime, fromInputValue, isBefore, toInputValue } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
+import { DateTimeField } from '../../shared/ui/DateTimeField'
 import { Modal } from '../../shared/ui/Modal'
+import { personById, unitById } from '../../mock/directory'
+import { AttachMenu } from './components/AttachMenu'
+import { FileKindIcon } from './components/AttachStrip'
+import { draftFromFile, draftFromPasted, dragHasFiles } from './chatFiles'
+import { suggestStandardName } from './docRules'
+import type { DraftFile } from './useComposerDraft'
 import { DependencyAdder, type NewRelation } from './components/DependencyAdder'
 import { PeopleMultiPicker, PeoplePicker } from './components/PeoplePicker'
 import { PRIORITY_LABELS, PRIORITY_ORDER } from './labels'
 import { describeRelationSentence, formatTaskId, validateTaskName } from './rules'
 
-type Group = 'time' | 'desc' | 'project' | 'output' | 'people' | 'checklist' | 'deps'
+type Group = 'time' | 'desc' | 'files' | 'project' | 'output' | 'people' | 'checklist' | 'deps'
 
 const GROUPS: { key: Group; label: string }[] = [
   { key: 'time', label: 'Thời gian' },
   { key: 'desc', label: 'Mô tả' },
+  { key: 'files', label: 'Tệp đính kèm' },
   { key: 'project', label: 'Dự án' },
   { key: 'output', label: 'Kết quả phải đạt' },
   { key: 'people', label: 'Người phối hợp / theo dõi' },
@@ -33,6 +41,24 @@ const DUE_PRESETS: { label: string; minutes: number }[] = [
   { label: '3 ngày', minutes: 4320 },
   { label: '1 tuần', minutes: 10080 },
 ]
+/** R-128: vai trò chọn được cho tệp đính kèm khi giao việc. */
+const FILE_ROLE_CHOICES: { value: 'DAU_VAO' | 'THAM_KHAO' | 'DANG_LAM'; label: string }[] = [
+  { value: 'DAU_VAO', label: 'Đầu vào' },
+  { value: 'THAM_KHAO', label: 'Tham khảo' },
+  { value: 'DANG_LAM', label: 'Đang làm' },
+]
+const MAX_FILES = 10
+
+interface FileRow {
+  key: string
+  /** Tên chuẩn gợi ý (R-108), sửa được. */
+  name: string
+  sizeKb: number
+  kind: string
+  caption: string
+  role: 'DAU_VAO' | 'THAM_KHAO' | 'DANG_LAM'
+}
+
 const DEFAULT_START = toInputValue(DEMO_NOW)
 const DEFAULT_PRIORITY: Priority = 'BINH_THUONG'
 
@@ -40,6 +66,8 @@ const DEFAULT_PRIORITY: Priority = 'BINH_THUONG'
 export interface TaskPrefill {
   name: string
   description: string
+  /** Người theo dõi mặc định (R-127). */
+  followerIds?: string[]
 }
 
 export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => void; onCreated: (task: Task, rels: NewRelation[]) => void; prefill?: TaskPrefill }) {
@@ -58,12 +86,17 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
   const [preset, setPreset] = useState<string | null>(null)
   const [projectId, setProjectId] = useState('')
   const [expectedOutput, setExpectedOutput] = useState('')
-  const [followerIds, setFollowerIds] = useState<string[]>([])
+  const [followerIds, setFollowerIds] = useState<string[]>(prefill?.followerIds ?? [])
   const [items, setItems] = useState<string[]>([])
   const [itemDraft, setItemDraft] = useState('')
   const [rels, setRels] = useState<NewRelation[]>([])
   const [adderKey, setAdderKey] = useState(0)
   const [confirming, setConfirming] = useState(false)
+  const [fileRows, setFileRows] = useState<FileRow[]>([])
+  const [overLimit, setOverLimit] = useState(false)
+  const [dropOver, setDropOver] = useState(false)
+  const dropDepth = useRef(0)
+  const unitCode = unitById.get(personById.get(ME)?.unitId ?? '')?.code ?? 'KH'
 
   const nameError = validateTaskName(name)
   const pastDue = !!due && isBefore(fromInputValue(due), DEMO_NOW)
@@ -76,9 +109,28 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
     description.trim() !== (prefill?.description ?? '').trim() ||
     projectId !== '' ||
     expectedOutput.trim() !== '' ||
-    followerIds.length > 0 ||
+    followerIds.join() !== (prefill?.followerIds ?? []).join() ||
     items.length > 0 ||
+    fileRows.length > 0 ||
     rels.length > 0
+
+  /** R-128: thêm tệp từ hộp chọn R-125, tên chuẩn gợi ý, vai trò mặc định Đầu vào, tối đa 10. */
+  const addFiles = (more: DraftFile[]) => {
+    setOpen((o) => (o.includes('files') ? o : [...o, 'files']))
+    setFileRows((rows) => {
+      const room = MAX_FILES - rows.length
+      setOverLimit(more.length > room)
+      const taken = more.slice(0, Math.max(0, room)).map((f) => ({
+        key: f.key,
+        name: suggestStandardName([], f.name, unitCode) || f.name,
+        sizeKb: f.sizeKb,
+        kind: f.kind,
+        caption: f.caption,
+        role: 'DAU_VAO' as const,
+      }))
+      return [...rows, ...taken]
+    })
+  }
 
   const requestClose = () => (dirty ? setConfirming(true) : onClose())
   const toggleGroup = (g: Group) => setOpen((o) => (o.includes(g) ? o.filter((x) => x !== g) : [...o, g]))
@@ -116,6 +168,11 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
     for (const r of rels) {
       dispatch({ type: 'ADD_DEP', dep: { ...r, checkpointSatisfied: r.type === 'MOC' ? false : undefined } })
     }
+    // R-128: tệp đính kèm thành tài liệu của việc mới với vai trò đã chọn (source = việc).
+    for (const role of ['DAU_VAO', 'THAM_KHAO', 'DANG_LAM'] as const) {
+      const files = fileRows.filter((f) => f.role === role).map((f) => ({ name: f.name.trim() || 'Tai_lieu.pdf', sizeKb: f.sizeKb, caption: f.caption.trim() || undefined }))
+      if (files.length) dispatch({ type: 'ADD_FILES_TO_TASK', taskId: task.id, role, files })
+    }
     onCreated(task, rels)
     onClose()
   }
@@ -138,7 +195,44 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
 
   return (
     <Modal title="Giao việc" onClose={confirming ? () => setConfirming(false) : requestClose} footer={footer}>
-      <div className="space-y-4">
+      <div
+        data-new-task-form
+        className="relative space-y-4"
+        onPaste={(e) => {
+          const t = e.target as HTMLElement
+          if (t.closest('input, textarea, select')) return
+          const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/'))
+          if (imgs.length === 0) return
+          e.preventDefault()
+          addFiles(imgs.map((f) => draftFromPasted(f)))
+        }}
+        onDragEnter={(e) => {
+          if (!dragHasFiles(e)) return
+          e.preventDefault()
+          dropDepth.current++
+          setDropOver(true)
+        }}
+        onDragOver={(e) => {
+          if (dragHasFiles(e)) e.preventDefault()
+        }}
+        onDragLeave={(e) => {
+          if (!dragHasFiles(e)) return
+          dropDepth.current = Math.max(0, dropDepth.current - 1)
+          if (dropDepth.current === 0) setDropOver(false)
+        }}
+        onDrop={(e) => {
+          if (!dragHasFiles(e)) return
+          e.preventDefault()
+          dropDepth.current = 0
+          setDropOver(false)
+          addFiles(Array.from(e.dataTransfer.files).map((f) => draftFromFile(f)))
+        }}
+      >
+        {dropOver && (
+          <div data-drop-overlay className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-50/90 text-sm font-semibold text-indigo-800">
+            Thả tệp vào đây để đính kèm
+          </div>
+        )}
         <div>
           <label htmlFor="nt-name" className={label}>Tên việc *</label>
           <input
@@ -182,7 +276,7 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
               ))}
               {preset && due && <span className="text-xs font-medium text-indigo-700">→ {formatDateTime(fromInputValue(due))}</span>}
             </div>
-            <input id="nt-due" type="datetime-local" value={due} onChange={(e) => { setDue(e.target.value); setPreset(null) }} className={input} />
+            <DateTimeField id="nt-due" value={due} onChange={(v) => { setDue(v); setPreset(null) }} />
             {pastDue && <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Hạn đã qua</p>}
           </div>
         </div>
@@ -207,7 +301,7 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
         {open.includes('time') && (
           <div>
             <label htmlFor="nt-start" className={label}>Bắt đầu</label>
-            <input id="nt-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className={input} />
+            <DateTimeField id="nt-start" value={start} onChange={setStart} />
             {!!start && !!due && isBefore(fromInputValue(due), fromInputValue(start)) && (
               <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Ngày bắt đầu sau hạn</p>
             )}
@@ -217,6 +311,47 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
           <div>
             <label htmlFor="nt-desc" className={label}>Mô tả</label>
             <textarea id="nt-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-md border border-slate-300 p-2 text-sm" />
+          </div>
+        )}
+        {open.includes('files') && (
+          <div data-files-group>
+            <div className="mb-1 flex items-center justify-between">
+              <span className={label}>Tệp đính kèm ({fileRows.length}/{MAX_FILES})</span>
+              <AttachMenu onFiles={addFiles} />
+            </div>
+            {fileRows.length === 0 && <p className="text-xs text-slate-500">Bấm ghim, dán ảnh (Ctrl+V) hoặc kéo tệp vào form.</p>}
+            <ul className="space-y-1.5">
+              {fileRows.map((f) => (
+                <li key={f.key} data-file-row={f.name} className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs">
+                  <FileKindIcon kind={f.kind} />
+                  <input
+                    aria-label="Tên chuẩn"
+                    value={f.name}
+                    onChange={(e) => setFileRows(fileRows.map((x) => (x.key === f.key ? { ...x, name: e.target.value } : x)))}
+                    className="h-8 min-w-0 flex-1 basis-40 rounded border border-slate-300 bg-white px-1.5 text-xs"
+                  />
+                  <input
+                    aria-label={`Chú thích cho ${f.name}`}
+                    placeholder="Chú thích"
+                    value={f.caption}
+                    onChange={(e) => setFileRows(fileRows.map((x) => (x.key === f.key ? { ...x, caption: e.target.value } : x)))}
+                    className="h-8 w-28 rounded border border-slate-300 bg-white px-1.5 text-xs"
+                  />
+                  <select
+                    aria-label={`Vai trò của ${f.name}`}
+                    value={f.role}
+                    onChange={(e) => setFileRows(fileRows.map((x) => (x.key === f.key ? { ...x, role: e.target.value as FileRow['role'] } : x)))}
+                    className="h-8 rounded border border-slate-300 bg-white px-1 text-xs"
+                  >
+                    {FILE_ROLE_CHOICES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  </select>
+                  <button type="button" aria-label={`Bỏ ${f.name}`} onClick={() => setFileRows(fileRows.filter((x) => x.key !== f.key))} className="rounded p-1 text-slate-500 hover:bg-slate-200">
+                    <Trash2 size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {overLimit && <p role="alert" className="mt-1 text-xs font-medium text-amber-800">Tối đa {MAX_FILES} tệp mỗi lần; các tệp thừa đã bị bỏ qua.</p>}
           </div>
         )}
         {open.includes('project') && (

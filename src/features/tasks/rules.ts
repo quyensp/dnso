@@ -258,7 +258,7 @@ export function buildSubtask(parent: Task, item: ChecklistItem, id: string): Tas
 
 /** R-85: tên = 80 ký tự đầu của tin (gộp xuống dòng), ghi fromMessageId. */
 export function buildSubtaskFromMessage(parent: Task, message: Message, id: string): Task {
-  const name = message.text.replace(/\s+/g, ' ').trim().slice(0, 80)
+  const name = message.text.replace(/\s+/g, ' ').trim().slice(0, 80) || 'Tệp đính kèm'
   return { ...subtaskBase(parent, id, name, false), fromMessageId: message.id }
 }
 

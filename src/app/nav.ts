@@ -26,23 +26,21 @@ export const NAV_ITEMS: NavItem[] = [
 ]
 
 /** R-115: lối vào con của phân hệ Quản lý công việc. */
-export type TaskSubKey = 'danh-sach' | 'bang' | 'lich' | 'gantt' | 'cho-duyet' | 'qua-han'
+export type TaskSubKey = 'danh-sach' | 'bang' | 'cho-duyet' | 'qua-han'
 
 export const TASK_SUBS: { key: TaskSubKey; label: string; search: string; counted: boolean }[] = [
   { key: 'danh-sach', label: 'Danh sách công việc', search: '', counted: false },
   { key: 'bang', label: 'Bảng công việc', search: '?xem=bang', counted: false },
-  { key: 'lich', label: 'Lịch công việc', search: '?xem=lich', counted: false },
-  { key: 'gantt', label: 'Sơ đồ Gantt', search: '?xem=gantt', counted: false },
   { key: 'cho-duyet', label: 'Chờ tôi duyệt', search: '?loc=scope:approve', counted: true },
   { key: 'qua-han', label: 'Quá hạn', search: '?loc=flag:overdue', counted: true },
 ]
 
 /** Lối vào con đang hoạt động theo URL hiện tại. */
-export function activeTaskSub(search: string): TaskSubKey {
+/** Lịch và Gantt không có lối vào riêng (§0c: 4 lối vào con); chúng nằm ở nút đổi kiểu xem. */
+export function activeTaskSub(search: string): TaskSubKey | null {
   const p = new URLSearchParams(search)
-  if (p.get('xem') === 'lich') return 'lich'
+  if (p.get('xem') === 'lich' || p.get('xem') === 'gantt') return null
   if (p.get('xem') === 'bang') return 'bang'
-  if (p.get('xem') === 'gantt') return 'gantt'
   const loc = p.get('loc') ?? ''
   if (loc === 'scope:approve') return 'cho-duyet'
   if (loc === 'flag:overdue') return 'qua-han'

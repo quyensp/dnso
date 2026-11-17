@@ -7,6 +7,7 @@ import { formatDateTime, formatShortDateTime, fromInputValue, isBefore, toInputV
 import { Avatar } from '../../../shared/ui/Avatar'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
+import { DateTimeField } from '../../../shared/ui/DateTimeField'
 import { Popover } from '../../../shared/ui/Popover'
 import { PRIORITY_LABELS, PRIORITY_ORDER, PRIORITY_TONE, STATUS_LABELS, STATUS_ORDER, STATUS_TONE } from '../labels'
 import { isOverdue } from '../selectors'
@@ -34,7 +35,7 @@ function DueChip({ task }: { task: Task }) {
     >
       {(close) => (
         <div className="space-y-2">
-          <input type="datetime-local" aria-label="Hạn" value={value} onChange={(e) => setValue(e.target.value)} className="h-9 w-full rounded border border-slate-300 px-2 text-sm" />
+          <DateTimeField ariaLabel="Hạn" value={value} onChange={setValue} />
           <div className="flex justify-end gap-2">
             <Button size="sm" onClick={close}>Huỷ</Button>
             <Button
@@ -78,7 +79,7 @@ function StartChip({ task }: { task: Task }) {
     >
       {(close) => (
         <div className="space-y-2">
-          <input type="datetime-local" aria-label="Ngày bắt đầu" value={value} onChange={(e) => setValue(e.target.value)} className="h-9 w-full rounded border border-slate-300 px-2 text-sm" />
+          <DateTimeField ariaLabel="Ngày bắt đầu" value={value} onChange={setValue} />
           {value && after(fromInputValue(value)) && <p className="rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Ngày bắt đầu sau hạn</p>}
           <div className="flex justify-end gap-2">
             <Button size="sm" onClick={close}>Huỷ</Button>

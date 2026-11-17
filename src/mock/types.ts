@@ -106,6 +106,21 @@ export interface Message {
   ackIds: string[]
   /** Việc nhỏ đã tạo từ tin này (R-85). */
   fromSubtaskId?: string
+  /** Tệp gửi kèm (R-125); `docId` cũ chỉ dùng cho fixture một tệp. */
+  attachments?: MessageAttachment[]
+  /** Đoạn chữ được trích dẫn từ tin gốc (R-124). */
+  quote?: string
+  /** Nguồn khi là tin chuyển tiếp (R-124). */
+  forwardedFrom?: string
+  /** Dòng hệ thống trong hội thoại (R-127). */
+  system?: boolean
+}
+
+export interface MessageAttachment {
+  docId: string
+  caption?: string
+  /** Thanh tiến độ giả ~1 giây sau khi gửi (R-125). */
+  uploading?: boolean
 }
 
 export interface Conversation {

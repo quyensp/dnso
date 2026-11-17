@@ -89,6 +89,8 @@ export function useContextMenu(getItems: () => MenuItem[]) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const close = () => setAt(null)
   return {
+    /** Mở tại toạ độ (nhấn giữ trên cảm ứng). */
+    openAt: (x: number, y: number) => setAt({ x, y }),
     onContextMenu: (e: ReactMouseEvent) => {
       e.preventDefault()
       e.stopPropagation()

@@ -41,3 +41,13 @@ body[data-float="open-m"] .toast-stack {
 body[data-float="min-m"] .toast-stack {
   bottom: 8rem;
 }
+
+/* R-125: thanh tiến độ giả của tệp gửi kèm. */
+@keyframes upload-bar {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
