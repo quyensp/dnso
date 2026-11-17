@@ -10,6 +10,7 @@ import { DateTimeField } from '../../shared/ui/DateTimeField'
 import { Modal } from '../../shared/ui/Modal'
 import { personById, unitById } from '../../mock/directory'
 import { AttachMenu } from './components/AttachMenu'
+import { FileDropZone } from './components/FileDropZone'
 import { FileKindIcon } from './components/AttachStrip'
 import { draftFromFile, draftFromPasted, dragHasFiles } from './chatFiles'
 import { suggestStandardName } from './docRules'
@@ -321,7 +322,7 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
               <span className={label}>Tệp đính kèm ({fileRows.length}/{MAX_FILES})</span>
               <AttachMenu onFiles={addFiles} />
             </div>
-            {fileRows.length === 0 && <p className="text-xs text-slate-500">Bấm ghim, dán ảnh (Ctrl+V) hoặc kéo tệp vào form.</p>}
+            <FileDropZone legacyAttr={false} onFiles={addFiles} error={overLimit ? `Tối đa ${MAX_FILES} tệp mỗi lần; các tệp thừa đã bị bỏ qua.` : null} />
             <ul className="space-y-1.5">
               {fileRows.map((f) => (
                 <li key={f.key} data-file-row={f.name} className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs">
@@ -353,7 +354,6 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
                 </li>
               ))}
             </ul>
-            {overLimit && <p role="alert" className="mt-1 text-xs font-medium text-amber-800">Tối đa {MAX_FILES} tệp mỗi lần; các tệp thừa đã bị bỏ qua.</p>}
           </div>
         )}
         {open.includes('project') && (
