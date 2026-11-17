@@ -1,7 +1,9 @@
+import { DEMO_NOW } from '../../mock/demoToday'
 import type {
   DepType,
   Dependency,
   ChecklistItem,
+  Message,
   StatusCode,
   Task,
   TaskDoc,
@@ -225,19 +227,18 @@ export function statusPatch(task: Task, status: StatusCode): Partial<Task> {
 
 export const formatTaskId = (n: number): string => `T-${String(n).padStart(3, '0')}`
 
-/** R-51 */
-export function buildSubtask(parent: Task, item: ChecklistItem, id: string): Task {
+/** Lõi tạo việc nhỏ: owner/hạn/dự án theo mẹ (R-51, R-85). */
+function subtaskBase(parent: Task, id: string, name: string, done: boolean): Task {
   return {
     id,
-    name: item.text,
+    name,
     projectId: parent.projectId,
     parentId: parent.id,
-    fromChecklistItemId: item.id,
     ownerId: parent.ownerId,
     assignerId: parent.assignerId,
     approverId: parent.approverId ?? parent.assignerId,
     followerIds: [],
-    status: item.done ? 'HOAN_THANH' : 'MOI',
+    status: done ? 'HOAN_THANH' : 'MOI',
     priority: parent.priority,
     due: parent.due,
     description: '',
@@ -245,6 +246,53 @@ export function buildSubtask(parent: Task, item: ChecklistItem, id: string): Tas
     checklist: [],
     outputAcceptance: 'CHUA',
   }
+}
+
+/** R-51 */
+export function buildSubtask(parent: Task, item: ChecklistItem, id: string): Task {
+  return { ...subtaskBase(parent, id, item.text, item.done), fromChecklistItemId: item.id }
+}
+
+/** R-85: tên = 80 ký tự đầu của tin (gộp xuống dòng), ghi fromMessageId. */
+export function buildSubtaskFromMessage(parent: Task, message: Message, id: string): Task {
+  const name = message.text.replace(/\s+/g, ' ').trim().slice(0, 80)
+  return { ...subtaskBase(parent, id, name, false), fromMessageId: message.id }
+}
+
+/** R-80: giờ tin = DEMO_NOW + số phút theo bộ đếm, không dùng giờ thật (R-27). */
+export const messageAt = (minute: number): string => new Date(Date.parse(DEMO_NOW) + minute * 60_000).toISOString()
+
+/** R-84: tên tệp giả tự sinh. */
+export const fakeDocName = (n: number): string => `Tai_lieu_demo_${n}.pdf`
+
+/** R-81: 1 dòng đầu của tin. */
+export const firstLine = (text: string): string => text.trim().split(/\r?\n/)[0] ?? ''
+
+/** R-83: đoạn '@truy vấn' đang gõ ngay trước con trỏ, hoặc null. */
+export function activeMention(text: string, caret: number): { start: number; query: string } | null {
+  const m = /(^|\s)@([^@\n]{0,30})$/.exec(text.slice(0, caret))
+  if (!m) return null
+  return { start: caret - m[2].length - 1, query: m[2] }
+}
+
+/** R-83: thay đoạn đang gõ bằng '@Tên '; trả về text mới và vị trí con trỏ. */
+export function insertMention(text: string, caret: number, start: number, name: string): { text: string; caret: number } {
+  const ins = `@${name} `
+  return { text: text.slice(0, start) + ins + text.slice(caret), caret: start + ins.length }
+}
+
+/** R-83: tách text thành đoạn thường / đoạn @Tên được nhắc (để tô đậm). */
+export function splitMentions(text: string, names: string[]): { text: string; mention: boolean }[] {
+  if (names.length === 0) return [{ text, mention: false }]
+  const esc = names.map((n) => `@${n}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const parts = text.split(new RegExp(`(${esc.join('|')})`))
+  return parts.filter((p) => p !== '').map((p) => ({ text: p, mention: names.some((n) => p === `@${n}`) }))
+}
+
+/** R-88: hiện tên khi khác người trước, hoặc cách tin trước quá 5 phút. */
+export function showsHeader(prev: Message | undefined, m: Message): boolean {
+  if (!prev || prev.authorId !== m.authorId) return true
+  return Date.parse(m.at) - Date.parse(prev.at) > 5 * 60_000
 }
 
 /** R-70 */

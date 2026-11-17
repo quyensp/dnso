@@ -38,6 +38,8 @@ export interface Task {
   projectId?: string
   parentId?: string
   fromChecklistItemId?: string
+  /** Việc nhỏ tạo từ tin nhắn (R-85). */
+  fromMessageId?: string
   ownerId: string
   assignerId: string
   approverId?: string
@@ -88,4 +90,9 @@ export interface Message {
   at: string
   text: string
   docId?: string
+  replyToId?: string
+  mentionIds: string[]
+  ackIds: string[]
+  /** Việc nhỏ đã tạo từ tin này (R-85). */
+  fromSubtaskId?: string
 }

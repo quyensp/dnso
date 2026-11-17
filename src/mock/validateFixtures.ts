@@ -2,13 +2,13 @@ import { findCycle } from '../features/tasks/rules'
 import { DEMO_NOW } from './demoToday'
 import { baselineDependencies } from './dependencies'
 import { baselineDocs, baselineTaskDocs } from './docs'
-import { messages } from './messages'
+import { baselineMessages as messages } from './messages'
 import { people } from './people'
 import { projects } from './projects'
 import { baselineTasks } from './tasks'
 import { units } from './units'
 
-/** Kiểm 8 invariant của mục 5 trong UI Outline. Trả về danh sách vi phạm (rỗng = sạch). */
+/** Kiểm 9 invariant của mục 5 trong UI Outline. Trả về danh sách vi phạm (rỗng = sạch). */
 export function validateFixtures(): string[] {
   const errors: string[] = []
   const fail = (n: number, msg: string) => errors.push(`INV-${n}: ${msg}`)
@@ -98,6 +98,19 @@ export function validateFixtures(): string[] {
     if (new Date(d.since).getTime() > now) fail(8, `${d.id}.since sau DEMO_NOW`)
   }
   for (const m of messages) if (new Date(m.at).getTime() > now) fail(8, `${m.id}.at sau DEMO_NOW`)
+
+  // 9. tin nhắn: replyToId cùng task, mention/ack là người thật, docId có taskDoc nguồn trao đổi
+  for (const m of messages) {
+    if (m.replyToId) {
+      const original = messages.find((x) => x.id === m.replyToId)
+      if (!original || original.taskId !== m.taskId) fail(9, `${m.id}.replyToId=${m.replyToId} không cùng task`)
+    }
+    for (const id of [...m.mentionIds, ...m.ackIds]) if (!groups.people.includes(id)) fail(9, `${m.id} trỏ người ${id} không có`)
+    if (m.docId && !baselineTaskDocs.some((td) => td.taskId === m.taskId && td.docId === m.docId && td.source === 'TRAO_DOI')) {
+      fail(9, `${m.id}.docId=${m.docId} thiếu taskDoc nguồn trao đổi`)
+    }
+    if (m.fromSubtaskId && !baselineTasks.some((t) => t.id === m.fromSubtaskId && t.parentId === m.taskId)) fail(9, `${m.id}.fromSubtaskId lệch`)
+  }
 
   return errors
 }

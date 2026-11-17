@@ -1,7 +1,8 @@
 import { DEMO_NOW, ME } from '../../mock/demoToday'
 import { personName } from '../../mock/directory'
 import { projects } from '../../mock/projects'
-import type { Dependency, StatusCode, Task } from '../../mock/types'
+import { people } from '../../mock/people'
+import type { Dependency, Message, StatusCode, Task } from '../../mock/types'
 import { isBefore, normalize } from '../../shared/format'
 import { blockedByOf, blockingOutOf, isClosed, toTaskMap, type TaskMap } from './rules'
 
@@ -189,4 +190,31 @@ export function dependencyCell(t: Task, ctx: DataCtx): string[] {
   }
   if (blocks.length > 0) out.push(`⛔ Chặn ${blocks.length} việc`)
   return out
+}
+
+/** R-88: tin của một việc, cũ → mới (sắp theo `at`, ổn định theo thứ tự lưu). */
+export function messagesOf(messages: Message[], taskId: string): Message[] {
+  return messages
+    .map((m, i) => ({ m, i }))
+    .filter(({ m }) => m.taskId === taskId)
+    .sort((a, b) => Date.parse(a.m.at) - Date.parse(b.m.at) || a.i - b.i)
+    .map(({ m }) => m)
+}
+
+export interface MentionCandidate {
+  id: string
+  name: string
+  title: string
+  related: boolean
+}
+
+/** R-83: người liên quan của việc trước, rồi mọi người; lọc theo chữ sau @ (bỏ dấu, không phân biệt hoa thường). */
+export function mentionCandidates(task: Task, query: string): MentionCandidate[] {
+  const relatedIds = [...new Set([task.ownerId, task.assignerId, task.approverId, ...task.followerIds].filter((x): x is string => !!x))]
+  const ordered = [...relatedIds, ...people.map((p) => p.id).filter((id) => !relatedIds.includes(id))]
+  const q = normalize(query)
+  return ordered
+    .map((id) => people.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => !!p && normalize(p.name).includes(q))
+    .map((p) => ({ id: p.id, name: p.name, title: p.title, related: relatedIds.includes(p.id) }))
 }

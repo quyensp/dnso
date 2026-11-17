@@ -26,14 +26,14 @@ export function TaskDocs({ task }: { task: Task }) {
         const items = mine.filter((td) => td.role === role)
         if (items.length === 0) return null
         return (
-          <div key={role}>
+          <div key={role} data-role-group={role}>
             <p className="mb-1 text-xs font-semibold uppercase text-slate-500">{ROLE_LABELS[role]} ({items.length})</p>
             <ul className="space-y-1.5">
               {items.map((td) => {
                 const doc = docs.find((d) => d.id === td.docId)
                 if (!doc) return null
                 return (
-                  <li key={td.docId} className="rounded-lg border border-slate-200 bg-white p-2 text-sm">
+                  <li key={td.docId} data-doc-id={td.docId} className="rounded-lg border border-slate-200 bg-white p-2 text-sm">
                     <div className="flex items-start gap-2">
                       <FileText size={18} className="mt-0.5 shrink-0 text-slate-400" />
                       <div className="min-w-0 flex-1">

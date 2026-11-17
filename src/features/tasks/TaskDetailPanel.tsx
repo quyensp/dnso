@@ -2,7 +2,7 @@ import { ArrowLeft, CheckCircle2, Maximize2, Minimize2, Plus, Undo2, X } from 'l
 import { useEffect, useRef, useState } from 'react'
 import { ME } from '../../mock/demoToday'
 import { personName, projectById } from '../../mock/directory'
-import { useDispatch, useLookups } from '../../mock/store'
+import { useDispatch, useLookups, useStore } from '../../mock/store'
 import type { Task } from '../../mock/types'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { Button } from '../../shared/ui/Button'
@@ -10,7 +10,7 @@ import { Drawer } from '../../shared/ui/Drawer'
 import { useToast } from '../../shared/ui/Toast'
 import { ChecklistSection } from './components/ChecklistSection'
 import { DependencyPanel } from './components/DependencyPanel'
-import { TaskDiscussion } from './components/TaskDiscussion'
+import { TaskChatTab } from './components/TaskChatTab'
 import { TaskDocs } from './components/TaskDocs'
 import { TaskPropertyBar } from './components/TaskPropertyBar'
 import { TaskResult } from './components/TaskResult'
@@ -92,21 +92,31 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   const { taskById } = useLookups()
   const mobile = useIsMobile()
   const [expanded, setExpanded] = useState(false)
-  const [tab, setTab] = useState<'detail' | 'chat'>('detail')
+  const { messages } = useStore()
+  const tab = url.tab ? 'chat' : 'detail'
+  /** R-84: chip tệp trong tin → sang Chi tiết rồi cuộn tới nhóm chứa tệp. */
+  const [pendingDoc, setPendingDoc] = useState<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const id = url.viec ?? ''
   const task = taskById.get(id)
   const prev = url.previous ? taskById.get(url.previous) : undefined
 
-  const [tabFor, setTabFor] = useState(id)
-  if (tabFor !== id) {
-    setTabFor(id)
-    setTab('detail')
-  }
-
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 })
   }, [id])
+
+  useEffect(() => {
+    if (!pendingDoc || tab !== 'detail') return
+    const root = bodyRef.current
+    const item = root?.querySelector<HTMLElement>(`[data-doc-id="${pendingDoc}"]`)
+    const target = item?.closest<HTMLElement>('[data-role-group]') ?? root?.querySelector<HTMLElement>('section[aria-label="Tài liệu"]')
+    target?.scrollIntoView({ block: 'center' })
+    if (item) {
+      item.classList.add('ring-2', 'ring-yellow-300')
+      window.setTimeout(() => item.classList.remove('ring-2', 'ring-yellow-300'), 2000)
+    }
+    setPendingDoc(null)
+  }, [pendingDoc, tab])
 
   const toolbar = (
     <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
@@ -147,43 +157,53 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   return (
     <Drawer expanded={expanded} onClose={url.closePanel}>
       {toolbar}
-      {mobile && (
-        <div role="tablist" className="flex border-b border-slate-200">
-          {([['detail', 'Chi tiết'], ['chat', 'Trao đổi']] as const).map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)} className={`flex-1 py-2 text-sm font-medium ${tab === k ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-500'}`}>
-              {label}
-            </button>
-          ))}
+      <div role="tablist" className="flex border-b border-slate-200">
+        {([['detail', 'Chi tiết'], ['chat', `Trao đổi (${messages.filter((m) => m.taskId === task.id).length})`]] as const).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => url.setTab(k === 'chat' ? 'trao-doi' : null)} className={`flex-1 py-2 text-sm font-medium ${tab === k ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-500'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'chat' ? (
+        <>
+          <p className="truncate border-b border-slate-100 px-4 py-1.5 text-xs text-slate-500">
+            {task.id} · <span className="font-medium text-slate-700">{task.name}</span>
+          </p>
+          <TaskChatTab
+            key={task.id}
+            task={task}
+            url={url}
+            onOpenFile={(docId) => {
+              setPendingDoc(docId)
+              url.setTab(null)
+            }}
+          />
+        </>
+      ) : (
+        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="px-4 pb-2 pt-3">
+            <p className="text-xs text-slate-500">
+              {task.id}
+              {project ? ` · ${project.name}` : ' · Không thuộc dự án'}
+            </p>
+            <h2 className="text-lg font-semibold leading-snug">{task.name}</h2>
+            {parent && (
+              <button type="button" onClick={() => url.openTask(parent.id, true)} className="mt-1 text-xs text-indigo-700 hover:underline">
+                Việc nhỏ của {parent.id} · {parent.name}
+              </button>
+            )}
+          </div>
+          <TaskPropertyBar task={task} />
+          <div key={task.id} className="space-y-4 px-4 py-4">
+            <ApproveBlock task={task} />
+            <TaskResult task={task} />
+            <DependencyPanel task={task} url={url} />
+            <ChecklistSection task={task} url={url} />
+            <TaskDocs task={task} />
+            <Description task={task} />
+          </div>
         </div>
       )}
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="px-4 pb-2 pt-3">
-          <p className="text-xs text-slate-500">
-            {task.id}
-            {project ? ` · ${project.name}` : ' · Không thuộc dự án'}
-          </p>
-          <h2 className="text-lg font-semibold leading-snug">{task.name}</h2>
-          {parent && (
-            <button type="button" onClick={() => url.openTask(parent.id, true)} className="mt-1 text-xs text-indigo-700 hover:underline">
-              Việc nhỏ của {parent.id} · {parent.name}
-            </button>
-          )}
-        </div>
-        <TaskPropertyBar task={task} />
-        <div key={task.id} className="space-y-4 px-4 py-4">
-          {(!mobile || tab === 'detail') && (
-            <>
-              <ApproveBlock task={task} />
-              <TaskResult task={task} />
-              <DependencyPanel task={task} url={url} />
-              <ChecklistSection task={task} url={url} />
-              <TaskDocs task={task} />
-              <Description task={task} />
-            </>
-          )}
-          {(!mobile || tab === 'chat') && <TaskDiscussion task={task} />}
-        </div>
-      </div>
     </Drawer>
   )
 }
