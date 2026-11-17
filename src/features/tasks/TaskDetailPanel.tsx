@@ -187,8 +187,35 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   /** R-136: người làm (không phải người giao/duyệt) thấy Đầu vào trước Kết quả; lãnh đạo và người giao thấy Kết quả ngay dưới dải thuộc tính. */
   const inputFirst = task.ownerId === ME && task.assignerId !== ME && task.approverId !== ME
 
+  /** R-127: vùng thả là cả panel đang thấy (tiêu đề, tab, thân), không phụ thuộc cuộn. Tab Trao đổi có vùng thả riêng ở ô soạn. */
+  const dropProps = tab === 'chat' ? {} : {
+    onDragEnter: (e: React.DragEvent) => {
+      if (!dragHasFiles(e)) return
+      e.preventDefault()
+      dragDepth.current++
+      setFileDrag(true)
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (dragHasFiles(e)) e.preventDefault()
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!dragHasFiles(e)) return
+      dragDepth.current = Math.max(0, dragDepth.current - 1)
+      if (dragDepth.current === 0) setFileDrag(false)
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (!dragHasFiles(e)) return
+      e.preventDefault()
+      dragDepth.current = 0
+      setFileDrag(false)
+      // R-127: thả ở chỗ khác trong panel → Chưa phân loại.
+      addFiles(Array.from(e.dataTransfer.files).map((f) => ({ name: f.name, sizeKb: Math.max(1, Math.round(f.size / 1024)) })), 'CHUA_PHAN_LOAI')
+    },
+  }
+
   return (
     <Drawer expanded={expanded} onClose={url.closePanel}>
+      <div {...dropProps} className="relative flex min-h-0 flex-1 flex-col">
       {toolbar}
       <div role="tablist" className="flex border-b border-slate-200">
         {([['detail', 'Chi tiết'], ['chat', `Trao đổi (${messages.filter((m) => m.taskId === task.id).length})`]] as const).map(([k, label]) => (
@@ -219,28 +246,6 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
           ref={bodyRef}
           data-detail-body
           className="relative min-h-0 flex-1 overflow-y-auto"
-          onDragEnter={(e) => {
-            if (!dragHasFiles(e)) return
-            e.preventDefault()
-            dragDepth.current++
-            setFileDrag(true)
-          }}
-          onDragOver={(e) => {
-            if (dragHasFiles(e)) e.preventDefault()
-          }}
-          onDragLeave={(e) => {
-            if (!dragHasFiles(e)) return
-            dragDepth.current = Math.max(0, dragDepth.current - 1)
-            if (dragDepth.current === 0) setFileDrag(false)
-          }}
-          onDrop={(e) => {
-            if (!dragHasFiles(e)) return
-            e.preventDefault()
-            dragDepth.current = 0
-            setFileDrag(false)
-            // R-127: thả ở chỗ khác trong panel → Chưa phân loại.
-            addFiles(Array.from(e.dataTransfer.files).map((f) => ({ name: f.name, sizeKb: Math.max(1, Math.round(f.size / 1024)) })), 'CHUA_PHAN_LOAI')
-          }}
         >
           <div className="px-4 pb-2 pt-3">
             <p className="text-xs text-slate-500">
@@ -254,11 +259,6 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
               </button>
             )}
           </div>
-          {fileDrag && (
-            <div data-drop-overlay className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed border-indigo-500 bg-indigo-50/90 text-sm font-semibold text-indigo-800">
-              Thả tệp vào đây để đính kèm
-            </div>
-          )}
           <TaskPropertyBar task={task} />
           <TaskLeaveNotes task={task} />
           <div key={task.id} data-panel-order={inputFirst ? 'dau-vao-truoc' : 'ket-qua-truoc'} className="space-y-4 px-4 py-4">
@@ -272,6 +272,12 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
           </div>
         </div>
       )}
+      {fileDrag && (
+        <div data-drop-overlay className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed border-indigo-500 bg-indigo-50/90 text-sm font-semibold text-indigo-800">
+          Thả tệp vào đây để đính kèm
+        </div>
+      )}
+      </div>
     </Drawer>
   )
 }

@@ -72,7 +72,7 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
         sentTick={sentTick}
         onReply={(m) => drafts.patch(conv.id, { replyTo: m, quote: null })}
         onOpenFile={setViewId}
-        createFor={(m) => ({ label: 'Tạo việc từ tin nhắn', run: () => setCreating(m) })}
+        createFor={(m) => ({ label: 'Tạo việc', run: () => setCreating(m) })}
         onOpenCreated={(id) => navigate(`/giao-viec?viec=${id}`)}
       />
       <MessageComposer

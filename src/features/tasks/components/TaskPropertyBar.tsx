@@ -66,12 +66,14 @@ function StartChip({ task }: { task: Task }) {
   const after = (iso: string) => isBefore(task.due, iso)
   const warn = after(task.startDate)
   return (
+    <span className="inline-flex flex-col items-start">
     <Popover
       width={270}
       trigger={({ toggle }) => (
         <button
           type="button"
           aria-label="Bắt đầu"
+          title={warn ? 'Ngày bắt đầu sau hạn' : undefined}
           onClick={() => { setValue(toInputValue(task.startDate)); toggle() }}
           className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-2 text-sm ${warn ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-300 bg-white hover:bg-slate-50"}`}
         >
@@ -93,6 +95,8 @@ function StartChip({ task }: { task: Task }) {
         </div>
       )}
     </Popover>
+    {warn && <span data-start-warning className="mt-0.5 text-[11px] font-medium leading-tight text-amber-800">Ngày bắt đầu sau hạn</span>}
+    </span>
   )
 }
 
@@ -143,7 +147,7 @@ function RelatedPeople({ task }: { task: Task }) {
   )
 }
 
-function OptionChip<T extends string>({
+export function OptionChip<T extends string>({
   label,
   tone,
   options,

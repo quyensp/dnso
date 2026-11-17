@@ -83,14 +83,6 @@ export function DocCard({ doc, td, older, onView, onRole, onPrimary, onRemove }:
         <button type="button" onClick={() => onView(doc.id)} className={act}><Eye size={15} /> Xem</button>
         <button type="button" onClick={download} className={act}><Download size={15} /> Tải về</button>
         <MoreButton cm={cm} label="Thao tác với tệp" alwaysVisible />
-        <select
-          aria-label={`Vai trò của ${doc.name}`}
-          value={td.role}
-          onChange={(e) => onRole(doc.id, e.target.value as DocRole)}
-          className="h-8 rounded border border-slate-300 bg-white px-1.5 text-sm"
-        >
-          {ROLE_ORDER.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-        </select>
         {td.role === 'KET_QUA' && !td.primary && (
           <Button size="sm" onClick={() => onPrimary(doc.id)}>Đánh dấu Output chính</Button>
         )}

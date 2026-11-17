@@ -251,7 +251,7 @@ export function LeavePanel({
             {r.status === 'DA_GHI_CONG' && <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Đã ghi vào bảng công tháng {bookingMonth(r)}.</p>}
 
             <dl className="space-y-2">
-              <Field label="Người gửi"><PersonName id={r.senderId} variant="approver" /></Field>
+              <Field label="Người gửi"><PersonName id={r.senderId} variant="row" size={26} /></Field>
               <Field label="Người duyệt"><PersonName id={r.approverId} variant="approver" /></Field>
               {r.type !== 'DE_NGHI' && r.from && r.to && (
                 <Field label="Thời gian">{formatDateTime(r.from)} – {formatDateTime(r.to)}</Field>

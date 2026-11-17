@@ -21,7 +21,7 @@ import { useChatScope } from './ChatScope'
 import { AttachToTaskDialog, ForwardDialog } from './TargetDialogs'
 
 export interface CreateAction {
-  /** "Tạo việc nhỏ" trong việc, "Tạo việc từ tin nhắn" ở Nhắn tin. */
+  /** "Tạo việc nhỏ" trong việc, "Tạo việc" ở Nhắn tin. */
   label: string
   run: () => void
 }
@@ -174,7 +174,7 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
       {
         label: 'Thêm',
         sub: [
-          ...(conv?.kind === 'NHOM' && !own ? [{ label: 'Trả lời riêng', onClick: () => { window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: { personId: m.authorId, prefillMessageId: m.id } })) } }] : []),
+          ...((conv?.kind === 'NHOM' || !!m.taskId) && !own ? [{ label: 'Trả lời riêng', onClick: () => { window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: { personId: m.authorId, prefillMessageId: m.id } })) } }] : []),
           { label: 'Nhắc tôi sau 30 phút', onClick: () => remind(30, '30 phút') },
           { label: 'Nhắc tôi sau 1 giờ', onClick: () => remind(60, '1 giờ') },
           { label: 'Nhắc tôi sau ngày mai 08:00', onClick: () => remind(1380, 'ngày mai 08:00') },
@@ -285,7 +285,26 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
           ))}
         {editing !== null ? (
           <div className="space-y-1">
-            <textarea aria-label="Sửa tin nhắn" autoFocus value={editing} onChange={(e) => setEditing(e.target.value)} rows={2} className="w-full rounded border border-slate-300 p-1.5 text-sm" />
+            <textarea
+              aria-label="Sửa tin nhắn"
+              autoFocus
+              value={editing}
+              onChange={(e) => setEditing(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter lưu, Shift+Enter xuống dòng, Esc huỷ (giống ô soạn).
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  if (editing.trim()) {
+                    dispatch({ type: 'EDIT_MESSAGE', messageId: m.id, text: editing.trim() })
+                    setEditing(null)
+                  }
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setEditing(null)
+                }
+              }}
+              rows={2} className="w-full rounded border border-slate-300 p-1.5 text-sm" />
             <div className="flex gap-2">
               <button type="button" disabled={!editing.trim()} onClick={() => { dispatch({ type: 'EDIT_MESSAGE', messageId: m.id, text: editing.trim() }); setEditing(null) }} className="rounded border border-slate-300 px-2 py-0.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50">Lưu</button>
               <button type="button" onClick={() => setEditing(null)} className="rounded px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100">Huỷ</button>

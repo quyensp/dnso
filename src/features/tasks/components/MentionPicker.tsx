@@ -30,7 +30,7 @@ export function MentionPicker({
             onMouseEnter={() => onHover(i)}
             className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${i === index ? 'bg-indigo-50' : ''}`}
           >
-            <PersonName id={c.id} variant="picker" size={26} interactive={false} />
+            <PersonName id={c.id} variant="chip" size={26} interactive={false} />
           </button>
         </li>
       ))}

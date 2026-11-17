@@ -6,6 +6,9 @@ import type { Acceptance, Task } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
 import { PersonName } from '../../people/PersonName'
 import { ACCEPTANCE_LABELS } from '../labels'
+import { OptionChip } from './TaskPropertyBar'
+
+const ACCEPT_TONE: Record<Acceptance, string> = { CHUA: 'bg-slate-100 text-slate-700', DAT: 'bg-emerald-100 text-emerald-800', KHONG_DAT: 'bg-red-100 text-red-800' }
 
 const ORDER: Acceptance[] = ['CHUA', 'DAT', 'KHONG_DAT']
 
@@ -59,14 +62,15 @@ export function TaskResult({ task }: { task: Task }) {
       <div>
         <p className="text-xs font-semibold uppercase text-slate-500">Nghiệm thu</p>
         {canAccept ? (
-          <select
-            aria-label="Nghiệm thu"
-            value={task.outputAcceptance}
-            onChange={(e) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { outputAcceptance: e.target.value as Acceptance } })}
-            className="mt-0.5 h-8 rounded border border-slate-300 bg-white px-2 text-sm"
-          >
-            {ORDER.map((a) => <option key={a} value={a}>{ACCEPTANCE_LABELS[a]}</option>)}
-          </select>
+          <div className="mt-0.5">
+            <OptionChip<Acceptance>
+              ariaLabel="Nghiệm thu"
+              label={ACCEPTANCE_LABELS[task.outputAcceptance]}
+              tone={ACCEPT_TONE[task.outputAcceptance]}
+              options={ORDER.map((a) => ({ value: a, label: ACCEPTANCE_LABELS[a] }))}
+              onPick={(a) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { outputAcceptance: a } })}
+            />
+          </div>
         ) : (
           <p className="mt-0.5 text-sm">
             {ACCEPTANCE_LABELS[task.outputAcceptance]}

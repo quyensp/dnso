@@ -13,6 +13,7 @@ import type { NotifGroup } from '../features/notifications/notifications'
 import { DISABLED_TIP } from '../features/tasks/labels'
 import { makeCtx, pinnedCounts } from '../features/tasks/selectors'
 import { LAST_VIEW_KEY } from '../features/tasks/TaskListPage'
+import { queryString } from '../features/tasks/useTaskUrlState'
 import { ME } from '../mock/demoToday'
 import { personById } from '../mock/directory'
 import { useDispatch, useStore } from '../mock/store'
@@ -128,7 +129,7 @@ export function AppShell() {
       const p = new URLSearchParams(inTasks ? search : '')
       p.set('viec', g.taskId)
       p.delete('tab')
-      navigate(`/giao-viec?${p.toString()}`)
+      navigate(`/giao-viec?${queryString(p)}`)
     } else if (g.leaveId) {
       navigate(`/don-tu?don=${g.leaveId}`)
     } else if (g.convId) {
@@ -231,7 +232,7 @@ export function AppShell() {
         >
           {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
         </button>
-        <span className="min-w-0 truncate whitespace-nowrap text-base font-bold text-indigo-700">Trung tâm ĐMST Thanh Hóa</span>
+        <span className="min-w-0 truncate whitespace-nowrap text-base font-bold text-indigo-700">dnso</span>
         <div className="relative ml-4 hidden max-w-md flex-1 md:block">
           <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
           <input
@@ -357,9 +358,28 @@ export function AppShell() {
           <div className="hidden items-center gap-2 md:flex">
             <PersonName id={me.id} variant="row" size={32} />
           </div>
-          <span className="md:hidden">
-            <Avatar name={me.name} id={me.id} size={32} />
-          </span>
+          {/* R-130: tên tổ chức nằm ở menu tài khoản, thanh trên chỉ có tên ứng dụng */}
+          <Popover
+            align="right"
+            width={260}
+            trigger={({ toggle: t }) => (
+              <button type="button" data-account-menu aria-label="Menu tài khoản" onClick={t} className="inline-flex items-center gap-0.5 rounded p-1 text-slate-600 hover:bg-slate-100">
+                <span className="md:hidden"><Avatar name={me.name} id={me.id} size={32} /></span>
+                <ChevronDown size={14} className="hidden md:block" />
+              </button>
+            )}
+          >
+            {() => (
+              <div data-account-panel className="text-sm">
+                <p data-org-name className="border-b border-slate-200 px-2 pb-2 text-xs font-semibold text-slate-500">Trung tâm ĐMST Thanh Hóa</p>
+                <div className="px-2 pt-2">
+                  <p className="font-semibold">{me.name}</p>
+                  <p className="text-xs text-slate-600">{me.titleShort}</p>
+                  <p className="text-xs text-slate-500">{ROLE_LABELS[myRole()]}</p>
+                </div>
+              </div>
+            )}
+          </Popover>
         </div>
       </header>
       <div className="flex min-h-0 flex-1">

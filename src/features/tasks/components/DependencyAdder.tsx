@@ -96,7 +96,7 @@ export function DependencyAdder({
               {results.map((t) => (
                 <li key={t.id}>
                   <button type="button" onClick={() => setChosenId(t.id)} className="flex w-full gap-2 px-2 py-1.5 text-left hover:bg-slate-100">
-                    <span className="font-medium">{t.id}</span>
+                    <span className="shrink-0 whitespace-nowrap font-medium">{t.id}</span>
                     <span className="truncate">{t.name}</span>
                   </button>
                 </li>

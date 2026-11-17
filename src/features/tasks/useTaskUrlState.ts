@@ -7,6 +7,9 @@ export type GanttGroup = 'nguoi' | 'don-vi' | 'du-an'
 
 export const TASKS_PATH = '/giao-viec'
 
+/** Chuỗi query giữ nguyên ":" và "," của `loc` cho dễ đọc (vd `loc=scope:approve,flag:blocked`). */
+export const queryString = (p: URLSearchParams): string => p.toString().replace(/%3A/gi, ':').replace(/%2C/gi, ',')
+
 const currentStack = (): string[] =>
   ((window.history.state as { usr?: { stack?: string[] } } | null)?.usr?.stack) ?? []
 
@@ -44,7 +47,7 @@ export function useTaskUrlState() {
         if (v === null || v === '' || (k === 'nhom' && v === 'du-an')) next.delete(k)
         else next.set(k, v)
       }
-      const s = next.toString()
+      const s = queryString(next)
       navigate(`${TASKS_PATH}${s ? `?${s}` : ''}`, { replace, state: { stack: nextStack ?? currentStack() } })
     },
     [navigate],

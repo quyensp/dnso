@@ -24,7 +24,6 @@ import { describeRelationSentence, formatTaskId, validateTaskName } from './rule
 type Group = 'time' | 'desc' | 'files' | 'project' | 'output' | 'people' | 'checklist' | 'deps'
 
 const GROUPS: { key: Group; label: string }[] = [
-  { key: 'time', label: 'Thời gian' },
   { key: 'desc', label: 'Mô tả' },
   { key: 'files', label: 'Tệp đính kèm' },
   { key: 'project', label: 'Dự án' },
@@ -32,6 +31,7 @@ const GROUPS: { key: Group; label: string }[] = [
   { key: 'people', label: 'Người phối hợp / theo dõi' },
   { key: 'checklist', label: 'Checklist' },
   { key: 'deps', label: 'Phụ thuộc' },
+  { key: 'time', label: 'Thời gian' },
 ]
 
 const DEFAULT_DUE = `${toInputValue(DEMO_NOW).slice(0, 10)}T17:00`
