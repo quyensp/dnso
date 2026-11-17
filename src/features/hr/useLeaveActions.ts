@@ -1,20 +1,10 @@
 import { useCallback } from 'react'
-import { DEMO_NOW, ME } from '../../mock/demoToday'
+import { DEMO_NOW } from '../../mock/demoToday'
 import { personName } from '../../mock/directory'
 import type { LeaveRequest } from '../../mock/leaveRequests'
 import { useDispatch } from '../../mock/store'
-import { useSessionState } from '../../shared/useSessionState'
 import { useToast } from '../../shared/ui/Toast'
 import { TYPE_LABELS, booksTime, bookingMonth } from './leaveRules'
-
-/**
- * Người đang xem màn Đơn từ ("đổi vai trò" của demo). Bản này chưa có bộ đổi vai trò toàn app nên màn Đơn từ tự giữ một
- * lựa chọn riêng trong phiên (khoá bắt đầu bằng `sp007.win.` nên Reset demo xoá luôn). Khi app có bộ đổi vai trò chung,
- * chỉ cần sửa hook này.
- */
-export function useActorId(): [string, (id: string) => void] {
-  return useSessionState<string>('sp007.win.hr.actor', ME)
-}
 
 /** Thời gian chờ của bước "Đã duyệt → Đã ghi công" mô phỏng (R-143). */
 const BOOKING_DELAY_MS = 1200

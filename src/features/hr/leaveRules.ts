@@ -5,6 +5,7 @@ import { people } from '../../mock/people'
 import type { Person } from '../../mock/types'
 import { dayNumberOf, dayParts, dayNumber } from '../../shared/format'
 import { buildValue, parseValue } from '../../shared/dateTimeValue'
+import { roleOfPerson, type Role } from '../roles/roles'
 
 export const TYPE_ORDER: LeaveType[] = ['NGHI_PHEP_NAM', 'NGHI_OM', 'NGHI_VIEC_RIENG', 'DI_MUON_VE_SOM', 'LAM_THEM_GIO', 'DE_NGHI']
 
@@ -132,7 +133,7 @@ export function describePeriod(r: Pick<LeaveRequest, 'type' | 'from' | 'to'>): s
   return sameDay ? `${dm(f)} ${hm(f)}–${hm(t)}` : `${dm(f)} ${hm(f)} – ${dm(t)} ${hm(t)}`
 }
 
-/** Nhãn ngắn dùng cho R-144 sau này: "Nghỉ 20–21/11". */
+/** Nhãn ngắn cho R-144: "Nghỉ 20–21/11". */
 export function leaveSpanLabel(r: Pick<LeaveRequest, 'from' | 'to'>): string {
   if (!r.from || !r.to) return ''
   const a = dm(r.from)
@@ -183,11 +184,10 @@ export function snapEnds(fromV: string, toV: string, which: 'from' | 'to', key: 
 
 export type HrRole = 'staff' | 'manager' | 'leader'
 
-/** BTGD (và HĐQT) = Lãnh đạo; chức danh bắt đầu "Trưởng phòng" / "Giám đốc" = Trưởng phòng; còn lại là chuyên viên. */
+/** Vai trò dùng chung với bộ đổi vai trò toàn app (R-134): xem `features/roles/roles.ts`. */
+const HR_OF: Record<Role, HrRole> = { CHUYEN_VIEN: 'staff', TRUONG_PHONG: 'manager', LANH_DAO: 'leader' }
 export function roleOf(p: Person | undefined): HrRole {
-  if (!p) return 'staff'
-  if (p.unitId === 'BTGD' || p.unitId === 'HDQT') return 'leader'
-  return /^(Trưởng phòng|Giám đốc)/.test(p.title) ? 'manager' : 'staff'
+  return HR_OF[roleOfPerson(p)]
 }
 export const roleOfId = (id: string): HrRole => roleOf(personById.get(id))
 
@@ -239,3 +239,31 @@ export function nextLeaveCode(requests: LeaveRequest[]): string {
 
 /** Tháng ghi công của đơn (theo ngày bắt đầu, vắng thì tháng mô phỏng). */
 export const bookingMonth = (r: LeaveRequest): number => Number((r.from ?? DEMO_NOW).slice(5, 7))
+
+// ---- R-144: nối đơn nghỉ với công việc ----
+
+/** Đơn nghỉ (theo ngày) đã duyệt hoặc đã ghi công: người này vắng trong khoảng from–to. */
+export const isLeaveAbsence = (r: LeaveRequest): boolean => isDayType(r.type) && (r.status === 'DA_DUYET' || r.status === 'DA_GHI_CONG') && !!r.from && !!r.to
+
+/** Đơn nghỉ của một người phủ ngày `dn` (số ngày theo giờ VN). */
+export function leaveOnDay(requests: LeaveRequest[], personId: string, dn: number): LeaveRequest | undefined {
+  return requests.find((r) => r.senderId === personId && isLeaveAbsence(r) && dayNumber(r.from!) <= dn && dayNumber(r.to!) >= dn)
+}
+
+/** Các đơn nghỉ còn hiệu lực từ ngày `fromDn` trở đi, sớm trước. */
+export function upcomingLeaves(requests: LeaveRequest[], personId: string, fromDn: number): LeaveRequest[] {
+  return requests
+    .filter((r) => r.senderId === personId && isLeaveAbsence(r) && dayNumber(r.to!) >= fromDn)
+    .sort((a, b) => a.from!.localeCompare(b.from!))
+}
+
+/** Nhãn ở PeoplePicker: "Nghỉ 20–21/11, 24–25/11". */
+export function leaveBadgeLabel(rs: LeaveRequest[]): string {
+  return `Nghỉ ${rs.map((r) => leaveSpanLabel(r).replace('Nghỉ ', '')).join(', ')}`
+}
+
+/** Cảnh báo khi hạn việc rơi vào ngày nghỉ của người phụ trách; chọn vẫn được (R-144a). */
+export function leaveDueWarning(requests: LeaveRequest[], personId: string, dueIso: string): string | null {
+  const r = leaveOnDay(requests, personId, dayNumber(dueIso))
+  return r ? `${personById.get(personId)?.name ?? personId} có đơn nghỉ ${leaveSpanLabel(r).replace('Nghỉ ', '')} (${r.id}): hạn việc rơi vào ngày nghỉ.` : null
+}

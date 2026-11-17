@@ -1,8 +1,8 @@
-import { CheckCircle2, Check, Eye, Filter, MoreHorizontal, Plus, Search, ShieldCheck, User, X, XCircle } from 'lucide-react'
+import { CheckCircle2, Eye, Filter, MoreHorizontal, Plus, Search, ShieldCheck, User, X, XCircle } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ME } from '../../mock/demoToday'
-import { personById, personName } from '../../mock/directory'
+import { personName } from '../../mock/directory'
 import { leaveRemaining, type LeaveRequest, type LeaveStatus, type LeaveType } from '../../mock/leaveRequests'
 import { useStore } from '../../mock/store'
 import { normalize } from '../../shared/format'
@@ -16,7 +16,6 @@ import { LeavePanel } from './LeavePanel'
 import { EXTRA_LABELS, LeaveTable, type ExtraCol } from './LeaveTable'
 import {
   LEAVE_STATUS_LABELS,
-  ROLE_LABELS,
   SCOPES_BY_ROLE,
   SCOPE_LABELS,
   STATUS_ORDER,
@@ -28,10 +27,7 @@ import {
   roleOfId,
   type Scope,
 } from './leaveRules'
-import { useActorId, useLeaveActions } from './useLeaveActions'
-
-/** Người mẫu để đổi vai trò khi demo (chưa có bộ đổi vai trò toàn app). */
-const DEMO_ACTORS = ['P-01', 'P-05', 'P-08', 'P-04', 'P-02', 'P-03']
+import { useLeaveActions } from './useLeaveActions'
 
 const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 const chip = (on: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium ${on ? 'border-indigo-600 bg-indigo-50 text-indigo-800' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`
@@ -87,7 +83,8 @@ export function LeavePage() {
   const { leaveRequests } = useStore()
   const toast = useToast()
   const [sp, setSp] = useSearchParams()
-  const [actorId, setActorId] = useActorId()
+  /** Người đang xem = người dùng hiện tại của app (bộ đổi vai trò duy nhất ở menu ▾, R-134). */
+  const actorId = ME
   const actions = useLeaveActions(actorId)
   const [cols, setCols] = useState<ExtraCol[]>([])
   const [form, setForm] = useState<{ editing?: LeaveRequest } | null>(null)
@@ -173,12 +170,6 @@ export function LeavePage() {
     ...(q.trim() ? [{ key: 'q', label: `Tìm: "${q.trim()}"`, remove: () => patch({ q: null }) }] : []),
   ]
   const clearAll = () => patch({ q: null, tt: null, lo: null, pv: null })
-
-  const switchActor = (id: string) => {
-    setActorId(id)
-    setSelected(new Set())
-    setSp(new URLSearchParams(), { replace: true })
-  }
 
   const onSent = (r: LeaveRequest) => {
     const visible = inScope(r, scope, actorId) && matchesQuery(r) && (statuses.length === 0 || statuses.includes(r.status)) && (types.length === 0 || types.includes(r.type))
@@ -299,34 +290,9 @@ export function LeavePage() {
                 </Button>
               )}
             >
-              {(close) => (
+              {() => (
                 <div className="text-sm">
                   <button type="button" disabled title={DISABLED_TIP} className="w-full cursor-not-allowed rounded px-2 py-1.5 text-left text-slate-400">Bảng công tháng</button>
-                  <p className="mt-2 px-2 text-xs font-semibold uppercase text-slate-500">Xem với tư cách (demo)</p>
-                  <ul data-actor-list>
-                    {DEMO_ACTORS.map((id) => {
-                      const p = personById.get(id)!
-                      return (
-                        <li key={id}>
-                          <button
-                            type="button"
-                            data-actor={id}
-                            onClick={() => {
-                              close()
-                              if (id !== actorId) switchActor(id)
-                            }}
-                            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-slate-100"
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-medium">{p.name}</span>
-                              <span className="block truncate text-xs text-slate-500">{ROLE_LABELS[roleOfId(id)]} · {p.titleShort}</span>
-                            </span>
-                            {id === actorId && <Check size={15} className="text-indigo-600" />}
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
                 </div>
               )}
             </Popover>
@@ -343,11 +309,6 @@ export function LeavePage() {
             <button type="button" data-stat="ghi-cong" aria-pressed={statuses.includes('DA_GHI_CONG')} onClick={() => patch({ tt: toggle(statuses, 'DA_GHI_CONG' as LeaveStatus).join(',') })} className={`shrink-0 rounded px-1 hover:bg-slate-100 ${statuses.includes('DA_GHI_CONG') ? 'bg-indigo-50 font-semibold text-indigo-800' : ''}`}>
               <span className="font-semibold">{bookedCount}</span> đã ghi công
             </button>
-            {actorId !== ME && (
-              <button type="button" data-actor-chip onClick={() => switchActor(ME)} title="Về vai trò ban đầu" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 py-0 pl-2 pr-1 font-medium text-amber-900">
-                Đang xem: {personName(actorId)} · {ROLE_LABELS[role]} <X size={12} />
-              </button>
-            )}
             {chips.map((c) => (
               <span key={c.key} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 py-0 pl-2 pr-1 text-xs font-medium text-indigo-800">
                 {c.label}

@@ -32,12 +32,17 @@ const typeText = (r: LeaveRequest) => (r.type === 'DE_NGHI' ? `Đề nghị · $
 function useRowMenu(r: LeaveRequest, h: Handlers) {
   const { approve } = useLeaveActions(h.actorId)
   const cm = useContextMenu(() => {
-    const items: MenuItem[] = [{ label: 'Mở', icon: <FileSearch size={14} />, onClick: () => h.onOpen(r) }]
+    // R-148: Mở — Duyệt · Từ chối… — Thu hồi (chữ đỏ, luôn cuối); vạch ngăn giữa các nhóm.
+    const items: MenuItem[] = [{ label: 'Mở', shortcut: 'Enter', icon: <FileSearch size={14} />, onClick: () => h.onOpen(r) }]
     if (isApproverOf(r, h.actorId)) {
+      items.push({ separator: true })
       items.push({ label: 'Duyệt', icon: <CheckCircle2 size={14} />, onClick: () => approve(r) })
       items.push({ label: 'Từ chối…', icon: <XCircle size={14} />, onClick: () => h.onReject(r) })
     }
-    if (canWithdraw(r, h.actorId)) items.push({ label: 'Thu hồi', icon: <Undo2 size={14} />, danger: true, onClick: () => h.onWithdraw(r) })
+    if (canWithdraw(r, h.actorId)) {
+      items.push({ separator: true })
+      items.push({ label: 'Thu hồi', icon: <Undo2 size={14} />, danger: true, onClick: () => h.onWithdraw(r) })
+    }
     return items
   })
   const multi = isApproverOf(r, h.actorId) || canWithdraw(r, h.actorId)

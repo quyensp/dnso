@@ -147,6 +147,8 @@ export interface NotificationItem {
   /** Việc hoặc hội thoại để mở khi bấm. */
   taskId?: string
   convId?: string
+  /** Đơn từ để mở khi bấm (R-143). */
+  leaveId?: string
   /** Người thực hiện (hiện bằng PersonName, R-139). */
   actorId?: string
   text: string

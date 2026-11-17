@@ -3,6 +3,10 @@ import { useState } from 'react'
 import { personById, unitById } from '../../../mock/directory'
 import { people } from '../../../mock/people'
 import { units } from '../../../mock/units'
+import { DEMO_NOW } from '../../../mock/demoToday'
+import { useStore } from '../../../mock/store'
+import { dayNumber } from '../../../shared/format'
+import { leaveBadgeLabel, upcomingLeaves } from '../../hr/leaveRules'
 import { PersonName } from '../../people/PersonName'
 import { searchPeople } from '../../people/search'
 import { Avatar } from '../../../shared/ui/Avatar'
@@ -10,6 +14,7 @@ import { Popover } from '../../../shared/ui/Popover'
 
 /** R-76: tên + "đơn vị · mã NV", chip lọc đơn vị phía trên, tìm bỏ dấu. */
 export function PeopleList({ selected, onPick }: { selected: string[]; onPick: (id: string) => void }) {
+  const { leaveRequests } = useStore()
   const [q, setQ] = useState('')
   const [unit, setUnit] = useState<string | null>(null)
   const list = searchPeople(
@@ -47,6 +52,10 @@ export function PeopleList({ selected, onPick }: { selected: string[]; onPick: (
           <li key={p.id}>
             <button type="button" onClick={() => onPick(p.id)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-slate-100">
               <span className="min-w-0 flex-1"><PersonName id={p.id} variant="picker" size={28} interactive={false} /></span>
+              {(() => {
+                const lv = upcomingLeaves(leaveRequests, p.id, dayNumber(DEMO_NOW))
+                return lv.length ? <span data-leave-badge={p.id} title={`${lv.map((x) => x.id).join(', ')} · đơn nghỉ đã duyệt`} className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">{leaveBadgeLabel(lv)}</span> : null
+              })()}
               {selected.includes(p.id) && <Check size={16} className="text-indigo-600" />}
             </button>
           </li>

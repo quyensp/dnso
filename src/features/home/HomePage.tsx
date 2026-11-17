@@ -13,6 +13,7 @@ import { buildNotifications } from '../notifications/notifications'
 import { myRole, ROLE_LABELS, type Role } from '../roles/roles'
 import { PRIORITY_LABELS, PRIORITY_TONE } from '../tasks/labels'
 import { blockedByOf, blockingOutOf, firstLine, impactOf, isClosed, progressOf } from '../tasks/rules'
+import { LEAVE_STATUS_LABELS, TYPE_LABELS, describePeriod, formatAmount, isApproverOf, leaveOnDay, leaveSpanLabel } from '../hr/leaveRules'
 import { isOverdue, isPendingAcceptance, makeCtx, matchesFilters, relatedIdsOf, taskFlags, type Filters } from '../tasks/selectors'
 import type { Task } from '../../mock/types'
 
@@ -60,7 +61,7 @@ const empty = (t: string) => <p className="text-sm text-slate-500">{t}</p>
 
 /** R-123, R-134, R-135: Tổng quan theo vai trò; mỗi vai 4 thẻ số + 5 khối. */
 export function HomePage() {
-  const { tasks, dependencies, taskDocs, docs, messages, readNotifs, firedReminders, mutedTasks, mutedConvs } = useStore()
+  const { tasks, dependencies, taskDocs, docs, messages, readNotifs, firedReminders, mutedTasks, mutedConvs, leaveRequests } = useStore()
   const navigate = useNavigate()
   const role: Role = myRole()
   const me = personById.get(ME)!
@@ -74,24 +75,33 @@ export function HomePage() {
   const count = (f: Partial<Filters>) => roots.filter((t) => matchesFilters(t, { ...none, ...f }, '', ctx)).length
 
   const notifs = useMemo(
-    () => buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs).filter((n) => n.kind === 'NHAC' && !readNotifs.includes(n.id)),
-    [tasks, messages, readNotifs, firedReminders, mutedTasks, mutedConvs],
+    () => buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs, leaveRequests).filter((n) => n.kind === 'NHAC' && !readNotifs.includes(n.id)),
+    [tasks, messages, readNotifs, firedReminders, mutedTasks, mutedConvs, leaveRequests],
   )
   const unreadMentions = new Set(notifs.map((n) => n.taskId ?? n.convId)).size
 
   const cardOf = (key: string, label: string, f: Partial<Filters>): Card => ({ key, label, count: count(f), to: `/giao-viec?loc=${locOf(f)}` })
 
   let cards: Card[]
+  // R-144: với Trưởng phòng và Lãnh đạo, "Chờ tôi duyệt" gộp việc và đơn từ; số trên thẻ bằng số dòng của khối gộp (thẻ cuộn tới khối).
+  const pendingTasks = roots.filter((t) => t.status === 'CHO_DUYET' && t.approverId === ME)
+  const pendingLeaves = leaveRequests.filter((r) => isApproverOf(r, ME))
+  const approvalCard: Card = {
+    key: 'cho-duyet',
+    label: 'Chờ tôi duyệt',
+    count: pendingTasks.length + pendingLeaves.length,
+    onClick: () => document.querySelector('[data-home-block="cho-duyet"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+  }
   if (role === 'LANH_DAO') {
     cards = [
-      cardOf('cho-duyet', 'Chờ tôi duyệt', { scope: 'approve' }),
+      approvalCard,
       cardOf('qua-han', 'Quá hạn toàn công ty', { flags: ['overdue'] }),
       cardOf('bi-chan', 'Đang bị chặn', { flags: ['blocked'] }),
       cardOf('cho-nghiem-thu', 'Kết quả chờ nghiệm thu', { accept: true }),
     ]
   } else if (role === 'TRUONG_PHONG') {
     cards = [
-      cardOf('cho-duyet', 'Chờ tôi duyệt', { scope: 'approve' }),
+      approvalCard,
       cardOf('qua-han', 'Quá hạn của phòng', { scope: 'unit', flags: ['overdue'] }),
       cardOf('bi-chan', 'Bị chặn trong phòng', { scope: 'unit', flags: ['blocked'] }),
       cardOf('viec-cua-toi', 'Việc của tôi', { scope: 'own', statuses: OPEN }),
@@ -106,10 +116,6 @@ export function HomePage() {
   }
 
   // ----- dữ liệu dùng chung cho các khối -----
-  const pendingApproval = roots
-    .filter((t) => t.status === 'CHO_DUYET' && t.approverId === ME)
-    .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate) || a.id.localeCompare(b.id))
-
   const bottlenecksOf = (filter: (t: Task) => boolean) =>
     tasks
       .filter(filter)
@@ -138,15 +144,40 @@ export function HomePage() {
     </button>
   )
 
+  const approvalRows = [
+    ...pendingTasks.map((t) => ({ kind: 'task' as const, id: t.id, at: t.startDate, task: t })),
+    ...pendingLeaves.map((r) => ({ kind: 'leave' as const, id: r.id, at: r.createdAt, req: r })),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id))
   const approvalsBlock = (
-    <Block id="cho-duyet" title="Chờ tôi duyệt" more={{ to: '/giao-viec?loc=scope:approve', label: 'Xem tất cả' }}>
+    <section aria-label="Chờ tôi duyệt" data-home-block="cho-duyet" className={box}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">Chờ tôi duyệt <span data-approvals-count className="text-slate-500">({approvalRows.length})</span></h2>
+        <span className="flex gap-3 text-sm font-medium">
+          <Link to="/giao-viec?loc=scope:approve" data-approvals-tasks-link className="text-indigo-700 hover:underline">Xem việc ({pendingTasks.length})</Link>
+          <Link to="/don-tu?pv=approve" data-approvals-leaves-link className="text-indigo-700 hover:underline">Xem đơn ({pendingLeaves.length})</Link>
+        </span>
+      </div>
       <ul className="space-y-1">
-        {pendingApproval.slice(0, 5).map((t) => (
-          <li key={t.id}>{taskBtn(t, 'data-approval', <>chờ từ {formatDate(t.startDate).slice(0, 5)} · <PersonName id={t.ownerId} variant="inline" interactive={false} /></>)}</li>
-        ))}
-        {pendingApproval.length === 0 && empty('Không có việc nào đang chờ bạn duyệt.')}
+        {approvalRows.map((row) =>
+          row.kind === 'task' ? (
+            <li key={row.id} data-approval-row="task">
+              <button type="button" data-approval={row.id} onClick={() => open(row.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                <span className="mr-2 rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-800">Việc</span>
+                <strong>{row.id}</strong> · {row.task.name} · chờ từ {formatDate(row.task.startDate).slice(0, 5)} · <PersonName id={row.task.ownerId} variant="inline" interactive={false} />
+              </button>
+            </li>
+          ) : (
+            <li key={row.id} data-approval-row="leave">
+              <button type="button" data-approval-leave={row.id} onClick={() => navigate(`/don-tu?don=${row.id}`)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                <span className="mr-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{TYPE_LABELS[row.req.type]}</span>
+                <strong>{row.id}</strong> · <PersonName id={row.req.senderId} variant="inline" interactive={false} /> · {describePeriod(row.req)}{row.req.type !== 'DE_NGHI' ? ` · ${formatAmount(row.req)}` : row.req.money ? ` · ${formatAmount(row.req)}` : ''} · {LEAVE_STATUS_LABELS[row.req.status]}
+              </button>
+            </li>
+          ),
+        )}
+        {approvalRows.length === 0 && empty('Không có việc hay đơn nào đang chờ bạn duyệt.')}
       </ul>
-    </Block>
+    </section>
   )
 
   const bottleneckList = (items: ReturnType<typeof bottlenecksOf>, emptyText: string) => (
@@ -304,7 +335,10 @@ export function HomePage() {
             {members.map((m) => (
               <li key={m.id}>
                 <Link to={`/giao-viec?loc=owner:${m.id}`} data-workload={m.id} className="flex items-center gap-3 rounded px-2 py-1 hover:bg-slate-50">
-                  <span className="w-44 shrink-0 truncate text-sm"><PersonName id={m.id} variant="inline" interactive={false} /></span>
+                  <span className="w-44 shrink-0 truncate text-sm"><PersonName id={m.id} variant="inline" interactive={false} />{(() => {
+                    const lv = leaveOnDay(leaveRequests, m.id, dayNumber(DEMO_NOW))
+                    return lv ? <span data-on-leave={m.id} title={`${lv.id} · đang nghỉ`} className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">{leaveSpanLabel(lv)}</span> : null
+                  })()}</span>
                   <span className="relative h-2.5 flex-1 rounded-full bg-slate-100">
                     <span className="absolute inset-y-0 left-0 rounded-full bg-blue-400" style={{ width: `${(m.open / max) * 100}%` }} />
                     <span className="absolute inset-y-0 left-0 rounded-full bg-red-500" style={{ width: `${(m.overdue / max) * 100}%` }} />

@@ -13,6 +13,7 @@ import { ChecklistSection } from './components/ChecklistSection'
 import { DependencyPanel } from './components/DependencyPanel'
 import { TaskChatTab } from './components/TaskChatTab'
 import { TaskDocs } from './components/TaskDocs'
+import { TaskLeaveNotes } from './components/TaskLeaveNotes'
 import { TaskPropertyBar } from './components/TaskPropertyBar'
 import { TaskResult } from './components/TaskResult'
 import { dragHasFiles } from './chatFiles'
@@ -259,6 +260,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
             </div>
           )}
           <TaskPropertyBar task={task} />
+          <TaskLeaveNotes task={task} />
           <div key={task.id} data-panel-order={inputFirst ? 'dau-vao-truoc' : 'ket-qua-truoc'} className="space-y-4 px-4 py-4">
             <ApproveBlock task={task} />
             {inputFirst && <TaskDocs task={task} onlyRole="DAU_VAO" />}

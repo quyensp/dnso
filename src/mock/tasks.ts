@@ -283,7 +283,7 @@ export const baselineTasks: Task[] = [
     approverId: 'P-02',
     status: 'DANG_LAM',
     priority: 'BINH_THUONG',
-    due: '2026-11-26T17:00:00+07:00',
+    due: '2026-11-20T17:00:00+07:00',
     startDate: '2026-11-16T09:00:00+07:00',
   },
   {

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { DEMO_NOW } from '../../../mock/demoToday'
 import type { Task } from '../../../mock/types'
 import { personName } from '../../../mock/directory'
-import { useDispatch } from '../../../mock/store'
+import { useDispatch, useStore } from '../../../mock/store'
 import { dayNumber, dayParts, formatDate, fromInputValue, toInputValue } from '../../../shared/format'
 import { Button } from '../../../shared/ui/Button'
 import { EmptyState } from '../../../shared/ui/EmptyState'
@@ -13,6 +13,7 @@ import { useIsMobile } from '../../../shared/useMediaQuery'
 import { useSessionState } from '../../../shared/useSessionState'
 import { BAR_TONE, STATUS_LABELS } from '../labels'
 import { dayLabel, dueDay, monthDayEvents, monthGrid, shiftMonth, weekBars, weekdayIndex } from '../calendar'
+import { leaveOnDay } from '../../hr/leaveRules'
 import { isClosed } from '../rules'
 import { isOverdue, type DataCtx } from '../selectors'
 import { TaskFacts } from './TaskFacts'
@@ -46,6 +47,10 @@ export function TaskCalendar({ tasks, ctx, url, onNewTask }: { tasks: Task[]; ct
   const mobile = useIsMobile()
   const dispatch = useDispatch()
   const toast = useToast()
+  const { leaveRequests } = useStore()
+  const owners = useMemo(() => [...new Set(tasks.map((t) => t.ownerId))], [tasks])
+  /** R-144b: người (phụ trách việc đang hiện) có đơn nghỉ đã duyệt phủ ngày `dn`. */
+  const onLeave = (dn: number) => owners.map((o) => ({ o, r: leaveOnDay(leaveRequests, o, dn) })).filter((x) => x.r)
   const [mode, setMode] = useSessionState<Mode>('sp007.cal.mode', 'han')
   const [span, setSpan] = useSessionState<Span>('sp007.cal.span', 'tuan')
   const [anchor, setAnchor] = useState(today)
@@ -153,6 +158,7 @@ export function TaskCalendar({ tasks, ctx, url, onNewTask }: { tasks: Task[]; ct
                   <li key={day} className="rounded-lg border border-slate-200 bg-white">
                     <p className={`border-b border-slate-100 px-3 py-1.5 text-xs font-semibold ${day === today ? 'text-indigo-700' : 'text-slate-500'}`}>
                       {WEEKDAYS[weekdayIndex(day)]}, {dayLabel(day)}{day === today ? ' · Hôm nay' : ''}
+                      {onLeave(day).length > 0 && <span data-leave-day={day} className="ml-2 rounded bg-slate-200/70 px-1 font-medium text-slate-500">Nghỉ · {onLeave(day).map((x) => personName(x.o).split(' ').slice(-1)[0]).join(', ')}</span>}
                     </p>
                     <ul>
                       {events.map((e) => (
@@ -224,6 +230,11 @@ export function TaskCalendar({ tasks, ctx, url, onNewTask }: { tasks: Task[]; ct
                       <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs ${dn === today ? 'bg-indigo-600 font-bold text-white' : ''}`}>
                         {dayParts(dn).d}
                       </span>
+                      {onLeave(dn).length > 0 && (
+                        <p data-leave-day={dn} title={onLeave(dn).map((x) => `${personName(x.o)} nghỉ (${x.r!.id})`).join('; ')} className="mt-0.5 truncate rounded bg-slate-200/70 px-1 text-[10px] font-medium text-slate-500">
+                          Nghỉ · {onLeave(dn).map((x) => personName(x.o).split(' ').slice(-1)[0]).join(', ')}
+                        </p>
+                      )}
                       {mode === 'han' && (
                         <div className="mt-0.5 space-y-0.5">
                           {shown.map(chip)}

@@ -129,6 +129,8 @@ export function AppShell() {
       p.set('viec', g.taskId)
       p.delete('tab')
       navigate(`/giao-viec?${p.toString()}`)
+    } else if (g.leaveId) {
+      navigate(`/don-tu?don=${g.leaveId}`)
     } else if (g.convId) {
       dispatch({ type: 'OPEN_CONV', convId: g.convId })
       navigate(`/nhan-tin?hoi-thoai=${g.convId}`)

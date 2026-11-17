@@ -10,12 +10,14 @@ export const ROLE_LABELS: Record<Role, string> = {
   CHUYEN_VIEN: 'Chuyên viên',
 }
 
-export function roleOf(personId: string): Role {
-  const title = personById.get(personId)?.title ?? ''
-  if (/Tổng Giám đốc/.test(title)) return 'LANH_DAO'
-  if (title.startsWith('Trưởng phòng')) return 'TRUONG_PHONG'
-  return 'CHUYEN_VIEN'
+/** BTGD và HĐQT = Lãnh đạo; chức danh bắt đầu "Trưởng phòng" / "Giám đốc" = Trưởng phòng; còn lại là Chuyên viên. Đơn từ (R-141) dùng chung hàm này. */
+export function roleOfPerson(p: { unitId: string; title: string } | undefined): Role {
+  if (!p) return 'CHUYEN_VIEN'
+  if (p.unitId === 'BTGD' || p.unitId === 'HDQT') return 'LANH_DAO'
+  return /^(Trưởng phòng|Giám đốc)/.test(p.title) ? 'TRUONG_PHONG' : 'CHUYEN_VIEN'
 }
+
+export const roleOf = (personId: string): Role => roleOfPerson(personById.get(personId))
 
 export const myRole = (): Role => roleOf(ME)
 

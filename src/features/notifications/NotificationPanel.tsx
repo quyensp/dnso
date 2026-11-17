@@ -5,6 +5,7 @@ import { formatShortDateTime } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { useContextMenu } from '../../shared/ui/ContextMenu'
+import { TYPE_LABELS } from '../hr/leaveRules'
 import { PersonName } from '../people/PersonName'
 import { buildNotifications, groupNotifications, type NotifGroup } from './notifications'
 
@@ -36,25 +37,29 @@ function NotifLi({ g, onOpen, children }: { g: NotifGroup; onOpen: (g: NotifGrou
 
 /** Số chưa đọc cho chấm trên chuông (đếm dòng đã gộp). */
 export function useUnreadNotifCount(): number {
-  const { tasks, messages, readNotifs, firedReminders, mutedTasks, mutedConvs } = useStore()
+  const { tasks, messages, readNotifs, firedReminders, mutedTasks, mutedConvs, leaveRequests } = useStore()
   return useMemo(() => {
-    const g = groupNotifications(buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs), readNotifs)
+    const g = groupNotifications(buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs, leaveRequests), readNotifs)
     return [...g.urgent, ...g.other].filter((x) => !x.read).length
-  }, [tasks, messages, readNotifs, firedReminders, mutedTasks, mutedConvs])
+  }, [tasks, messages, readNotifs, firedReminders, mutedTasks, mutedConvs, leaveRequests])
 }
 
 /** R-114: panel Thông báo neo dưới chuông (mobile: sheet). */
 export function NotificationPanel({ onClose, onOpen }: { onClose: () => void; onOpen: (g: NotifGroup) => void }) {
-  const { tasks, messages, readNotifs, conversations, firedReminders, mutedTasks, mutedConvs } = useStore()
+  const { tasks, messages, readNotifs, conversations, firedReminders, mutedTasks, mutedConvs, leaveRequests } = useStore()
   const dispatch = useDispatch()
   const mobile = useIsMobile()
   const [filter, setFilter] = useState<Filter>('tat-ca')
   const ref = useRef<HTMLDivElement>(null)
 
-  const all = useMemo(() => buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs), [tasks, messages, firedReminders, mutedTasks, mutedConvs])
+  const all = useMemo(() => buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs, leaveRequests), [tasks, messages, firedReminders, mutedTasks, mutedConvs, leaveRequests])
   const groups = useMemo(() => groupNotifications(all, readNotifs), [all, readNotifs])
   const titleOf = (g: NotifGroup): string => {
     if (g.taskId) return `${g.taskId} · ${tasks.find((t) => t.id === g.taskId)?.name ?? ''}`
+    if (g.leaveId) {
+      const r = leaveRequests.find((x) => x.id === g.leaveId)
+      return `${g.leaveId} · ${r ? TYPE_LABELS[r.type] : 'Đơn từ'}`
+    }
     return conversations.find((c) => c.id === g.convId)?.name ?? g.convId ?? ''
   }
   const keep = (g: NotifGroup) => filter === 'tat-ca' || !g.read

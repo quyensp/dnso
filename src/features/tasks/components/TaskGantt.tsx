@@ -2,7 +2,9 @@ import { useTaskMenu } from '../taskMenu'
 import { useMemo, useState } from 'react'
 import { DEMO_NOW } from '../../../mock/demoToday'
 import { personById, personName, projectById, unitById } from '../../../mock/directory'
+import { useStore } from '../../../mock/store'
 import type { Task } from '../../../mock/types'
+import { isLeaveAbsence } from '../../hr/leaveRules'
 import { dayNumber, dayParts } from '../../../shared/format'
 import { Button } from '../../../shared/ui/Button'
 import { EmptyState } from '../../../shared/ui/EmptyState'
@@ -63,6 +65,7 @@ export function ganttGroups(tasks: Task[], by: GanttGroup): { key: string; label
  */
 export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: DataCtx; url: TaskUrlState; groups: ReturnType<typeof ganttGroups> }) {
   const tm = useTaskMenu()
+  const { leaveRequests } = useStore()
   const mobile = useIsMobile()
   const [zoom, setZoom] = useState<Zoom>('tuan')
   const px = PX[zoom]
@@ -180,6 +183,24 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
                     )}
                   </div>
                   <div className="relative shrink-0" style={{ width: timelineW }}>
+                    {/* R-144b: vệt mờ "Nghỉ" trên hàng của người đang có đơn nghỉ đã duyệt */}
+                    {leaveRequests
+                      .filter((r) => r.senderId === t.ownerId && isLeaveAbsence(r) && dayNumber(r.to!) >= minDay && dayNumber(r.from!) <= maxDay)
+                      .map((r) => {
+                        const s = Math.max(dayNumber(r.from!), minDay)
+                        const e = Math.min(dayNumber(r.to!), maxDay)
+                        return (
+                          <span
+                            key={r.id}
+                            data-gantt-leave={t.ownerId}
+                            title={`${personName(t.ownerId)} nghỉ (${r.id})`}
+                            className="pointer-events-none absolute inset-y-0 flex items-start justify-center bg-slate-300/40 text-[10px] font-medium text-slate-500"
+                            style={{ left: xOf(s), width: (e - s + 1) * px, backgroundImage: 'repeating-linear-gradient(135deg, transparent 0 5px, rgba(100,116,139,.18) 5px 7px)' }}
+                          >
+                            Nghỉ
+                          </span>
+                        )
+                      })}
                     <button
                       type="button"
                       data-gantt-bar={t.id}

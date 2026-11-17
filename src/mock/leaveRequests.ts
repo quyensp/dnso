@@ -168,6 +168,18 @@ export function validateLeaveFixtures(): string[] {
   if (!rs.some((r) => r.senderId === 'P-01' && r.status === 'CHO_DUYET' && r.approverId === 'P-02')) fail('P-01 thiếu đơn của mình chờ PTGĐ')
   if (!rs.some((r) => r.type === 'NGHI_PHEP_NAM' && r.status === 'DA_DUYET' && r.from?.startsWith('2026-11-20') && r.to?.startsWith('2026-11-21'))) fail('thiếu đơn nghỉ Đã duyệt 20–21/11')
   if (rs.filter((r) => r.type === 'DE_NGHI').length < 2 || !rs.some((r) => r.group === 'MUA_SAM' && r.money) || !rs.some((r) => r.group === 'Y_TUONG')) fail('thiếu 2 đề nghị (Mua sắm có tiền, Ý tưởng)')
+  // R-145: người nghỉ đã duyệt đang là owner một việc đang mở có hạn trong ngày nghỉ (ngày làm việc, không phải T7/CN)
+  const overlap = rs.some(
+    (r) =>
+      r.type === 'NGHI_PHEP_NAM' &&
+      (r.status === 'DA_DUYET' || r.status === 'DA_GHI_CONG') &&
+      baselineTasks.some((t) => {
+        const d = t.due.slice(0, 10)
+        const dow = new Date(`${d}T00:00:00Z`).getUTCDay()
+        return t.ownerId === r.senderId && t.status !== 'HOAN_THANH' && t.status !== 'DA_HUY' && d >= r.from!.slice(0, 10) && d <= r.to!.slice(0, 10) && dow !== 0 && dow !== 6
+      }),
+  )
+  if (!overlap) fail('thiếu ca trùng: người nghỉ đã duyệt là owner một việc đang mở có hạn vào ngày làm việc trong ngày nghỉ')
   for (const s of ['NHAP', 'CHO_DUYET', 'DA_DUYET', 'TU_CHOI', 'DA_HUY', 'DA_GHI_CONG'] as const) if (!rs.some((r) => r.status === s)) fail(`thiếu trạng thái ${s}`)
   return errors
 }

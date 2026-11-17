@@ -17,6 +17,7 @@ import { suggestStandardName } from './docRules'
 import type { DraftFile } from './useComposerDraft'
 import { DependencyAdder, type NewRelation } from './components/DependencyAdder'
 import { PeopleMultiPicker, PeoplePicker } from './components/PeoplePicker'
+import { leaveDueWarning } from '../hr/leaveRules'
 import { PRIORITY_LABELS, PRIORITY_ORDER } from './labels'
 import { describeRelationSentence, formatTaskId, validateTaskName } from './rules'
 
@@ -72,7 +73,7 @@ export interface TaskPrefill {
 }
 
 export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose: () => void; onCreated: (task: Task, rels: NewRelation[]) => void; prefill?: TaskPrefill; /** Hạn gợi ý (bấm ô trống của Lịch, R-138). */ dueIso?: string }) {
-  const { tasks, dependencies, nextTaskNum } = useStore()
+  const { tasks, dependencies, nextTaskNum, leaveRequests } = useStore()
   const dispatch = useDispatch()
   const newId = formatTaskId(nextTaskNum)
 
@@ -102,6 +103,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
   const dropDepth = useRef(0)
   const unitCode = unitById.get(personById.get(ME)?.unitId ?? '')?.code ?? 'KH'
 
+  const leaveWarning = (dueIso: string) => leaveDueWarning(leaveRequests, ownerId, dueIso)
   const nameError = validateTaskName(name)
   const pastDue = !!due && isBefore(fromInputValue(due), DEMO_NOW)
   const dirty =
@@ -282,6 +284,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
             </div>
             <DateTimeField id="nt-due" value={due} onChange={(v) => { setDue(v); setPreset(null) }} onValidityChange={setDueBad} />
             {pastDue && <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Hạn đã qua</p>}
+            {!!due && !dueBad && leaveWarning(fromInputValue(due)) && <p data-leave-warning role="alert" className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">{leaveWarning(fromInputValue(due))}</p>}
           </div>
         </div>
 
