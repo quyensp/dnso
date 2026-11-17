@@ -6,7 +6,7 @@ import { useStore } from '../../mock/store'
 import type { Conversation } from '../../mock/types'
 import { Avatar } from '../../shared/ui/Avatar'
 import { FloatingWindow, clampRect, useStoredRect, type Rect } from '../../shared/ui/FloatingWindow'
-import { isPaired, markDetached, pairedRects, setChatCount, useWindowLayout } from '../../shared/ui/windowLayout'
+import { BUBBLE_SLOT, isPaired, markDetached, pairedRects, setBubbleCount, setChatCount, useWindowLayout } from '../../shared/ui/windowLayout'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { splitDock, type DockAction, type DockState } from './dockState'
 import { ConversationView } from './ConversationView'
@@ -86,7 +86,7 @@ function ChatWindow({
       <button type="button" aria-label="Mở rộng" title="Mở rộng" onClick={() => onExpand(conv.id)} data-no-drag className={btn}>
         <Maximize2 size={16} />
       </button>
-      <button type="button" aria-label="Đóng khung chat" title="Đóng" onClick={() => dispatch({ type: 'CLOSE', id: conv.id })} data-no-drag className={btn}>
+      <button type="button" aria-label="Đóng khung chat" title="Đóng" onClick={() => dispatch({ type: 'CLOSE', id: conv.id, hold: !!forced })} data-no-drag className={btn}>
         <X size={16} />
       </button>
     </div>
@@ -110,7 +110,7 @@ function ChatWindow({
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.defaultPrevented) {
           e.stopPropagation()
-          dispatch({ type: 'CLOSE', id: conv.id })
+          dispatch({ type: 'CLOSE', id: conv.id, hold: !!forced })
         }
       }}
       className="overflow-hidden"
@@ -134,12 +134,16 @@ export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispat
   const byId = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations])
   const chats = dock.chats.filter((id) => byId.has(id))
   const paired = !mobile && isPaired(lay)
-  const { windows, bubbles } = splitDock(chats, mobile || paired ? 1 : 3)
+  const { windows, bubbles } = splitDock(chats, mobile || paired ? 1 : 3, dock.held)
   // Báo số khung đang hiện để ghép cặp với panel việc.
   useEffect(() => {
     setChatCount(mobile ? 0 : windows.length)
     return () => setChatCount(0)
   }, [mobile, windows.length])
+  useEffect(() => {
+    setBubbleCount(mobile ? 0 : bubbles.length > 3 ? 3 : bubbles.length)
+    return () => setBubbleCount(0)
+  }, [mobile, bubbles.length])
   const anyOpen = windows.some((id) => !dock.min.includes(id))
 
   // Toast mobile tránh sheet chat; desktop toast nằm trên cửa sổ nổi nhờ z-index.
@@ -168,6 +172,10 @@ export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispat
 
   const rightOffset = bubbles.length > 0 ? BUBBLE_COL : 0
   const pair = paired && lay.panelBase ? pairedRects(lay.panelBase, window.innerWidth).chat : null
+  // Ghép cặp: bong bóng xếp thành cột bên TRÁI khung chat (chỗ đã chừa giữa panel và chat), không che ô soạn của cửa sổ nào.
+  const bubbleStyle: React.CSSProperties = pair
+    ? { left: pair.x - BUBBLE_SLOT, bottom: window.innerHeight - pair.y - pair.h }
+    : { right: EDGE, bottom: EDGE }
   const shownBubbles = bubbles.length > 3 ? bubbles.slice(-2) : bubbles
 
   return (
@@ -176,7 +184,7 @@ export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispat
         <ChatWindow key={id} conv={byId.get(id)!} slot={i} rightOffset={rightOffset} forced={i === windows.length - 1 ? pair : null} minimized={dock.min.includes(id)} dispatch={dispatch} onExpand={onExpand} />
       ))}
       {bubbles.length > 0 && (
-        <div data-chat-bubbles className="fixed z-[44] flex flex-col-reverse items-center gap-2" style={{ right: EDGE, bottom: EDGE }}>
+        <div data-chat-bubbles className="fixed z-[44] flex flex-col-reverse items-center gap-2" style={bubbleStyle}>
           {shownBubbles.map((id) => {
             const conv = byId.get(id)!
             return (

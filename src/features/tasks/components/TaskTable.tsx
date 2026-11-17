@@ -25,7 +25,7 @@ interface Props {
   highlightId: string | null
 }
 
-const CORE_WIDTHS = [340, 160, 130, 120, 110, 170]
+const CORE_WIDTHS = [320, 190, 120, 120, 100, 230]
 const EXTRA_WIDTHS: Record<ExtraColumn, number> = { code: 90, unit: 150, progress: 120, assigner: 160 }
 const EXTRA_ORDER: ExtraColumn[] = ['code', 'unit', 'progress', 'assigner']
 

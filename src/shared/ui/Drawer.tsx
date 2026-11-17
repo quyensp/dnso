@@ -87,7 +87,7 @@ export function Drawer({
   const base0 = base
   const lay = useWindowLayout()
   const paired = !expanded && isPaired(lay)
-  const rect: Rect = paired ? pairedRects(base0, vw, MIN_W).panel : expanded && layout ? { x: layout.main.x, y: def.y, w: layout.main.w, h: Math.max(MIN_H, window.innerHeight - def.y) } : base
+  const rect: Rect = paired ? pairedRects(base0, vw, MIN_W, lay.bubbles).panel : expanded && layout ? { x: layout.main.x, y: def.y, w: layout.main.w, h: Math.max(MIN_H, window.innerHeight - def.y) } : base
 
   // Công bố hình học gốc của panel để khung chat ghép cặp tính vị trí.
   useEffect(() => {

@@ -53,10 +53,9 @@ function BoardCard({ task, ctx, url, onMove }: CardProps) {
 }
 
 /** R-121: Bảng công việc, 5 cột theo trạng thái; Đã huỷ thu gọn mặc định; kéo thả đổi trạng thái. */
-export function TaskBoard({ tasks, ctx, url }: { tasks: Task[]; ctx: DataCtx; url: TaskUrlState }) {
+export function TaskBoard({ tasks, ctx, url, cancelledOpen, onCancelledOpen: setCancelledOpen }: { tasks: Task[]; ctx: DataCtx; url: TaskUrlState; cancelledOpen: boolean; onCancelledOpen: (v: boolean) => void }) {
   const dispatch = useDispatch()
   const mobile = useIsMobile()
-  const [cancelledOpen, setCancelledOpen] = useState(false)
   const [overCol, setOverCol] = useState<StatusCode | null>(null)
   const [confirm, setConfirm] = useState<{ task: Task; by: string } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)

@@ -12,14 +12,14 @@ import type { NewRelation } from './components/DependencyAdder'
 import { TaskBoard } from './components/TaskBoard'
 import { TaskCalendar } from './components/TaskCalendar'
 import { TaskGantt, ganttGroups } from './components/TaskGantt'
-import { statCards } from './viewStats'
+import { displayedCount, statCards } from './viewStats'
 import { TaskTable } from './components/TaskTable'
 import { TaskToolbar, ViewSummary, type ExtraColumn } from './components/TaskToolbar'
 import { DISABLED_TIP } from './labels'
 import { NewTaskModal } from './NewTaskModal'
 import { buildList, makeCtx, matchesFilters, pinnedCounts } from './selectors'
 import { TaskDetailPanel } from './TaskDetailPanel'
-import { useTaskUrlState } from './useTaskUrlState'
+import { queryString, useTaskUrlState } from './useTaskUrlState'
 
 const VIEW_TITLES = { 'danh-sach': 'Danh sách công việc', bang: 'Bảng công việc', lich: 'Lịch công việc', gantt: 'Sơ đồ Gantt' } as const
 
@@ -38,11 +38,13 @@ export function TaskListPage() {
   const [newDue, setNewDue] = useState<string | undefined>(undefined)
   const [highlightId, setHighlightId] = useState<string | null>(null)
   const [scrolled, setScrolled] = useState(false)
+  /** Cột Đã huỷ của Bảng đang mở? (quyết định số đếm của Bảng) */
+  const [cancelledOpen, setCancelledOpen] = useState(false)
 
   const ctx = useMemo(() => makeCtx(tasks, dependencies, taskDocs), [tasks, dependencies, taskDocs])
   const list = useMemo(() => buildList(ctx, url.filters, url.q, url.nhom), [ctx, url.filters, url.q, url.nhom])
   const ganttGrouped = useMemo(() => ganttGroups(list.matched, url.gom), [list.matched, url.gom])
-  const cards = useMemo(() => statCards(url.xem, ctx, url.filters, url.q, ganttGrouped.length), [url.xem, ctx, url.filters, url.q, ganttGrouped.length])
+  const cards = useMemo(() => statCards(url.xem, ctx, url.filters, url.q, ganttGrouped.length, cancelledOpen), [url.xem, ctx, url.filters, url.q, ganttGrouped.length, cancelledOpen])
   const pinned = useMemo(() => pinnedCounts(ctx), [ctx])
 
   // R-115: nhớ kiểu xem + lọc dùng gần nhất trong phiên (không kèm việc đang mở). Layout effect để ghi xong trước khi người dùng kịp bấm đi chỗ khác.
@@ -50,7 +52,7 @@ export function TaskListPage() {
     const p = new URLSearchParams(window.location.search)
     p.delete('viec')
     p.delete('tab')
-    const q = p.toString()
+    const q = queryString(p)
     writeSession(LAST_VIEW_KEY, q ? `?${q}` : '')
   }, [url.q, url.loc, url.nhom, url.xem])
 
@@ -89,19 +91,22 @@ export function TaskListPage() {
   return (
     <div className="relative flex h-full flex-col bg-slate-50">
       {/* R-120a: một khối tiêu đề + hàng công cụ + dòng tóm tắt; cuộn danh sách thì tiêu đề gập lại, chỉ còn hàng công cụ */}
-      <div data-view-header className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 md:px-5">
-        <div className="flex flex-wrap items-center gap-2 min-[1280px]:flex-nowrap">
-          {!scrolled && <h1 className="mr-1 w-48 shrink-0 truncate text-lg font-bold">{VIEW_TITLES[url.xem ?? 'danh-sach']}</h1>}
-          <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} />
+      <div data-view-header className="@container shrink-0 border-b border-slate-200 bg-white px-3 py-2 md:px-5">
+        {/* Đủ rộng thì một hàng; hẹp hơn thì hai hàng (tiêu đề + nút chính / công cụ) để không chồng nút (R-120a). Gập tiêu đề thì cần ít chỗ hơn. */}
+        <div className={`flex flex-wrap items-center gap-2 ${scrolled ? '@[1120px]:flex-nowrap' : '@[1290px]:flex-nowrap'}`}>
+          {!scrolled && <h1 className="mr-1 min-w-0 flex-1 truncate text-lg font-bold @[1290px]:w-48 @[1290px]:flex-none">{VIEW_TITLES[url.xem ?? 'danh-sach']}</h1>}
+          <div className={`order-last min-w-0 basis-full ${scrolled ? '@[1120px]:order-none @[1120px]:basis-0' : '@[1290px]:order-none @[1290px]:basis-0'} flex-1`}>
+            <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} />
+          </div>
           <span className="ml-auto flex shrink-0 items-center gap-2">
-            <Button variant="primary" className="h-8" data-primary-action onClick={() => { setNewDue(undefined); setNewOpen(true) }}>
+            <Button size="sm" variant="primary" className="whitespace-nowrap" data-primary-action onClick={() => { setNewDue(undefined); setNewOpen(true) }}>
               <Plus size={16} /> Giao việc
             </Button>
             <Popover
               align="right"
               width={220}
               trigger={({ toggle }) => (
-                <Button aria-label="Thêm" className="h-8" onClick={toggle}>
+                <Button size="sm" aria-label="Thêm" className="whitespace-nowrap" onClick={toggle}>
                   <MoreHorizontal size={16} /> Thêm
                 </Button>
               )}
@@ -121,7 +126,7 @@ export function TaskListPage() {
           </span>
         </div>
         <div className="mt-2 md:[padding-right:var(--panel-pad,0px)]">
-          <ViewSummary url={url} cards={cards} total={list.matchRoots} onApply={url.setFilters} />
+          <ViewSummary url={url} cards={cards} total={displayedCount(url.xem, ctx, url.filters, url.q, cancelledOpen)} onApply={url.setFilters} />
         </div>
       </div>
       <div className="relative min-h-0 flex-1">
@@ -130,7 +135,7 @@ export function TaskListPage() {
           {url.xem === 'lich' ? (
             <TaskCalendar tasks={list.matched} ctx={ctx} url={url} onNewTask={(iso) => { setNewDue(iso); setNewOpen(true) }} />
           ) : url.xem === 'bang' ? (
-            <TaskBoard tasks={list.matched} ctx={ctx} url={url} />
+            <TaskBoard tasks={list.matched} ctx={ctx} url={url} cancelledOpen={cancelledOpen} onCancelledOpen={setCancelledOpen} />
           ) : url.xem === 'gantt' ? (
             <TaskGantt tasks={list.matched} ctx={ctx} url={url} groups={ganttGrouped} />
           ) : (

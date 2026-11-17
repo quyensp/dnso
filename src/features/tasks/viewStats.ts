@@ -1,5 +1,5 @@
 import type { StatusCode } from '../../mock/types'
-import { matchesFilters, type DataCtx, type Filters, type Flag } from './selectors'
+import { countFilters, matchesFilters, type DataCtx, type Filters, type Flag } from './selectors'
 import type { ViewMode } from './useTaskUrlState'
 
 export interface StatCard {
@@ -20,12 +20,24 @@ const toggleFlag = (f: Filters, flag: Flag): Filters => ({
 })
 
 /**
+ * Quy tắc đếm duy nhất: số trên đầu trang và trên thẻ = số việc khớp mà kiểu xem hiển thị thật.
+ * Danh sách: chưa lọc chỉ hiện việc gốc (việc nhỏ gập); đang lọc thì việc nhỏ khớp mở sẵn thành dòng nên tính cả việc nhỏ.
+ * Bảng, Lịch, Gantt: mọi việc khớp (kể cả việc nhỏ) đều là một thẻ / một thanh.
+ */
+export function displayedCount(view: ViewMode | null, ctx: DataCtx, f: Filters, q: string, cancelledShown = true): number {
+  const all = view !== null || countFilters(f) > 0 || q.trim().length > 0
+  // Bảng: cột Đã huỷ thu gọn mặc định nên không có thẻ nào của cột này được vẽ.
+  const hide = view === 'bang' && !cancelledShown
+  return ctx.tasks.filter((t) => (all || !t.parentId) && !(hide && t.status === 'DA_HUY') && matchesFilters(t, f, q, ctx)).length
+}
+
+/**
  * R-120: hàng 3 thẻ số của mỗi kiểu xem. Bấm thẻ = bật/tắt lọc tương ứng.
  * Danh sách · Bảng · Lịch: Đang mở · Bị chặn · Quá hạn. Gantt: Việc trong khoảng · Nhóm · Đang quá hạn.
  * Số trên thẻ = số việc khớp nếu bật thẻ đó cùng với lọc và tìm hiện tại.
  */
-export function statCards(view: ViewMode | null, ctx: DataCtx, f: Filters, q: string, ganttGroups: number): StatCard[] {
-  const count = (flt: Filters) => ctx.tasks.filter((t) => !t.parentId && matchesFilters(t, flt, q, ctx)).length
+export function statCards(view: ViewMode | null, ctx: DataCtx, f: Filters, q: string, ganttGroups: number, cancelledShown = true): StatCard[] {
+  const count = (flt: Filters) => displayedCount(view, ctx, flt, q, cancelledShown)
   const open = (): StatCard => {
     const on = sameSet(f.statuses, OPEN_STATUSES)
     const next = { ...f, statuses: on ? [] : OPEN_STATUSES }

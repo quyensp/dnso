@@ -1,5 +1,5 @@
 import { useTaskMenu } from '../taskMenu'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DEMO_NOW } from '../../../mock/demoToday'
 import { personById, personName, projectById, unitById } from '../../../mock/directory'
 import { useStore } from '../../../mock/store'
@@ -91,6 +91,16 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
     return { rows, y, minDay, maxDay }
   }, [groups, tasks, today])
 
+  // Khi mở và khi đổi mức thu phóng: cuộn để hôm nay nằm khoảng 1/3 từ trái của vùng trục thời gian.
+  const scroller = useRef<HTMLDivElement>(null)
+  const empty = tasks.length === 0
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const visible = el.clientWidth - leftW
+    el.scrollLeft = Math.max(0, (today - minDay) * px + px / 2 - visible / 3)
+  }, [zoom, mobile, empty, px, leftW, today, minDay])
+
   if (tasks.length === 0) return <EmptyState title="Không có việc để vẽ" description="Thử xoá bớt bộ lọc." />
 
   const days = maxDay - minDay + 1
@@ -120,7 +130,7 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
           <span className="inline-flex items-center gap-1"><svg width="22" height="8"><line x1="0" y1="4" x2="22" y2="4" stroke="#dc2626" strokeWidth="2" /></svg>Đang chặn</span>
         </span>
       </div>
-      <div className="mx-3 overflow-auto rounded-lg border border-slate-200 bg-white md:mx-5" style={{ maxHeight: 'calc(100dvh - 24rem)' }}>
+      <div ref={scroller} className="mx-3 overflow-auto rounded-lg border border-slate-200 bg-white md:mx-5" style={{ maxHeight: 'calc(100dvh - 24rem)' }}>
         <div className="relative" style={{ width: leftW + timelineW }}>
           {/* Hàng trục (dính trên) */}
           <div className="sticky top-0 z-20 flex border-b border-slate-200 bg-slate-50" style={{ height: HEAD_H }}>

@@ -157,20 +157,20 @@ export function PersonName({
     const r = e.currentTarget.getBoundingClientRect()
     setCard({ x: r.left, y: r.bottom + 6 })
   }
-  const trigger = (children: ReactNode, title: string) =>
+  const trigger = (children: ReactNode, title: string, cls = 'min-w-0') =>
     interactive ? (
-      <button type="button" data-person={id} title={title} onClick={open} className="inline-flex min-w-0 items-center gap-1.5 text-left hover:underline">
+      <button type="button" data-person={id} title={title} onClick={open} className={`inline-flex ${cls} items-center gap-1.5 text-left hover:underline`}>
         {children}
       </button>
     ) : (
-      <span data-person={id} title={title} className="inline-flex min-w-0 items-center gap-1.5">
+      <span data-person={id} title={title} className={`inline-flex ${cls} items-center gap-1.5`}>
         {children}
       </span>
     )
   let body: ReactNode
   switch (variant) {
     case 'avatar':
-      body = trigger(<Avatar name={p.name} id={p.id} size={size} />, unit)
+      body = trigger(<Avatar name={p.name} id={p.id} size={size} />, unit, 'shrink-0')
       break
     case 'inline':
       body = trigger(
@@ -196,7 +196,7 @@ export function PersonName({
     case 'row':
       body = (
         <span className="inline-flex min-w-0 items-center gap-2">
-          {trigger(<Avatar name={p.name} id={p.id} size={size} />, unit)}
+          {trigger(<Avatar name={p.name} id={p.id} size={size} />, unit, 'shrink-0')}
           <span className="min-w-0">
             {trigger(<span className="block truncate text-sm font-medium">{p.name}</span>, unit)}
             <span className="block truncate text-xs text-slate-500" title={unit}>{unit}</span>
@@ -218,7 +218,7 @@ export function PersonName({
     case 'header':
       body = (
         <span className="inline-flex min-w-0 items-center gap-2">
-          {trigger(<Avatar name={p.name} id={p.id} size={size} />, unit)}
+          {trigger(<Avatar name={p.name} id={p.id} size={size} />, unit, 'shrink-0')}
           <span className="min-w-0">
             {trigger(<span className="block truncate text-base font-semibold">{p.name}</span>, unit)}
             <span className="block truncate text-xs text-slate-500" title={p.title}>{p.titleShort}</span>

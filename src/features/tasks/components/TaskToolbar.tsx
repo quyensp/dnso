@@ -1,5 +1,5 @@
 import { ChevronDown, Eye, Filter, Hourglass, Search, ShieldCheck, UserCheck, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { personById } from '../../../mock/directory'
 import type { StatusCode } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
@@ -60,12 +60,31 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
   const role = myRole()
   const ownOn = filters.scope === 'own'
 
+  // Mobile: hàng cuộn ngang, hai mép mờ dần báo còn nút ở phía đó.
+  const scroller = useRef<HTMLDivElement>(null)
+  const [edge, setEdge] = useState({ left: false, right: false })
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const read = () => setEdge((p) => {
+      const n = { left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 }
+      return p.left === n.left && p.right === n.right ? p : n
+    })
+    read()
+    el.addEventListener('scroll', read, { passive: true })
+    window.addEventListener('resize', read)
+    return () => {
+      el.removeEventListener('scroll', read)
+      window.removeEventListener('resize', read)
+    }
+  })
+
   const pin = (on: boolean, label: string, count: number, icon: React.ReactNode, onClick: () => void) => (
     <button
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-medium ${
+      className={`order-first inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 md:order-none text-sm font-medium ${
         on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
       }`}
     >
@@ -75,7 +94,8 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
   )
 
   return (
-    <div data-toolbar className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto md:overflow-visible">
+    <div className="relative min-w-0 flex-1">
+    <div ref={scroller} data-toolbar className="flex min-w-0 items-center gap-2 overflow-x-auto md:overflow-visible">
       <div className="relative min-w-[200px] flex-1 shrink-0">
         <Search size={16} className="absolute left-2.5 top-2 text-slate-400" />
         <input
@@ -94,7 +114,7 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
       <Popover
         width={300}
         trigger={({ toggle: t }) => (
-          <Button size="md" onClick={t} className="h-8 shrink-0">
+          <Button size="sm" onClick={t} className="shrink-0 whitespace-nowrap">
             <Filter size={15} /> Bộ lọc{n > 0 ? ` (${n})` : ''}
           </Button>
         )}
@@ -135,7 +155,7 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
         align="right"
         width={180}
         trigger={({ toggle: t }) => (
-          <Button size="md" onClick={t} className="h-8 min-w-[7.5rem] shrink-0 justify-between" aria-label="Đổi kiểu xem">
+          <Button size="sm" onClick={t} className="min-w-[7.5rem] shrink-0 justify-between whitespace-nowrap" aria-label="Đổi kiểu xem">
             {VIEW_NAMES[url.xem ?? 'danh-sach']} <ChevronDown size={14} />
           </Button>
         )}
@@ -165,7 +185,7 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
         align="right"
         width={240}
         trigger={({ toggle: t }) => (
-          <Button size="md" onClick={t} className="h-8 shrink-0">
+          <Button size="sm" onClick={t} className="shrink-0 whitespace-nowrap">
             <Eye size={15} /> Hiển thị
           </Button>
         )}
@@ -203,6 +223,9 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
           </div>
         )}
       </Popover>
+    </div>
+    {edge.left && <span data-fade="left" aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-white to-transparent md:hidden" />}
+    {edge.right && <span data-fade="right" aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent md:hidden" />}
     </div>
   )
 }

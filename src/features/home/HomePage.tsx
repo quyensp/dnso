@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { DEMO_NOW, ME } from '../../mock/demoToday'
-import { personById, projectById, unitById, personName } from '../../mock/directory'
+import { personById, projectById, unitById } from '../../mock/directory'
 import { baselineNotifications } from '../../mock/notifications'
 import { projects } from '../../mock/projects'
 import { units } from '../../mock/units'
@@ -13,7 +13,7 @@ import { buildNotifications } from '../notifications/notifications'
 import { myRole, ROLE_LABELS, type Role } from '../roles/roles'
 import { PRIORITY_LABELS, PRIORITY_TONE } from '../tasks/labels'
 import { blockedByOf, blockingOutOf, firstLine, impactOf, isClosed, progressOf } from '../tasks/rules'
-import { LEAVE_STATUS_LABELS, TYPE_LABELS, describePeriod, formatAmount, isApproverOf, leaveOnDay, leaveSpanLabel } from '../hr/leaveRules'
+import { GROUP_LABELS, LEAVE_STATUS_LABELS, TYPE_LABELS, describePeriod, formatAmount, isApproverOf, leaveBadgeLabel, upcomingLeaves } from '../hr/leaveRules'
 import { isOverdue, isPendingAcceptance, makeCtx, matchesFilters, relatedIdsOf, taskFlags, type Filters } from '../tasks/selectors'
 import type { Task } from '../../mock/types'
 
@@ -69,10 +69,11 @@ export function HomePage() {
   const ctx = useMemo(() => makeCtx(tasks, dependencies, taskDocs), [tasks, dependencies, taskDocs])
   const byId = ctx.byId
   const open = (id: string) => navigate(`/giao-viec?viec=${id}`)
-  const roots = tasks.filter((t) => !t.parentId)
+  const roots = tasks
   const unitOf = (t: Task) => personById.get(t.ownerId)?.unitId
 
-  const count = (f: Partial<Filters>) => roots.filter((t) => matchesFilters(t, { ...none, ...f }, '', ctx)).length
+  // Thẻ dẫn tới danh sách đã lọc (việc nhỏ khớp mở sẵn thành dòng), nên đếm mọi việc khớp, kể cả việc nhỏ.
+  const count = (f: Partial<Filters>) => tasks.filter((t) => matchesFilters(t, { ...none, ...f }, '', ctx)).length
 
   const notifs = useMemo(
     () => buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs, leaveRequests).filter((n) => n.kind === 'NHAC' && !readNotifs.includes(n.id)),
@@ -84,7 +85,7 @@ export function HomePage() {
 
   let cards: Card[]
   // R-144: với Trưởng phòng và Lãnh đạo, "Chờ tôi duyệt" gộp việc và đơn từ; số trên thẻ bằng số dòng của khối gộp (thẻ cuộn tới khối).
-  const pendingTasks = roots.filter((t) => t.status === 'CHO_DUYET' && t.approverId === ME)
+  const pendingTasks = tasks.filter((t) => t.status === 'CHO_DUYET' && t.approverId === ME)
   const pendingLeaves = leaveRequests.filter((r) => isApproverOf(r, ME))
   const approvalCard: Card = {
     key: 'cho-duyet',
@@ -170,7 +171,7 @@ export function HomePage() {
             <li key={row.id} data-approval-row="leave">
               <button type="button" data-approval-leave={row.id} onClick={() => navigate(`/don-tu?don=${row.id}`)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
                 <span className="mr-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{TYPE_LABELS[row.req.type]}</span>
-                <strong>{row.id}</strong> · <PersonName id={row.req.senderId} variant="inline" interactive={false} /> · {describePeriod(row.req)}{row.req.type !== 'DE_NGHI' ? ` · ${formatAmount(row.req)}` : row.req.money ? ` · ${formatAmount(row.req)}` : ''} · {LEAVE_STATUS_LABELS[row.req.status]}
+                <strong>{row.id}</strong> · <PersonName id={row.req.senderId} variant="inline" interactive={false} /> · {row.req.type === 'DE_NGHI' ? (row.req.group ? GROUP_LABELS[row.req.group] : 'Khác') : describePeriod(row.req)}{row.req.type !== 'DE_NGHI' ? ` · ${formatAmount(row.req)}` : row.req.money ? ` · ${formatAmount(row.req)}` : ''} · {LEAVE_STATUS_LABELS[row.req.status]}
               </button>
             </li>
           ),
@@ -185,7 +186,7 @@ export function HomePage() {
       {items.map(({ t, imp, wait }) => (
         <li key={t.id}>
           <button type="button" data-bottleneck={t.id} onClick={() => open(t.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-            <strong>{t.id}</strong> · {t.name} · {personName(t.ownerId)} · đang chặn {imp.count} việc của {imp.people} người · chờ lâu nhất {wait} ngày
+            <strong>{t.id}</strong> · {t.name} · <PersonName id={t.ownerId} variant="inline" interactive={false} /> · đang chặn {imp.count} việc của {imp.people} người · chờ lâu nhất {wait} ngày
           </button>
         </li>
       ))}
@@ -211,11 +212,12 @@ export function HomePage() {
               <li key={t.id}>
                 {showHead && <p data-bucket={b} className="mb-0.5 mt-2 text-xs font-semibold uppercase text-slate-500">{b}</p>}
                 <button type="button" data-mine={t.id} onClick={() => open(t.id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left hover:bg-slate-50">
-                  <span className="w-14 text-xs font-medium text-slate-500">{t.id}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{t.name}</span>
-                  <span className={`text-xs ${isOverdue(t) ? 'font-semibold text-red-700' : 'text-slate-600'}`}>Hạn {formatDate(t.due)}{isOverdue(t) ? ' · Quá hạn' : ''}</span>
-                  <Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge>
-                  <span className="w-12 text-xs text-slate-500">{p ? `${p.done}/${p.total}` : '—'}</span>
+                  {/* Mobile: tên việc một dòng riêng ở trên, mã và hạn xuống dòng dưới (không bị ép còn một chữ). */}
+                  <span className="order-2 w-14 text-xs font-medium text-slate-500 md:order-none">{t.id}</span>
+                  <span className="order-1 w-full min-w-0 text-sm font-medium md:order-none md:w-auto md:flex-1 md:truncate">{t.name}</span>
+                  <span className={`order-2 text-xs md:order-none ${isOverdue(t) ? 'font-semibold text-red-700' : 'text-slate-600'}`}>Hạn {formatDate(t.due)}{isOverdue(t) ? ' · Quá hạn' : ''}</span>
+                  <span className="order-2 md:order-none"><Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge></span>
+                  <span className="order-2 w-12 text-xs md:order-none text-slate-500">{p ? `${p.done}/${p.total}` : '—'}</span>
                 </button>
               </li>
             )
@@ -334,12 +336,16 @@ export function HomePage() {
           <ul className="space-y-1.5">
             {members.map((m) => (
               <li key={m.id}>
-                <Link to={`/giao-viec?loc=owner:${m.id}`} data-workload={m.id} className="flex items-center gap-3 rounded px-2 py-1 hover:bg-slate-50">
-                  <span className="w-44 shrink-0 truncate text-sm"><PersonName id={m.id} variant="inline" interactive={false} />{(() => {
-                    const lv = leaveOnDay(leaveRequests, m.id, dayNumber(DEMO_NOW))
-                    return lv ? <span data-on-leave={m.id} title={`${lv.id} · đang nghỉ`} className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">{leaveSpanLabel(lv)}</span> : null
-                  })()}</span>
-                  <span className="relative h-2.5 flex-1 rounded-full bg-slate-100">
+                <Link to={`/giao-viec?loc=owner:${m.id}`} data-workload={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-2 py-1 hover:bg-slate-50 md:flex-nowrap">
+                  <span className="flex w-full min-w-0 items-center gap-1.5 text-sm md:w-80 md:shrink-0">
+                    <PersonName id={m.id} variant="inline" interactive={false} className="min-w-0 shrink" />
+                    {(() => {
+                      // Hiện mọi kỳ nghỉ sắp tới như PeoplePicker; không cắt chữ, chi tiết mã đơn ở tooltip.
+                      const lv = upcomingLeaves(leaveRequests, m.id, dayNumber(DEMO_NOW))
+                      return lv.length ? <span data-on-leave={m.id} title={`${lv.map((x) => x.id).join(', ')} · đơn nghỉ đã duyệt`} className="shrink-0 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">{leaveBadgeLabel(lv)}</span> : null
+                    })()}
+                  </span>
+                  <span className="relative h-2.5 min-w-[6rem] flex-1 rounded-full bg-slate-100">
                     <span className="absolute inset-y-0 left-0 rounded-full bg-blue-400" style={{ width: `${(m.open / max) * 100}%` }} />
                     <span className="absolute inset-y-0 left-0 rounded-full bg-red-500" style={{ width: `${(m.overdue / max) * 100}%` }} />
                   </span>

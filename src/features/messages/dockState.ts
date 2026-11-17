@@ -5,13 +5,16 @@ export interface DockState {
   chats: string[]
   /** Khung đã thu nhỏ thành tab chỉ có tiêu đề. */
   min: string[]
+  /** Bong bóng được giữ nguyên là bong bóng (không tự lấp chỗ khi khung ghép cặp đóng, R-119). */
+  held: string[]
 }
 
-export const EMPTY_DOCK: DockState = { chats: [], min: [] }
+export const EMPTY_DOCK: DockState = { chats: [], min: [], held: [] }
 
 export type DockAction =
   | { type: 'OPEN'; id: string }
-  | { type: 'CLOSE'; id: string }
+  /** `hold`: các bong bóng còn lại giữ nguyên là bong bóng. */
+  | { type: 'CLOSE'; id: string; hold?: boolean }
   | { type: 'MINIMISE'; id: string }
   | { type: 'RESTORE'; id: string }
   | { type: 'CLEAR' }
@@ -23,9 +26,12 @@ export function dockReducer(s: DockState, a: DockAction): DockState {
     case 'OPEN':
     case 'RESTORE':
       // Mở/khôi phục = thành "mới nhất"; khung cũ nhất bị đẩy thành bong bóng nếu hết chỗ.
-      return { chats: touch(s.chats, a.id), min: s.min.filter((m) => m !== a.id) }
+      return { chats: touch(s.chats, a.id), min: s.min.filter((m) => m !== a.id), held: s.held.filter((h) => h !== a.id) }
     case 'CLOSE':
-      return { chats: s.chats.filter((c) => c !== a.id), min: s.min.filter((m) => m !== a.id) }
+    {
+      const chats = s.chats.filter((c) => c !== a.id)
+      return { chats, min: s.min.filter((m) => m !== a.id), held: a.hold ? chats : s.held.filter((h) => h !== a.id) }
+    }
     case 'MINIMISE':
       return s.chats.includes(a.id) && !s.min.includes(a.id) ? { ...s, min: [...s.min, a.id] } : s
     case 'CLEAR':
@@ -48,7 +54,9 @@ export function windowCapacity(avail: number, total: number): number {
 }
 
 /** Tách thành khung (mới nhất) và bong bóng (cũ hơn). */
-export function splitDock(chats: string[], cap: number): { windows: string[]; bubbles: string[] } {
-  const n = Math.max(0, Math.min(cap, chats.length))
-  return { windows: chats.slice(chats.length - n), bubbles: chats.slice(0, chats.length - n) }
+export function splitDock(chats: string[], cap: number, held: string[] = []): { windows: string[]; bubbles: string[] } {
+  const free = chats.filter((c) => !held.includes(c))
+  const n = Math.max(0, Math.min(cap, free.length))
+  const windows = free.slice(free.length - n)
+  return { windows, bubbles: chats.filter((c) => !windows.includes(c)) }
 }
