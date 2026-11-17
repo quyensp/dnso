@@ -315,7 +315,7 @@ export function HomePage() {
             ))}
           </ul>
         </Block>
-        <Block id="diem-nghen" title="Điểm nghẽn trong phòng">{bottleneckList(bottlenecksOf((t) => unitOf(t) === myUnit), 'Phòng không có việc nào đang chặn việc khác.')}</Block>
+        <Block id="diem-nghen" title="Điểm nghẽn trong phòng">{bottleneckList(bottlenecksOf((t) => unitOf(t) === myUnit || impactOf(t.id, dependencies, byId).deps.some((d) => unitOf(byId.get(d.waitingId)!) === myUnit)), 'Phòng không có việc nào đang chặn việc khác.')}</Block>
         {mineBlock('Việc của tôi', 5, false)}
       </>
     )
