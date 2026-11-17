@@ -10,21 +10,31 @@ const plain = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-const UNIT_PREFIX = /^(phong|trung tam|ban) /
+const flat = (s: string) => plain(s).replace(/[^a-z0-9]/g, '')
+
+/** Cấp bậc nhiều từ, dài trước để khớp đúng ("Phó trưởng phòng" trước "Trưởng phòng"). */
+const RANKS = ['Phó trưởng phòng', 'Trưởng phòng', 'Phó giám đốc', 'Giám đốc', 'Chuyên viên', 'Kỹ sư', 'Chủ tịch', 'Trưởng ban', 'Kiểm soát viên']
 
 /**
- * Nếu chức danh là "bậc + tên đơn vị của chính người đó" hoặc "bậc - Phòng <đơn vị>" thì chỉ hiện bậc
- * ("Trưởng phòng", "Chuyên viên", "Giám đốc"). Nếu phần còn lại là lĩnh vực phụ trách (Phó Tổng Giám đốc …,
- * Chuyên viên công nghệ, Chủ tịch HĐQT) thì giữ nguyên.
+ * Nếu chức danh là "bậc + tên đơn vị của chính người đó" hoặc "bậc - Phòng <mã/tên đơn vị>" thì chỉ hiện bậc
+ * ("Trưởng phòng", "Chuyên viên", "Giám đốc", "Chủ tịch"). Nếu phần còn lại là lĩnh vực phụ trách (Phó Tổng Giám đốc …,
+ * Chuyên viên công nghệ) thì giữ nguyên.
  */
-export function shortTitle(title: string, unitName: string): string {
-  const dash = /^(.*?)\s+-\s+(Phòng|Trung tâm|Ban)\b.*$/.exec(title)
-  if (dash) return dash[1].trim()
-  const core = plain(unitName).replace(UNIT_PREFIX, '')
-  const words = title.split(/s+/)
-  for (let i = 1; i < words.length; i++) {
-    const rest = plain(words.slice(i).join(' ')).replace(UNIT_PREFIX, '')
-    if (core && (rest === core || rest.startsWith(core))) return words.slice(0, i).join(' ')
+export function shortTitle(title: string, unit: { name: string; code?: string }): string {
+  const t = title.trim()
+  const rank = RANKS.find((r) => plain(t).startsWith(plain(r) + ' ') || plain(t) === plain(r))
+  if (!rank) return t
+  const rest = t.slice(rank.length).replace(/^\s*-\s*/, '').trim()
+  if (!rest) return rank
+  const names = new Set<string>()
+  for (const n of [unit.name, unit.name.replace(/^(Phòng|Trung tâm|Ban)\s+/i, '')]) {
+    names.add(flat(n))
+    names.add(flat('Phòng ' + n))
   }
-  return title
+  if (unit.code) {
+    names.add(flat(unit.code))
+    names.add(flat('Phòng ' + unit.code))
+  }
+  const r = flat(rest)
+  return names.has(r) || names.has(r.replace(/^phong/, '')) ? rank : t
 }

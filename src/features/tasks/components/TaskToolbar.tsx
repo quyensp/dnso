@@ -103,7 +103,7 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
           <div className="space-y-3 text-sm">
             <fieldset>
               <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Phạm vi</legend>
-              {(Object.keys(SCOPE_LABELS) as Scope[]).filter((s) => s !== 'unit' || role !== 'CHUYEN_VIEN').map((s) => (
+              {(Object.keys(SCOPE_LABELS) as Scope[]).filter((s) => s !== 'unit' || role === 'TRUONG_PHONG').map((s) => (
                 <label key={s} className="flex items-center gap-2 py-0.5">
                   <input type="radio" name="scope" checked={filters.scope === s} onChange={() => url.setFilters({ ...filters, scope: s })} />
                   {SCOPE_LABELS[s]}

@@ -123,8 +123,8 @@ function ChatWindow({
 }
 
 /**
- * R-119: các cửa sổ chat nổi. Mặc định dưới–trái vùng nội dung (sau sidebar + 16px, đáy cách 16px), khung thứ 2, 3 xếp
- * tiếp sang phải cách 12px; khung thứ 4 đẩy khung cũ nhất thành bong bóng avatar ở góc dưới–trái.
+ * R-119: các cửa sổ chat nổi. Mặc định dưới–phải (phải, đáy cách 16px), khung thứ 2, 3 xếp
+ * tiếp sang trái cách 12px; khung thứ 4 đẩy khung cũ nhất thành bong bóng avatar ở góc dưới–phải. Khi panel việc mở, chat ghép cặp bên phải panel.
  * Mobile: một sheet toàn màn.
  */
 export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispatch: (a: DockAction) => void; onExpand: (id: string) => void }) {

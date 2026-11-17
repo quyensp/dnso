@@ -283,7 +283,7 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
           if (m.id !== action.messageId) return m
           const cur = m.reactions?.[action.emoji] ?? []
           const next = cur.includes(action.personId) ? cur.filter((x) => x !== action.personId) : [...cur, action.personId]
-          const reactions = { ...(m.reactions ?? {}), [action.emoji]: next }
+          const reactions = { ...m.reactions, [action.emoji]: next }
           if (next.length === 0) delete reactions[action.emoji]
           return { ...m, reactions }
         }),

@@ -35,4 +35,4 @@ const raw: Omit<Person, 'username' | 'titleShort'>[] = [
   { id: 'P-25', name: 'Đỗ Thị Vân Anh', title: 'Chuyên viên - Phòng HCTH', unitId: 'HCTH', staffCode: 'NV1169' },
 ]
 
-export const people: Person[] = withUsernames(raw).map((p) => ({ ...p, titleShort: shortTitle(p.title, units.find((u) => u.id === p.unitId)?.name ?? '') }))
+export const people: Person[] = withUsernames(raw).map((p) => ({ ...p, titleShort: shortTitle(p.title, units.find((u) => u.id === p.unitId) ?? { name: '' }) }))
