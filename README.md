@@ -37,6 +37,7 @@ Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.
    - Hồi quy BUG-001…003: ghim Bị chặn + tìm "tong hop": số đếm khớp số dòng, chip liệt kê đủ lọc.
    - Chuông (R-S01_1-01): nhóm "Cần xử lý" trước, các cập nhật cùng một việc gộp "n cập nhật"; bấm một dòng mở đúng việc.
    - Sidebar (R-S10-01, 02): "Quản lý công việc" có 4 lối vào con; chuyển sang Lịch rồi sang Nhắn tin, bấm lại "Quản lý công việc" về Lịch.
+   - Nút Tin nhắn trên thanh trên (R-119): panel 380px với 8 hội thoại gần nhất; bấm một hội thoại mở khung chat đóng dưới đáy (tối đa 3 khung, cũ hơn thành bong bóng, lệch trái khỏi panel việc), không rời trang đang làm; Thu nhỏ, Mở rộng (sang Nhắn tin), Đóng; ở 390px là một sheet toàn màn.
    - Nhãn theo bảng tên (R-S10-19); form Giao việc: "Giao lúc 20/11/2026 09:00", chip "1 ngày" ra "→ 21/11/2026 09:00" (R-S10-18); tab trình duyệt "dnso" (R-S04-01).
 
 Deep link kiểm thêm: `/giao-viec?viec=T-007` (panel mở sẵn, Đóng vẫn ở trong app), `/giao-viec?viec=T-007&tab=trao-doi` (mở thẳng tab Trao đổi), `/giao-viec?xem=lich` (Lịch), `/nhan-tin?hoi-thoai=C-07` và `/giao-viec?viec=T-999` ("Không tìm thấy việc T-999").

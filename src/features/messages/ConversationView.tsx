@@ -1,5 +1,5 @@
 import { ArrowLeft, Users } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDispatch, useStore } from '../../mock/store'
 import type { Conversation, Message } from '../../mock/types'
@@ -12,7 +12,7 @@ import { NewTaskModal } from '../tasks/NewTaskModal'
 import { messagesOfConv } from '../tasks/selectors'
 
 /** R-111, R-112: cột phải của Nhắn tin, dùng lại component tin của việc. */
-export function ConversationView({ conv, onBack }: { conv: Conversation; onBack?: () => void }) {
+export function ConversationView({ conv, onBack, actions, header }: { conv: Conversation; onBack?: () => void; actions?: ReactNode; header?: ReactNode }) {
   const { messages } = useStore()
   const dispatch = useDispatch()
   const toast = useToast()
@@ -24,19 +24,22 @@ export function ConversationView({ conv, onBack }: { conv: Conversation; onBack?
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
+      {header ?? (
       <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
         {onBack && (
           <button type="button" onClick={onBack} aria-label="Quay lại danh sách hội thoại" className="rounded p-1.5 text-slate-600 hover:bg-slate-100">
             <ArrowLeft size={18} />
           </button>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold">{conv.name}</h2>
           <p className="flex items-center gap-1 text-xs text-slate-500">
             <Users size={12} /> {conv.kind === 'NHOM' ? `${conv.memberIds.length} thành viên` : 'Tin riêng'}
           </p>
         </div>
+        {actions}
       </div>
+      )}
       <MessageList
         list={messagesOfConv(messages, conv.id)}
         emptyText="Chưa có tin nhắn. Gửi tin đầu tiên…"

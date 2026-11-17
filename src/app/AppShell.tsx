@@ -1,6 +1,9 @@
-import { Bell, ChevronDown, PanelLeftClose, PanelLeftOpen, RotateCcw, Search } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Bell, ChevronDown, MessageSquare, PanelLeftClose, PanelLeftOpen, RotateCcw, Search } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { ChatDock } from '../features/messages/ChatDock'
+import { EMPTY_DOCK, dockReducer } from '../features/messages/dockState'
+import { MessagePopover, useUnreadMessageCount } from '../features/messages/MessagePopover'
 import { NotificationPanel, useUnreadNotifCount } from '../features/notifications/NotificationPanel'
 import type { NotifGroup } from '../features/notifications/notifications'
 import { DISABLED_TIP } from '../features/tasks/labels'
@@ -56,6 +59,9 @@ export function AppShell() {
   const [resetOpen, setResetOpen] = useState(false)
   const [serverDown, setServerDown] = useState(false)
   const [bellOpen, setBellOpen] = useState(false)
+  const [msgOpen, setMsgOpen] = useState(false)
+  const [dock, dockDispatch] = useReducer(dockReducer, EMPTY_DOCK)
+  const unreadMsgs = useUnreadMessageCount()
   const isActive = useIsActive()
   const dispatch = useDispatch()
   const { tasks, dependencies } = useStore()
@@ -82,6 +88,8 @@ export function AppShell() {
     clearToasts()
     setResetOpen(false)
     setBellOpen(false)
+    setMsgOpen(false)
+    dockDispatch({ type: 'CLEAR' })
     navigate('/giao-viec', { replace: true })
     toast({ title: 'Đã khôi phục dữ liệu demo' })
   }, [dispatch, navigate, toast, clearToasts])
@@ -104,6 +112,29 @@ export function AppShell() {
   useEffect(() => {
     if (serverDown) setBellOpen(false)
   }, [serverDown])
+
+  /** R-119: mở một hội thoại thành khung chat nổi, không rời trang đang làm. */
+  const openChat = (id: string) => {
+    dispatch({ type: 'OPEN_CONV', convId: id })
+    dockDispatch({ type: 'OPEN', id })
+    setMsgOpen(false)
+  }
+  const expandChat = (id: string) => {
+    dispatch({ type: 'OPEN_CONV', convId: id })
+    dockDispatch({ type: 'CLOSE', id })
+    navigate(`/nhan-tin?hoi-thoai=${id}`)
+  }
+  const onMessagesButton = () => {
+    setBellOpen(false)
+    if (pathname.startsWith('/nhan-tin')) {
+      // Đang ở Nhắn tin: chỉ đưa về đầu danh sách.
+      setMsgOpen(false)
+      document.querySelector<HTMLElement>('ul[aria-label="Hội thoại"]')?.scrollTo({ top: 0 })
+      document.querySelector<HTMLElement>('input[aria-label="Tìm hội thoại"]')?.focus()
+      return
+    }
+    setMsgOpen((o) => !o)
+  }
 
   const rowClass = (active: boolean, extra = '') =>
     `flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium ${active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-100'} ${extra}`
@@ -130,6 +161,33 @@ export function AppShell() {
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <div className="relative">
+            <button
+              type="button"
+              data-msg-btn
+              aria-label="Tin nhắn"
+              aria-expanded={msgOpen}
+              onClick={onMessagesButton}
+              className="relative rounded p-2 text-slate-600 hover:bg-slate-100"
+            >
+              <MessageSquare size={20} />
+              {unreadMsgs > 0 && (
+                <span data-msg-count className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white">
+                  {unreadMsgs}
+                </span>
+              )}
+            </button>
+            {msgOpen && (
+              <MessagePopover
+                onClose={() => setMsgOpen(false)}
+                onPick={(c) => openChat(c.id)}
+                onOpenPage={() => {
+                  setMsgOpen(false)
+                  navigate('/nhan-tin')
+                }}
+              />
+            )}
+          </div>
           <div className="relative">
             <button
               type="button"
@@ -268,6 +326,7 @@ export function AppShell() {
           <p className="text-sm text-slate-700">Khôi phục toàn bộ dữ liệu demo về ban đầu?</p>
         </Modal>
       )}
+      <ChatDock dock={dock} dispatch={dockDispatch} onExpand={expandChat} />
       {serverDown && <ServerErrorOverlay onRetry={() => setServerDown(false)} />}
     </div>
   )
