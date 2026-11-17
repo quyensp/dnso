@@ -1,79 +1,70 @@
-import { FileText, Star, Upload } from 'lucide-react'
+import { ArrowDownUp, Upload } from 'lucide-react'
+import { useState } from 'react'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { DocRole, Task } from '../../../mock/types'
-import { formatSize } from '../../../shared/format'
-import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
-import { personName } from '../../../mock/directory'
+import { useSessionState } from '../../../shared/useSessionState'
+import { cardsFor, type DocSort } from '../docRules'
 import { ROLE_LABELS, ROLE_ORDER } from '../labels'
 import { applyDocRole, applyPrimaryDoc } from '../rules'
+import { DocCard } from './DocCard'
+import { FileViewer } from './FileViewer'
+import { UploadDocDialog } from './UploadDocDialog'
+
+const SORT_LABELS: Record<DocSort, string> = { time: 'Thời gian tải', name: 'Tên A→Z' }
 
 export function TaskDocs({ task }: { task: Task }) {
   const { taskDocs, docs } = useStore()
   const dispatch = useDispatch()
-  const mine = taskDocs.filter((td) => td.taskId === task.id)
+  const [sort, setSort] = useSessionState<DocSort>('sp007.docs.sort', 'time')
+  const [viewIndex, setViewIndex] = useState<number | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const mineCount = taskDocs.filter((td) => td.taskId === task.id).length
+
+  const groups = ROLE_ORDER.map((role) => ({ role, cards: cardsFor(taskDocs, docs, task.id, role, sort) })).filter((g) => g.cards.length > 0)
+  // R-106: danh sách xem theo đúng thứ tự hiển thị, gồm cả bản cũ của tài liệu nhiều phiên bản.
+  const viewable = groups.flatMap((g) => g.cards.flatMap((c) => [c.doc, ...[...c.older].reverse()]))
+  const open = (docId: string) => setViewIndex(Math.max(0, viewable.findIndex((d) => d.id === docId)))
+
+  const setRole = (docId: string, role: DocRole) => dispatch({ type: 'SET_TASKDOCS', taskDocs: applyDocRole(taskDocs, task.id, docId, role) })
 
   return (
     <section aria-label="Tài liệu" className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-slate-800">Tài liệu</h3>
-        <Button size="sm" onClick={() => dispatch({ type: 'UPLOAD_DOC', taskId: task.id })}>
-          <Upload size={14} /> Tải tệp
-        </Button>
+        <div className="flex items-center gap-2">
+          {mineCount > 1 && (
+            <Button size="sm" aria-label="Đổi cách sắp xếp tệp" onClick={() => setSort(sort === 'time' ? 'name' : 'time')}>
+              <ArrowDownUp size={14} /> Sắp: {SORT_LABELS[sort]}
+            </Button>
+          )}
+          <Button size="sm" onClick={() => setUploading(true)}>
+            <Upload size={14} /> Tải tệp
+          </Button>
+        </div>
       </div>
-      {mine.length === 0 && <p className="text-sm text-slate-500">Chưa có tài liệu nào.</p>}
-      {ROLE_ORDER.map((role) => {
-        const items = mine.filter((td) => td.role === role)
-        if (items.length === 0) return null
-        return (
-          <div key={role} data-role-group={role}>
-            <p className="mb-1 text-xs font-semibold uppercase text-slate-500">{ROLE_LABELS[role]} ({items.length})</p>
-            <ul className="space-y-1.5">
-              {items.map((td) => {
-                const doc = docs.find((d) => d.id === td.docId)
-                if (!doc) return null
-                return (
-                  <li key={td.docId} data-doc-id={td.docId} className="rounded-lg border border-slate-200 bg-white p-2 text-sm">
-                    <div className="flex items-start gap-2">
-                      <FileText size={18} className="mt-0.5 shrink-0 text-slate-400" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">{doc.name}</p>
-                        <p className="text-xs text-slate-500">{doc.caption} · {doc.kind} · {formatSize(doc.sizeKb)} · {personName(doc.uploaderId)}</p>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {td.primary && <Badge tone="bg-amber-100 text-amber-900"><Star size={11} /> Output chính</Badge>}
-                          {td.source === 'TRAO_DOI' && <Badge tone="bg-sky-100 text-sky-800">Gửi trong trao đổi</Badge>}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <select
-                        aria-label={`Vai trò của ${doc.name}`}
-                        value={td.role}
-                        onChange={(e) => dispatch({ type: 'SET_TASKDOCS', taskDocs: applyDocRole(taskDocs, task.id, doc.id, e.target.value as DocRole) })}
-                        className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs"
-                      >
-                        {ROLE_ORDER.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-                      </select>
-                      {td.role === 'KET_QUA' && !td.primary && (
-                        <Button size="sm" onClick={() => dispatch({ type: 'SET_TASKDOCS', taskDocs: applyPrimaryDoc(taskDocs, task.id, doc.id) })}>
-                          Đánh dấu Output chính
-                        </Button>
-                      )}
-                      <button
-                        type="button"
-                        className="text-xs text-red-700 underline"
-                        onClick={() => dispatch({ type: 'SET_TASKDOCS', taskDocs: taskDocs.filter((x) => !(x.taskId === task.id && x.docId === doc.id)) })}
-                      >
-                        Gỡ khỏi việc
-                      </button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )
-      })}
+      {mineCount === 0 && <p className="text-sm text-slate-500">Chưa có tài liệu nào.</p>}
+      {groups.map(({ role, cards }) => (
+        <div key={role} data-role-group={role}>
+          <p className="mb-1 text-xs font-semibold uppercase text-slate-500">{ROLE_LABELS[role]} ({cards.length})</p>
+          <ul className="space-y-1.5">
+            {cards.map((c) => (
+              <DocCard
+                key={c.doc.id}
+                doc={c.doc}
+                td={c.td}
+                older={c.older}
+                onView={open}
+                onRole={setRole}
+                onPrimary={(id) => dispatch({ type: 'SET_TASKDOCS', taskDocs: applyPrimaryDoc(taskDocs, task.id, id) })}
+                onRemove={(id) => dispatch({ type: 'SET_TASKDOCS', taskDocs: taskDocs.filter((x) => !(x.taskId === task.id && x.docId === id)) })}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+      {viewIndex !== null && <FileViewer files={viewable} index={viewIndex} onIndex={setViewIndex} onClose={() => setViewIndex(null)} />}
+      {uploading && <UploadDocDialog taskId={task.id} onClose={() => setUploading(false)} />}
     </section>
   )
 }

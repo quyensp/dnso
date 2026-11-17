@@ -1,16 +1,23 @@
-import { Bell, PanelLeftClose, PanelLeftOpen, RotateCcw, Search } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { Bell, ChevronDown, PanelLeftClose, PanelLeftOpen, RotateCcw, Search } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NotificationPanel, useUnreadNotifCount } from '../features/notifications/NotificationPanel'
+import type { NotifGroup } from '../features/notifications/notifications'
 import { DISABLED_TIP } from '../features/tasks/labels'
+import { makeCtx, pinnedCounts } from '../features/tasks/selectors'
+import { LAST_VIEW_KEY } from '../features/tasks/TaskListPage'
 import { ME } from '../mock/demoToday'
 import { personById, unitNameOfPerson } from '../mock/directory'
-import { useDispatch } from '../mock/store'
+import { useDispatch, useStore } from '../mock/store'
 import { Avatar } from '../shared/ui/Avatar'
 import { Button } from '../shared/ui/Button'
 import { Modal } from '../shared/ui/Modal'
+import { Popover } from '../shared/ui/Popover'
 import { useClearToasts, useToast } from '../shared/ui/Toast'
+import { readSession } from '../shared/useSessionState'
 import { DemoBanner } from './DemoBanner'
-import { NAV_ITEMS, type NavItem } from './nav'
+import { NAV_ITEMS, TASK_SUBS, activeTaskSub, type NavItem } from './nav'
+import { ServerErrorOverlay } from './ServerErrorOverlay'
 
 const SIDEBAR_KEY = 'sp007.sidebar.collapsed'
 
@@ -36,18 +43,31 @@ function useIsActive() {
   return (item: NavItem) =>
     item.key === 'giao-viec'
       ? pathname.startsWith('/giao-viec')
-      : pathname === '/chua-co' && new URLSearchParams(search).get('muc') === item.key
+      : item.key === 'nhan-tin'
+        ? pathname.startsWith('/nhan-tin')
+        : pathname === '/chua-co' && new URLSearchParams(search).get('muc') === item.key
 }
+
+/** R-115: về đúng kiểu xem + lọc dùng gần nhất trong phiên. */
+const lastTasksTarget = () => `/giao-viec${readSession(LAST_VIEW_KEY) ?? ''}`
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [resetOpen, setResetOpen] = useState(false)
+  const [serverDown, setServerDown] = useState(false)
+  const [bellOpen, setBellOpen] = useState(false)
   const isActive = useIsActive()
   const dispatch = useDispatch()
+  const { tasks, dependencies } = useStore()
+  const unreadNotifs = useUnreadNotifCount()
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
   const toast = useToast()
   const clearToasts = useClearToasts()
   const me = personById.get(ME)!
+  const counts = useMemo(() => pinnedCounts(makeCtx(tasks, dependencies)), [tasks, dependencies])
+  const inTasks = pathname.startsWith('/giao-viec')
+  const activeSub = inTasks ? activeTaskSub(search) : null
 
   const toggle = () => {
     setCollapsed((c) => {
@@ -61,13 +81,36 @@ export function AppShell() {
     dispatch({ type: 'RESET' })
     clearToasts()
     setResetOpen(false)
+    setBellOpen(false)
     navigate('/giao-viec', { replace: true })
     toast({ title: 'Đã khôi phục dữ liệu demo' })
   }, [dispatch, navigate, toast, clearToasts])
 
+  /** R-114: mở việc ở panel 002 (giữ lọc đang có nếu đang ở danh sách) hoặc mở hội thoại. */
+  const openNotification = (g: NotifGroup) => {
+    setBellOpen(false)
+    if (g.taskId) {
+      const p = new URLSearchParams(inTasks ? search : '')
+      p.set('viec', g.taskId)
+      p.delete('tab')
+      navigate(`/giao-viec?${p.toString()}`)
+    } else if (g.convId) {
+      dispatch({ type: 'OPEN_CONV', convId: g.convId })
+      navigate(`/nhan-tin?hoi-thoai=${g.convId}`)
+    }
+  }
+
+  // R-100: lớp phủ lỗi che cả thanh trên, nên không để panel thông báo mở phía sau.
+  useEffect(() => {
+    if (serverDown) setBellOpen(false)
+  }, [serverDown])
+
+  const rowClass = (active: boolean, extra = '') =>
+    `flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium ${active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-100'} ${extra}`
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-4">
+      <header className="relative z-[45] flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 md:px-4">
         <button
           type="button"
           onClick={toggle}
@@ -87,13 +130,56 @@ export function AppShell() {
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <button type="button" disabled title={DISABLED_TIP} aria-label="Thông báo" className="cursor-not-allowed rounded p-2 text-slate-400">
-            <Bell size={20} />
-          </button>
-          <Button size="sm" onClick={() => setResetOpen(true)}>
-            <RotateCcw size={14} />
-            Reset demo
-          </Button>
+          <div className="relative">
+            <button
+              type="button"
+              data-bell
+              aria-label="Thông báo"
+              aria-expanded={bellOpen}
+              onClick={() => setBellOpen((o) => !o)}
+              className="relative rounded p-2 text-slate-600 hover:bg-slate-100"
+            >
+              <Bell size={20} />
+              {unreadNotifs > 0 && (
+                <span data-bell-count className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                  {unreadNotifs}
+                </span>
+              )}
+            </button>
+            {bellOpen && <NotificationPanel onClose={() => setBellOpen(false)} onOpen={openNotification} />}
+          </div>
+          <span className="inline-flex">
+            <Button size="sm" onClick={() => setResetOpen(true)} className="rounded-r-none">
+              <RotateCcw size={14} />
+              Reset demo
+            </Button>
+            <Popover
+              align="right"
+              width={220}
+              trigger={({ toggle: t }) => (
+                <Button size="sm" aria-label="Tuỳ chọn demo" onClick={t} className="rounded-l-none border-l-0 px-1.5">
+                  <ChevronDown size={14} />
+                </Button>
+              )}
+            >
+              {(close) => (
+                <ul>
+                  <li>
+                    <button
+                      type="button"
+                      className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100"
+                      onClick={() => {
+                        close()
+                        setServerDown(true)
+                      }}
+                    >
+                      Mô phỏng lỗi máy chủ
+                    </button>
+                  </li>
+                </ul>
+              )}
+            </Popover>
+          </span>
           <div className="hidden items-center gap-2 md:flex">
             <Avatar name={me.name} id={me.id} size={32} />
             <div className="leading-tight">
@@ -108,21 +194,41 @@ export function AppShell() {
       </header>
       <DemoBanner />
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Điều hướng chính" className={`hidden shrink-0 flex-col gap-1 border-r border-slate-200 bg-white p-2 md:flex ${collapsed ? 'w-16' : 'w-60'}`}>
+        <nav aria-label="Điều hướng chính" className={`hidden shrink-0 flex-col gap-1 overflow-y-auto border-r border-slate-200 bg-white p-2 md:flex ${collapsed ? 'w-16' : 'w-60'}`}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon
+            const isTasks = item.key === 'giao-viec'
             return (
-              <NavLink
-                key={item.key}
-                to={item.to}
-                title={collapsed ? item.label : undefined}
-                className={`flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium ${
-                  isActive(item) ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-100'
-                } ${collapsed ? 'justify-center px-0' : ''}`}
-              >
-                <Icon size={20} />
-                {!collapsed && item.label}
-              </NavLink>
+              <div key={item.key}>
+                <NavLink
+                  to={isTasks ? lastTasksTarget() : item.to}
+                  onClick={isTasks ? (e) => { e.preventDefault(); navigate(lastTasksTarget()) } : undefined}
+                  title={collapsed ? item.label : undefined}
+                  className={rowClass(isActive(item), collapsed ? 'justify-center px-0' : '')}
+                >
+                  <Icon size={20} />
+                  {!collapsed && item.label}
+                </NavLink>
+                {isTasks && !collapsed && (
+                  <ul aria-label="Quản lý công việc" className="mb-1 ml-5 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2">
+                    {TASK_SUBS.map((s) => {
+                      const count = s.key === 'cho-duyet' ? counts.approve : s.key === 'qua-han' ? counts.overdue : null
+                      return (
+                        <li key={s.key}>
+                          <NavLink
+                            to={`/giao-viec${s.search}`}
+                            data-sub={s.key}
+                            className={`flex h-8 items-center gap-2 rounded-md px-2 text-sm ${activeSub === s.key ? 'bg-indigo-50 font-medium text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`}
+                          >
+                            <span className="flex-1 truncate">{s.label}</span>
+                            {count !== null && <span className="rounded-full bg-slate-200 px-1.5 text-xs font-semibold text-slate-700">{count}</span>}
+                          </NavLink>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
             )
           })}
         </nav>
@@ -136,13 +242,13 @@ export function AppShell() {
           return (
             <NavLink
               key={item.key}
-              to={item.to}
+              to={item.key === 'giao-viec' ? lastTasksTarget() : item.to}
               className={`flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
                 isActive(item) ? 'text-indigo-700' : 'text-slate-500'
               }`}
             >
               <Icon size={20} />
-              {item.label}
+              {item.short ?? item.label}
             </NavLink>
           )
         })}
@@ -162,6 +268,7 @@ export function AppShell() {
           <p className="text-sm text-slate-700">Khôi phục toàn bộ dữ liệu demo về ban đầu?</p>
         </Modal>
       )}
+      {serverDown && <ServerErrorOverlay onRetry={() => setServerDown(false)} />}
     </div>
   )
 }

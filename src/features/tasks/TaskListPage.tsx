@@ -3,10 +3,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { DEMO_NOW } from '../../mock/demoToday'
 import { useStore } from '../../mock/store'
 import type { Dependency, Task } from '../../mock/types'
+import { writeSession } from '../../shared/useSessionState'
 import { Button } from '../../shared/ui/Button'
 import { Popover } from '../../shared/ui/Popover'
 import { useToast } from '../../shared/ui/Toast'
 import type { NewRelation } from './components/DependencyAdder'
+import { TaskCalendar } from './components/TaskCalendar'
 import { TaskTable } from './components/TaskTable'
 import { TaskToolbar, type ExtraColumn } from './components/TaskToolbar'
 import { DISABLED_TIP } from './labels'
@@ -14,6 +16,8 @@ import { NewTaskModal } from './NewTaskModal'
 import { buildList, makeCtx, matchesFilters, pinnedCounts } from './selectors'
 import { TaskDetailPanel } from './TaskDetailPanel'
 import { useTaskUrlState } from './useTaskUrlState'
+
+export const LAST_VIEW_KEY = 'sp007.tasks.last'
 
 /** SCR-P-TASK-001. Danh sách luôn mounted; panel là overlay anh em (R-15). */
 export function TaskListPage() {
@@ -30,10 +34,19 @@ export function TaskListPage() {
   const list = useMemo(() => buildList(ctx, url.filters, url.q, url.nhom), [ctx, url.filters, url.q, url.nhom])
   const pinned = useMemo(() => pinnedCounts(ctx), [ctx])
 
+  // R-115: nhớ kiểu xem + lọc dùng gần nhất trong phiên (không kèm việc đang mở).
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search)
+    p.delete('viec')
+    p.delete('tab')
+    const q = p.toString()
+    writeSession(LAST_VIEW_KEY, q ? `?${q}` : '')
+  }, [url.q, url.loc, url.nhom, url.xem])
+
   // R-15: đổi q/loc/nhom thì cuộn danh sách về đầu.
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
-  }, [url.q, url.loc, url.nhom])
+  }, [url.q, url.loc, url.nhom, url.xem])
 
   // R-73: sau khi tạo, tô sáng nếu khớp lọc, ngược lại báo trong toast và không xoá lọc.
   const onCreated = (task: Task, rels: NewRelation[]) => {
@@ -65,9 +78,9 @@ export function TaskListPage() {
   return (
     <div className="relative flex h-full flex-col bg-slate-50">
       <div className="flex shrink-0 items-center gap-2 bg-white px-3 pb-1 pt-3 md:px-5">
-        <h1 className="mr-auto text-xl font-bold">Giao việc</h1>
+        <h1 className="mr-auto text-xl font-bold">{url.xem === 'lich' ? 'Lịch công việc' : 'Danh sách công việc'}</h1>
         <Button variant="primary" onClick={() => setNewOpen(true)}>
-          <Plus size={16} /> Giao việc mới
+          <Plus size={16} /> Giao việc
         </Button>
         <Popover
           align="right"
@@ -94,7 +107,11 @@ export function TaskListPage() {
       <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} matchCount={list.matchCount} matchRoots={list.matchRoots} />
       <div className="relative min-h-0 flex-1">
         <div ref={scrollRef} className="h-full overflow-auto pb-24">
-          <TaskTable groups={list.groups} ctx={ctx} extra={extra} url={url} active={list.active} highlightId={highlightId} />
+          {url.xem === 'lich' ? (
+            <TaskCalendar tasks={list.matched} url={url} />
+          ) : (
+            <TaskTable groups={list.groups} ctx={ctx} extra={extra} url={url} active={list.active} highlightId={highlightId} />
+          )}
         </div>
         {url.viec && <TaskDetailPanel url={url} />}
       </div>

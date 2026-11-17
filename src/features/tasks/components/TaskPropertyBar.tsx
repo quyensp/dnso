@@ -1,9 +1,9 @@
-import { CalendarClock, ChevronDown, Flag } from 'lucide-react'
+import { CalendarClock, CalendarCheck, ChevronDown, Flag, Users } from 'lucide-react'
 import { useState } from 'react'
 import { personById, personName } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { Priority, StatusCode, Task } from '../../../mock/types'
-import { formatDateTime, fromInputValue, toInputValue } from '../../../shared/format'
+import { formatDateTime, formatShortDateTime, fromInputValue, isBefore, toInputValue } from '../../../shared/format'
 import { Avatar } from '../../../shared/ui/Avatar'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
@@ -55,6 +55,91 @@ function DueChip({ task }: { task: Task }) {
   )
 }
 
+/** R-104: chip Bắt đầu, sửa inline; sau Hạn thì cảnh báo vàng nhưng vẫn lưu được. */
+function StartChip({ task }: { task: Task }) {
+  const dispatch = useDispatch()
+  const [value, setValue] = useState(toInputValue(task.startDate))
+  const after = (iso: string) => isBefore(task.due, iso)
+  const warn = after(task.startDate)
+  return (
+    <Popover
+      width={270}
+      trigger={({ toggle }) => (
+        <button
+          type="button"
+          aria-label="Bắt đầu"
+          onClick={() => { setValue(toInputValue(task.startDate)); toggle() }}
+          className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-2 text-sm ${warn ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-300 bg-white hover:bg-slate-50"}`}
+        >
+          <CalendarCheck size={15} />
+          <span className="text-xs text-slate-500">Bắt đầu</span> {formatDateTime(task.startDate)}
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="space-y-2">
+          <input type="datetime-local" aria-label="Ngày bắt đầu" value={value} onChange={(e) => setValue(e.target.value)} className="h-9 w-full rounded border border-slate-300 px-2 text-sm" />
+          {value && after(fromInputValue(value)) && <p className="rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Ngày bắt đầu sau hạn</p>}
+          <div className="flex justify-end gap-2">
+            <Button size="sm" onClick={close}>Huỷ</Button>
+            <Button size="sm" variant="primary" disabled={!value} onClick={() => { dispatch({ type: "UPDATE_TASK", id: task.id, patch: { startDate: fromInputValue(value) } }); close() }}>
+              Lưu
+            </Button>
+          </div>
+        </div>
+      )}
+    </Popover>
+  )
+}
+
+/** R-105: bấm số người liên quan → vai trò + Đã xem lúc … / Chưa xem. */
+function RelatedPeople({ task }: { task: Task }) {
+  const roles: { role: string; id: string }[] = [
+    { role: "Phụ trách", id: task.ownerId },
+    { role: "Người giao", id: task.assignerId },
+    ...(task.approverId ? [{ role: "Người duyệt", id: task.approverId }] : []),
+    ...task.followerIds.map((id) => ({ role: "Theo dõi", id })),
+  ]
+  const others = [...new Set(roles.map((r) => r.id))].map((id) => ({
+    id,
+    roles: roles.filter((r) => r.id === id).map((r) => r.role).join(", "),
+    viewedAt: task.viewedBy.find((v) => v.personId === id)?.at,
+  }))
+  return (
+    <Popover
+      align="right"
+      width={300}
+      trigger={({ toggle }) => (
+        <button type="button" aria-label="Người liên quan" onClick={toggle} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
+          <Users size={15} /> {others.length}
+          <span className="flex items-center -space-x-1.5">
+            {others.slice(0, 4).map((o) => (
+              <span key={o.id} className="rounded-full ring-2 ring-white"><Avatar name={personById.get(o.id)?.name ?? o.id} id={o.id} size={20} /></span>
+            ))}
+          </span>
+        </button>
+      )}
+    >
+      {() => (
+        <ul aria-label="Người liên quan" className="space-y-2">
+          {others.map((o) => (
+            <li key={o.id} className="flex items-center gap-2 text-sm">
+              <Avatar name={personById.get(o.id)?.name ?? o.id} id={o.id} size={26} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{personName(o.id)}</span>
+                <span className="block text-xs text-slate-500">{o.roles}</span>
+              </span>
+              <span className={o.viewedAt ? "text-xs text-emerald-700" : "text-xs text-slate-400"}>
+                {o.viewedAt ? "Đã xem " + formatShortDateTime(o.viewedAt) : "Chưa xem"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Popover>
+  )
+}
+
 function OptionChip<T extends string>({
   label,
   tone,
@@ -97,15 +182,6 @@ export function TaskPropertyBar({ task }: { task: Task }) {
   const { tasks } = useStore()
   const dispatch = useDispatch()
   const progress = progressOf(task, tasks)
-  const roles: { role: string; id: string }[] = [
-    { role: 'Người giao', id: task.assignerId },
-    ...(task.approverId ? [{ role: 'Người duyệt', id: task.approverId }] : []),
-    ...task.followerIds.map((id) => ({ role: 'Theo dõi', id })),
-  ]
-  const others = [...new Set(roles.map((r) => r.id))].map((id) => ({
-    id,
-    roles: roles.filter((r) => r.id === id).map((r) => r.role).join(', '),
-  }))
 
   return (
     <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur">
@@ -117,6 +193,7 @@ export function TaskPropertyBar({ task }: { task: Task }) {
         onPick={(s) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: statusPatch(task, s) })}
       />
       <PeoplePicker label="Phụ trách" value={task.ownerId} onChange={(id) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { ownerId: id } })} />
+      <StartChip task={task} />
       <DueChip task={task} />
       <OptionChip<Priority>
         ariaLabel="Ưu tiên"
@@ -130,13 +207,7 @@ export function TaskPropertyBar({ task }: { task: Task }) {
           <Flag size={11} /> {progress.done}/{progress.total}
         </Badge>
       )}
-      <span className="ml-auto flex items-center -space-x-1.5">
-        {others.map((o) => (
-          <span key={o.id} title={`${o.roles}: ${personName(o.id)}`} className="rounded-full ring-2 ring-white">
-            <Avatar name={personById.get(o.id)?.name ?? o.id} id={o.id} size={24} />
-          </span>
-        ))}
-      </span>
+      <span className="ml-auto"><RelatedPeople task={task} /></span>
     </div>
   )
 }

@@ -4,7 +4,7 @@ import { DEMO_NOW, ME } from '../../mock/demoToday'
 import { useDispatch, useStore } from '../../mock/store'
 import { projects } from '../../mock/projects'
 import type { ChecklistItem, Priority, Task } from '../../mock/types'
-import { fromInputValue, isBefore, toInputValue } from '../../shared/format'
+import { addMinutes, formatDateTime, fromInputValue, isBefore, toInputValue } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { Modal } from '../../shared/ui/Modal'
 import { DependencyAdder, type NewRelation } from './components/DependencyAdder'
@@ -12,9 +12,10 @@ import { PeopleMultiPicker, PeoplePicker } from './components/PeoplePicker'
 import { PRIORITY_LABELS, PRIORITY_ORDER } from './labels'
 import { describeRelationSentence, formatTaskId, validateTaskName } from './rules'
 
-type Group = 'desc' | 'project' | 'output' | 'people' | 'checklist' | 'deps'
+type Group = 'time' | 'desc' | 'project' | 'output' | 'people' | 'checklist' | 'deps'
 
 const GROUPS: { key: Group; label: string }[] = [
+  { key: 'time', label: 'Thời gian' },
   { key: 'desc', label: 'Mô tả' },
   { key: 'project', label: 'Dự án' },
   { key: 'output', label: 'Kết quả phải đạt' },
@@ -24,21 +25,37 @@ const GROUPS: { key: Group; label: string }[] = [
 ]
 
 const DEFAULT_DUE = `${toInputValue(DEMO_NOW).slice(0, 10)}T17:00`
+/** R-117: chip chọn nhanh Hạn theo thời lượng, tính từ lúc giao. */
+const DUE_PRESETS: { label: string; minutes: number }[] = [
+  { label: '2 giờ', minutes: 120 },
+  { label: '4 giờ', minutes: 240 },
+  { label: '1 ngày', minutes: 1440 },
+  { label: '3 ngày', minutes: 4320 },
+  { label: '1 tuần', minutes: 10080 },
+]
+const DEFAULT_START = toInputValue(DEMO_NOW)
 const DEFAULT_PRIORITY: Priority = 'BINH_THUONG'
 
 /** SCR-P-TASK-003. State cục bộ, R-70…R-76. */
-export function NewTaskModal({ onClose, onCreated }: { onClose: () => void; onCreated: (task: Task, rels: NewRelation[]) => void }) {
+export interface TaskPrefill {
+  name: string
+  description: string
+}
+
+export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => void; onCreated: (task: Task, rels: NewRelation[]) => void; prefill?: TaskPrefill }) {
   const { tasks, dependencies, nextTaskNum } = useStore()
   const dispatch = useDispatch()
   const newId = formatTaskId(nextTaskNum)
 
-  const [name, setName] = useState('')
+  const [name, setName] = useState(prefill?.name ?? '')
   const [touched, setTouched] = useState(false)
   const [ownerId, setOwnerId] = useState(ME)
   const [due, setDue] = useState(DEFAULT_DUE)
   const [priority, setPriority] = useState<Priority>(DEFAULT_PRIORITY)
-  const [open, setOpen] = useState<Group[]>([])
-  const [description, setDescription] = useState('')
+  const [open, setOpen] = useState<Group[]>(prefill ? ['desc'] : [])
+  const [description, setDescription] = useState(prefill?.description ?? '')
+  const [start, setStart] = useState(DEFAULT_START)
+  const [preset, setPreset] = useState<string | null>(null)
   const [projectId, setProjectId] = useState('')
   const [expectedOutput, setExpectedOutput] = useState('')
   const [followerIds, setFollowerIds] = useState<string[]>([])
@@ -51,11 +68,12 @@ export function NewTaskModal({ onClose, onCreated }: { onClose: () => void; onCr
   const nameError = validateTaskName(name)
   const pastDue = !!due && isBefore(fromInputValue(due), DEMO_NOW)
   const dirty =
-    name.trim() !== '' ||
+    name.trim() !== (prefill?.name ?? '') ||
+    start !== DEFAULT_START ||
     ownerId !== ME ||
     due !== DEFAULT_DUE ||
     priority !== DEFAULT_PRIORITY ||
-    description.trim() !== '' ||
+    description.trim() !== (prefill?.description ?? '').trim() ||
     projectId !== '' ||
     expectedOutput.trim() !== '' ||
     followerIds.length > 0 ||
@@ -87,6 +105,8 @@ export function NewTaskModal({ onClose, onCreated }: { onClose: () => void; onCr
       status: 'MOI',
       priority,
       due: fromInputValue(due),
+      startDate: fromInputValue(start || DEFAULT_START),
+      viewedBy: [],
       description: description.trim(),
       expectedOutput: expectedOutput.trim(),
       checklist,
@@ -132,6 +152,7 @@ export function NewTaskModal({ onClose, onCreated }: { onClose: () => void; onCr
           />
           {touched && nameError && <p role="alert" className="mt-1 text-xs text-red-600">{nameError}</p>}
         </div>
+        <p className="text-xs text-slate-500">Giao lúc <strong className="text-slate-700">{formatDateTime(DEMO_NOW)}</strong></p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <span className={label}>Phụ trách</span>
@@ -145,7 +166,23 @@ export function NewTaskModal({ onClose, onCreated }: { onClose: () => void; onCr
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="nt-due" className={label}>Hạn</label>
-            <input id="nt-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className={input} />
+            <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+              {DUE_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => {
+                    setDue(toInputValue(addMinutes(DEMO_NOW, p.minutes)))
+                    setPreset(p.label)
+                  }}
+                  className="rounded-full border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {p.label}
+                </button>
+              ))}
+              {preset && due && <span className="text-xs font-medium text-indigo-700">→ {formatDateTime(fromInputValue(due))}</span>}
+            </div>
+            <input id="nt-due" type="datetime-local" value={due} onChange={(e) => { setDue(e.target.value); setPreset(null) }} className={input} />
             {pastDue && <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Hạn đã qua</p>}
           </div>
         </div>
@@ -167,6 +204,15 @@ export function NewTaskModal({ onClose, onCreated }: { onClose: () => void; onCr
           </div>
         </div>
 
+        {open.includes('time') && (
+          <div>
+            <label htmlFor="nt-start" className={label}>Bắt đầu</label>
+            <input id="nt-start" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className={input} />
+            {!!start && !!due && isBefore(fromInputValue(due), fromInputValue(start)) && (
+              <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Ngày bắt đầu sau hạn</p>
+            )}
+          </div>
+        )}
         {open.includes('desc') && (
           <div>
             <label htmlFor="nt-desc" className={label}>Mô tả</label>

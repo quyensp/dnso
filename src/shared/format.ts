@@ -68,3 +68,23 @@ export function normalize(text: string): string {
 export function formatSize(kb: number): string {
   return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`
 }
+
+/** dd/mm HH:mm theo giờ Việt Nam (R-105). */
+export function formatShortDateTime(iso: string): string {
+  const p = parts(iso)
+  return `${pad(p.d)}/${pad(p.m)} ${pad(p.hh)}:${pad(p.mm)}`
+}
+
+/** Cộng phút/giờ/ngày vào một mốc ISO, trả về ISO +07:00 (R-117, không dùng giờ thật). */
+export function addMinutes(iso: string, minutes: number): string {
+  const d = new Date(new Date(iso).getTime() + minutes * 60_000 + OFFSET_MS)
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:00+07:00`
+}
+
+/** Số ngày (theo giờ VN, tính từ 1970-01-01) → năm, tháng, ngày. */
+export function dayParts(dn: number): { y: number; m: number; d: number } {
+  const d = new Date(dn * DAY_MS)
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }
+}
+
+export const dayNumberOf = (y: number, m: number, d: number): number => Math.floor(Date.UTC(y, m - 1, d) / DAY_MS)

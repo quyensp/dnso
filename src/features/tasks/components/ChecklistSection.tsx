@@ -1,13 +1,93 @@
-import { ListPlus, Plus, Trash2 } from 'lucide-react'
+import { ExternalLink, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { ChecklistItem, Task } from '../../../mock/types'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
+import { MoreButton, useContextMenu } from '../../../shared/ui/ContextMenu'
 import { useToast } from '../../../shared/ui/Toast'
 import { STATUS_LABELS, STATUS_TONE } from '../labels'
 import { buildSubtask, formatTaskId, progressOf } from '../rules'
 import type { TaskUrlState } from '../useTaskUrlState'
+
+interface RowProps {
+  item: ChecklistItem
+  editing: boolean
+  canConvert: boolean
+  onToggle: () => void
+  onStartEdit: () => void
+  onSaveEdit: (text: string) => void
+  onCancelEdit: () => void
+  onConvert: () => void
+  onDelete: () => void
+}
+
+/** Một mục checklist có menu chuột phải / "⋯" (R-101): Chuyển thành việc nhỏ · Xoá. */
+function ChecklistRow({ item: c, editing, canConvert, onToggle, onStartEdit, onSaveEdit, onCancelEdit, onConvert, onDelete }: RowProps) {
+  const cm = useContextMenu(() => [
+    { label: 'Sửa', icon: <Pencil size={14} />, onClick: onStartEdit },
+    ...(canConvert ? [{ label: 'Chuyển thành việc nhỏ', icon: <ListPlus size={14} />, onClick: onConvert }] : []),
+    { label: 'Xoá', icon: <Trash2 size={14} />, danger: true, onClick: onDelete },
+  ])
+  return (
+    <li onContextMenu={cm.onContextMenu} className="group flex items-center gap-2 rounded px-1 py-1 hover:bg-slate-50">
+      <input type="checkbox" aria-label={`Hoàn thành: ${c.text}`} checked={c.done} onChange={onToggle} />
+      {editing ? (
+        <input
+          autoFocus
+          defaultValue={c.text}
+          aria-label="Sửa mục checklist"
+          className="h-7 min-w-0 flex-1 rounded border border-slate-300 px-1.5 text-sm"
+          onBlur={(e) => {
+            const v = e.target.value.trim()
+            if (v) onSaveEdit(v)
+            else onCancelEdit()
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+            if (e.key === 'Escape') {
+              e.stopPropagation()
+              onCancelEdit()
+            }
+          }}
+        />
+      ) : (
+        <button type="button" onClick={onStartEdit} className={`min-w-0 flex-1 truncate text-left text-sm ${c.done ? 'text-slate-400 line-through' : ''}`}>
+          {c.text}
+        </button>
+      )}
+      {canConvert && (
+        <button type="button" title="Chuyển thành việc nhỏ" onClick={onConvert} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-indigo-700 hover:bg-indigo-50">
+          <ListPlus size={13} /> Chuyển thành việc nhỏ
+        </button>
+      )}
+      <button type="button" aria-label="Xoá mục" onClick={onDelete} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
+        <Trash2 size={14} />
+      </button>
+      <MoreButton cm={cm} label="Thao tác với mục checklist" />
+      {cm.menu}
+    </li>
+  )
+}
+
+/** Một việc nhỏ có menu (R-101): Mở · Gỡ khỏi mẹ (xoá việc nhỏ). */
+function SubtaskRow({ sub, url, onRemove }: { sub: Task; url: TaskUrlState; onRemove: () => void }) {
+  const cm = useContextMenu(() => [
+    { label: 'Mở', icon: <ExternalLink size={14} />, onClick: () => url.openTask(sub.id, true) },
+    { label: 'Gỡ', icon: <Trash2 size={14} />, danger: true, onClick: onRemove },
+  ])
+  return (
+    <li onContextMenu={cm.onContextMenu} className="group flex items-center gap-1">
+      <button type="button" onClick={() => url.openTask(sub.id, true)} className="flex min-w-0 flex-1 items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+        <span className="font-medium text-slate-500">{sub.id}</span>
+        <span className="min-w-0 flex-1 truncate">{sub.name}</span>
+        <Badge tone={STATUS_TONE[sub.status]}>{STATUS_LABELS[sub.status]}</Badge>
+      </button>
+      <MoreButton cm={cm} label="Thao tác với việc nhỏ" />
+      {cm.menu}
+    </li>
+  )
+}
 
 export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState }) {
   const { tasks, nextTaskNum } = useStore()
@@ -58,46 +138,21 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
       {task.checklist.length > 0 && (
         <ul className="space-y-1">
           {task.checklist.map((c) => (
-            <li key={c.id} className="group flex items-center gap-2 rounded px-1 py-1 hover:bg-slate-50">
-              <input
-                type="checkbox"
-                aria-label={`Hoàn thành: ${c.text}`}
-                checked={c.done}
-                onChange={() => setChecklist(task.checklist.map((x) => (x.id === c.id ? { ...x, done: !x.done } : x)))}
-              />
-              {editingId === c.id ? (
-                <input
-                  autoFocus
-                  defaultValue={c.text}
-                  aria-label="Sửa mục checklist"
-                  className="h-7 min-w-0 flex-1 rounded border border-slate-300 px-1.5 text-sm"
-                  onBlur={(e) => {
-                    const v = e.target.value.trim()
-                    if (v) setChecklist(task.checklist.map((x) => (x.id === c.id ? { ...x, text: v } : x)))
-                    setEditingId(null)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.currentTarget.blur()
-                    if (e.key === 'Escape') {
-                      e.stopPropagation()
-                      setEditingId(null)
-                    }
-                  }}
-                />
-              ) : (
-                <button type="button" onClick={() => setEditingId(c.id)} className={`min-w-0 flex-1 truncate text-left text-sm ${c.done ? 'text-slate-400 line-through' : ''}`}>
-                  {c.text}
-                </button>
-              )}
-              {!isSub && (
-                <button type="button" title="Chuyển thành việc nhỏ" onClick={() => convert(c)} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-indigo-700 hover:bg-indigo-50">
-                  <ListPlus size={13} /> Chuyển thành việc nhỏ
-                </button>
-              )}
-              <button type="button" aria-label="Xoá mục" onClick={() => setChecklist(task.checklist.filter((x) => x.id !== c.id))} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
-                <Trash2 size={14} />
-              </button>
-            </li>
+            <ChecklistRow
+              key={c.id}
+              item={c}
+              editing={editingId === c.id}
+              canConvert={!isSub}
+              onToggle={() => setChecklist(task.checklist.map((x) => (x.id === c.id ? { ...x, done: !x.done } : x)))}
+              onStartEdit={() => setEditingId(c.id)}
+              onSaveEdit={(text) => {
+                setChecklist(task.checklist.map((x) => (x.id === c.id ? { ...x, text } : x)))
+                setEditingId(null)
+              }}
+              onCancelEdit={() => setEditingId(null)}
+              onConvert={() => convert(c)}
+              onDelete={() => setChecklist(task.checklist.filter((x) => x.id !== c.id))}
+            />
           ))}
         </ul>
       )}
@@ -107,13 +162,7 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
           <p className="mb-1 text-xs font-semibold uppercase text-slate-500">Việc nhỏ ({subs.length})</p>
           <ul className="space-y-1">
             {subs.map((s) => (
-              <li key={s.id}>
-                <button type="button" onClick={() => url.openTask(s.id, true)} className="flex w-full items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-                  <span className="font-medium text-slate-500">{s.id}</span>
-                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                  <Badge tone={STATUS_TONE[s.status]}>{STATUS_LABELS[s.status]}</Badge>
-                </button>
-              </li>
+              <SubtaskRow key={s.id} sub={s} url={url} onRemove={() => dispatch({ type: 'REMOVE_TASK', id: s.id })} />
             ))}
           </ul>
         </div>

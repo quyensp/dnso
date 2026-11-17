@@ -1,29 +1,38 @@
-import { CornerUpLeft, ListPlus, Paperclip } from 'lucide-react'
+import { Copy, CornerUpLeft, ListPlus, Paperclip, ThumbsUp } from 'lucide-react'
 import { ME } from '../../../mock/demoToday'
 import { personName } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
-import type { Message, Task } from '../../../mock/types'
+import type { Message } from '../../../mock/types'
+import { copyText } from '../../../shared/clipboard'
 import { formatDateTime } from '../../../shared/format'
 import { Avatar } from '../../../shared/ui/Avatar'
+import { MoreButton, useContextMenu } from '../../../shared/ui/ContextMenu'
 import { useToast } from '../../../shared/ui/Toast'
-import { buildSubtaskFromMessage, firstLine, formatTaskId, splitMentions } from '../rules'
-import type { TaskUrlState } from '../useTaskUrlState'
+import { firstLine, splitMentions } from '../rules'
+
+export interface CreateAction {
+  /** "Tạo việc nhỏ" trong việc, "Tạo việc từ tin nhắn" ở Nhắn tin. */
+  label: string
+  run: () => void
+}
 
 interface Props {
-  task: Task
   message: Message
-  /** Tin liền trước (nếu có) để quyết định có hiện tên không (R-88). */
+  /** R-88: hiện tên khi khác người trước hoặc cách quá 5 phút. */
   showHeader: boolean
   highlighted: boolean
   onReply: (m: Message) => void
   onJump: (id: string) => void
   onOpenFile: (docId: string) => void
-  url: TaskUrlState
+  /** Null khi không áp dụng (việc nhỏ, R-53). Ẩn nếu tin đã tạo việc. */
+  create: CreateAction | null
+  /** Bấm nhãn "→ T-0xx". */
+  onOpenCreated: (taskId: string) => void
 }
 
-/** Một tin trong tab Trao đổi: khối trích, nội dung, chip tệp, Đã nhận, Trả lời, Tạo việc nhỏ. */
-export function MessageItem({ task, message: m, showHeader, highlighted, onReply, onJump, onOpenFile, url }: Props) {
-  const { messages, docs, nextTaskNum } = useStore()
+/** Một tin: khối trích, nội dung chọn/sao chép được, chip tệp, Đã nhận, Trả lời, menu (R-81…R-85, R-101, R-109). */
+export function MessageItem({ message: m, showHeader, highlighted, onReply, onJump, onOpenFile, create, onOpenCreated }: Props) {
+  const { messages, docs } = useStore()
   const dispatch = useDispatch()
   const toast = useToast()
   const doc = docs.find((d) => d.id === m.docId)
@@ -31,18 +40,22 @@ export function MessageItem({ task, message: m, showHeader, highlighted, onReply
   const mentionNames = m.mentionIds.map((id) => personName(id))
   const mentionsMe = m.mentionIds.includes(ME)
   const acked = m.ackIds.includes(ME)
+  const ack = () => dispatch({ type: 'TOGGLE_ACK', messageId: m.id, personId: ME })
+  const copy = async () => toast({ title: (await copyText(m.text)) ? 'Đã sao chép' : 'Bôi đen để sao chép' })
+  const canCreate = create && !m.fromSubtaskId
 
-  /** R-85: dùng đường tạo việc nhỏ của R-51, chỉ khác nguồn. */
-  const createSubtask = () => {
-    const id = formatTaskId(nextTaskNum)
-    dispatch({ type: 'ADD_SUBTASK_FROM_MESSAGE', task: buildSubtaskFromMessage(task, m, id), messageId: m.id })
-    toast({ title: `Đã tạo việc nhỏ ${id}`, action: { label: 'Xem việc', onClick: () => url.openTask(id, true) } })
-  }
+  const cm = useContextMenu(() => [
+    { label: 'Trả lời', icon: <CornerUpLeft size={14} />, onClick: () => onReply(m) },
+    { label: 'Đã nhận', icon: <ThumbsUp size={14} />, onClick: ack },
+    { label: 'Sao chép', icon: <Copy size={14} />, onClick: copy },
+    ...(canCreate ? [{ label: create.label, icon: <ListPlus size={14} />, onClick: create.run }] : []),
+  ])
 
   return (
     <li
       data-msg-id={m.id}
-      className={`flex gap-2 rounded-md px-1.5 py-1 transition-colors ${showHeader ? 'mt-2' : ''} ${
+      onContextMenu={cm.onContextMenu}
+      className={`group flex gap-2 rounded-md px-1.5 py-1 transition-colors ${showHeader ? 'mt-2' : ''} ${
         mentionsMe ? 'border-l-4 border-amber-400 bg-amber-50/60' : 'border-l-4 border-transparent'
       } ${highlighted ? 'bg-yellow-100 ring-2 ring-yellow-300' : ''}`}
     >
@@ -70,7 +83,7 @@ export function MessageItem({ task, message: m, showHeader, highlighted, onReply
           ) : (
             <p className="mb-1 rounded border-l-4 border-slate-300 bg-slate-100 px-2 py-1 text-xs italic text-slate-500">Tin gốc không còn</p>
           ))}
-        <p className="whitespace-pre-wrap break-words text-sm">
+        <p className="select-text whitespace-pre-wrap break-words text-sm" data-msg-text>
           {splitMentions(m.text, mentionNames).map((seg, i) => (seg.mention ? <strong key={i} className="font-bold text-indigo-800">{seg.text}</strong> : <span key={i}>{seg.text}</span>))}
         </p>
         {doc && (
@@ -88,7 +101,7 @@ export function MessageItem({ task, message: m, showHeader, highlighted, onReply
             type="button"
             aria-pressed={acked}
             title={m.ackIds.length > 0 ? m.ackIds.map((id) => personName(id)).join(', ') : 'Chưa ai bấm Đã nhận'}
-            onClick={() => dispatch({ type: 'TOGGLE_ACK', messageId: m.id, personId: ME })}
+            onClick={ack}
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${acked ? 'border-indigo-400 bg-indigo-50 text-indigo-800' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
           >
             <span aria-hidden>👍</span> Đã nhận{m.ackIds.length > 0 && <span className="font-semibold">{m.ackIds.length}</span>}
@@ -96,18 +109,20 @@ export function MessageItem({ task, message: m, showHeader, highlighted, onReply
           <button type="button" onClick={() => onReply(m)} className="inline-flex items-center gap-1 text-slate-600 hover:text-indigo-700">
             <CornerUpLeft size={12} /> Trả lời
           </button>
-          {!task.parentId &&
+          {create &&
             (m.fromSubtaskId ? (
-              <button type="button" onClick={() => url.openTask(m.fromSubtaskId!, true)} className="font-medium text-indigo-700 hover:underline">
+              <button type="button" onClick={() => onOpenCreated(m.fromSubtaskId!)} className="font-medium text-indigo-700 hover:underline">
                 → {m.fromSubtaskId}
               </button>
             ) : (
-              <button type="button" onClick={createSubtask} className="inline-flex items-center gap-1 text-slate-600 hover:text-indigo-700">
-                <ListPlus size={12} /> Tạo việc nhỏ
+              <button type="button" onClick={create.run} className="inline-flex items-center gap-1 text-slate-600 hover:text-indigo-700">
+                <ListPlus size={12} /> {create.label}
               </button>
             ))}
+          <MoreButton cm={cm} label="Thao tác với tin nhắn" />
         </div>
       </div>
+      {cm.menu}
     </li>
   )
 }

@@ -2,13 +2,15 @@ import { findCycle } from '../features/tasks/rules'
 import { DEMO_NOW } from './demoToday'
 import { baselineDependencies } from './dependencies'
 import { baselineDocs, baselineTaskDocs } from './docs'
+import { baselineConversations, baselineConvMessages } from './conversations'
 import { baselineMessages as messages } from './messages'
+import { baselineNotifications } from './notifications'
 import { people } from './people'
 import { projects } from './projects'
 import { baselineTasks } from './tasks'
 import { units } from './units'
 
-/** Kiểm 9 invariant của mục 5 trong UI Outline. Trả về danh sách vi phạm (rỗng = sạch). */
+/** Kiểm 13 invariant của mục 5 trong UI Outline. Trả về danh sách vi phạm (rỗng = sạch). */
 export function validateFixtures(): string[] {
   const errors: string[] = []
   const fail = (n: number, msg: string) => errors.push(`INV-${n}: ${msg}`)
@@ -110,6 +112,69 @@ export function validateFixtures(): string[] {
       fail(9, `${m.id}.docId=${m.docId} thiếu taskDoc nguồn trao đổi`)
     }
     if (m.fromSubtaskId && !baselineTasks.some((t) => t.id === m.fromSubtaskId && t.parentId === m.taskId)) fail(9, `${m.id}.fromSubtaskId lệch`)
+  }
+
+  // 10. startDate <= due; viewedBy là người thật, không quá DEMO_NOW, không trùng người
+  for (const t of baselineTasks) {
+    if (new Date(t.startDate).getTime() > new Date(t.due).getTime()) fail(10, `${t.id}.startDate sau due`)
+    const seenV = new Set<string>()
+    for (const v of t.viewedBy) {
+      if (!groups.people.includes(v.personId)) fail(10, `${t.id}.viewedBy trỏ người ${v.personId} không có`)
+      if (seenV.has(v.personId)) fail(10, `${t.id}.viewedBy trùng ${v.personId}`)
+      seenV.add(v.personId)
+      if (new Date(v.at).getTime() > now) fail(10, `${t.id}.viewedBy.at sau DEMO_NOW`)
+    }
+  }
+  const t007 = baselineTasks.find((t) => t.id === 'T-007')
+  if (t007 && t007.viewedBy.length !== 2) fail(10, 'T-007 phải có đúng 2 người đã xem')
+
+  // 11. tài liệu: đơn vị, người tải, phiên bản, series
+  const seriesVersions = new Map<string, number[]>()
+  for (const d of baselineDocs) {
+    if (!has('units', d.unitId) || !d.unitId) fail(11, `${d.id}.unitId`)
+    if (!Number.isInteger(d.version) || d.version < 1) fail(11, `${d.id}.version`)
+    if (new Date(d.uploadedAt).getTime() > now) fail(11, `${d.id}.uploadedAt sau DEMO_NOW`)
+    seriesVersions.set(d.seriesId, [...(seriesVersions.get(d.seriesId) ?? []), d.version])
+  }
+  for (const [sid, vs] of seriesVersions) {
+    if (new Set(vs).size !== vs.length) fail(11, `series ${sid} trùng số phiên bản`)
+  }
+  const t005Series = new Map<string, Set<string>>()
+  for (const td of baselineTaskDocs.filter((x) => x.taskId === 'T-005')) {
+    const d = baselineDocs.find((x) => x.id === td.docId)
+    if (d) t005Series.set(d.seriesId, (t005Series.get(d.seriesId) ?? new Set()).add(d.unitId))
+  }
+  if (![...t005Series.values()].some((u) => u.size >= 2) || !([...seriesVersions.entries()].some(([sid, v]) => t005Series.has(sid) && v.length === 3))) {
+    fail(11, 'T-005 phải có một tài liệu 3 phiên bản do 2 đơn vị tải')
+  }
+
+  // 12. hội thoại: thành viên thật, tin do thành viên gửi, tối đa 2 ghim, đủ 6 nhóm + 4 tin riêng
+  const convIds = baselineConversations.map((c) => c.id)
+  if (new Set(convIds).size !== convIds.length) fail(12, 'ID hội thoại trùng')
+  const convMsgIds = baselineConvMessages.map((m) => m.id)
+  if (new Set([...convMsgIds, ...messages.map((m) => m.id)]).size !== convMsgIds.length + messages.length) fail(12, 'ID tin hội thoại trùng')
+  for (const c of baselineConversations) {
+    for (const p of c.memberIds) if (!groups.people.includes(p)) fail(12, `${c.id} thành viên ${p} không có`)
+    if (c.kind === 'RIENG' && (c.memberIds.length !== 2 || !c.memberIds.includes('P-01'))) fail(12, `${c.id} tin riêng phải có đúng 2 người gồm P-01`)
+    if (c.unread < 0) fail(12, `${c.id}.unread âm`)
+  }
+  if (baselineConversations.filter((c) => c.pinned).length > 2) fail(12, 'quá 2 nhóm ghim')
+  if (baselineConversations.filter((c) => c.kind === 'NHOM').length !== 6 || baselineConversations.filter((c) => c.kind === 'RIENG').length !== 4) fail(12, 'cần 6 nhóm và 4 tin riêng')
+  for (const m of baselineConvMessages) {
+    const c = baselineConversations.find((x) => x.id === m.convId)
+    if (!c) fail(12, `${m.id}.convId=${m.convId}`)
+    else if (!c.memberIds.includes(m.authorId)) fail(12, `${m.id} do người ngoài hội thoại gửi`)
+    if (m.taskId) fail(12, `${m.id} vừa có convId vừa có taskId`)
+    for (const id of [...m.mentionIds, ...m.ackIds]) if (!groups.people.includes(id)) fail(12, `${m.id} trỏ người ${id}`)
+    if (new Date(m.at).getTime() > now) fail(12, `${m.id}.at sau DEMO_NOW`)
+  }
+  // 13. tin riêng mới hơn mọi nhóm: có ít nhất 2 tin riêng dẫn đầu
+  const lastAt = (id: string) => Math.max(...baselineConvMessages.filter((m) => m.convId === id).map((m) => Date.parse(m.at)))
+  const groupMax = Math.max(...baselineConversations.filter((c) => c.kind === 'NHOM').map((c) => lastAt(c.id)))
+  if (baselineConversations.filter((c) => c.kind === 'RIENG' && lastAt(c.id) > groupMax).length < 2) fail(13, '2 tin riêng phải có tin mới hơn mọi nhóm')
+  for (const n of baselineNotifications) {
+    if (!n.taskId && !n.convId) fail(13, `${n.id} thiếu đích mở`)
+    if (n.taskId && !groups.tasks.includes(n.taskId)) fail(13, `${n.id}.taskId`)
   }
 
   return errors

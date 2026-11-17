@@ -48,6 +48,10 @@ export interface Task {
   priority: Priority
   /** ISO 8601 với offset +07:00 */
   due: string
+  /** Ngày bắt đầu (R-104). */
+  startDate: string
+  /** Ai đã xem việc, lúc nào (R-105). */
+  viewedBy: { personId: string; at: string }[]
   description: string
   expectedOutput: string
   checklist: ChecklistItem[]
@@ -73,6 +77,11 @@ export interface Doc {
   kind: string
   sizeKb: number
   uploaderId: string
+  unitId: string
+  uploadedAt: string
+  version: number
+  /** Các bản của cùng một tài liệu cùng seriesId (R-108). */
+  seriesId: string
 }
 
 export interface TaskDoc {
@@ -85,7 +94,9 @@ export interface TaskDoc {
 
 export interface Message {
   id: string
-  taskId: string
+  /** Tin trong việc có taskId; tin trong hội thoại có convId (R-111). */
+  taskId?: string
+  convId?: string
   authorId: string
   at: string
   text: string
@@ -95,4 +106,24 @@ export interface Message {
   ackIds: string[]
   /** Việc nhỏ đã tạo từ tin này (R-85). */
   fromSubtaskId?: string
+}
+
+export interface Conversation {
+  id: string
+  kind: 'NHOM' | 'RIENG'
+  name: string
+  memberIds: string[]
+  pinned: boolean
+  unread: number
+}
+
+export interface NotificationItem {
+  id: string
+  kind: 'NHAC' | 'DUYET' | 'QUA_HAN' | 'TRANG_THAI' | 'TIN_MOI'
+  /** Việc hoặc hội thoại để mở khi bấm. */
+  taskId?: string
+  convId?: string
+  text: string
+  at: string
+  urgent: boolean
 }

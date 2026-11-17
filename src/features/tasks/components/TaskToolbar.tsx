@@ -151,12 +151,21 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount, mat
           {() => (
             <div className="space-y-3 text-sm">
               <fieldset>
+                <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Kiểu xem</legend>
+                <label className="flex items-center gap-2 py-0.5">
+                  <input type="radio" name="xem" checked={url.xem === null} onChange={() => url.setView(null)} /> Danh sách
+                </label>
+                <label className="flex items-center gap-2 py-0.5">
+                  <input type="radio" name="xem" checked={url.xem === 'lich'} onChange={() => url.setView('lich')} /> Lịch
+                </label>
+              </fieldset>
+              <fieldset>
                 <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Nhóm theo</legend>
                 <label className="flex items-center gap-2 py-0.5">
                   <input type="radio" name="nhom" checked={url.nhom === 'du-an'} onChange={() => url.setGroup('du-an')} /> Dự án
                 </label>
                 <label className="flex items-center gap-2 py-0.5">
-                  <input type="radio" name="nhom" checked={url.nhom === 'khong'} onChange={() => url.setGroup('khong')} /> Không nhóm
+                  <input type="radio" name="nhom" checked={url.nhom === 'khong'} onChange={() => url.setGroup('khong')} /> Theo nhiệm vụ cha
                 </label>
               </fieldset>
               <fieldset>

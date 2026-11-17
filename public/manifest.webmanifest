@@ -1,0 +1,10 @@
+{
+  "short_name": "dnso",
+  "name": "dnso Digital Workspace (demo)",
+  "start_url": "/giao-viec",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4f46e5",
+  "lang": "vi",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

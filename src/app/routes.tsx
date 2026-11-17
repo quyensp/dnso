@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { MessagesPage } from '../features/messages/MessagesPage'
 import { TaskListPage } from '../features/tasks/TaskListPage'
 import { AppShell } from './AppShell'
 import { PlaceholderPage } from './PlaceholderPage'
@@ -15,6 +16,7 @@ export function AppRoutes() {
       <Route element={<AppShell />}>
         <Route path="/" element={<Navigate to="/giao-viec" replace />} />
         <Route path="/giao-viec" element={<TaskListPage />} />
+        <Route path="/nhan-tin" element={<MessagesPage />} />
         <Route path="/chua-co" element={<PlaceholderPage />} />
         <Route path="*" element={<UnknownRoute />} />
       </Route>

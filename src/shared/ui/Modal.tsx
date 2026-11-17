@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 /** Modal 560px; dưới 768px là sheet đáy. Esc bắt ở pha capture để không đóng cả panel phía sau. */
 export function Modal({
@@ -26,7 +27,7 @@ export function Modal({
     return () => document.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 md:items-center" onMouseDown={onClose}>
       <div
         role="dialog"
@@ -45,6 +46,7 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

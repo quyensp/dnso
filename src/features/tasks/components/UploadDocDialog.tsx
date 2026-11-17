@@ -1,0 +1,62 @@
+import { useState } from 'react'
+import { ME } from '../../../mock/demoToday'
+import { personById, unitById } from '../../../mock/directory'
+import { useDispatch, useStore } from '../../../mock/store'
+import { Button } from '../../../shared/ui/Button'
+import { Modal } from '../../../shared/ui/Modal'
+import { planUpload } from '../docRules'
+
+/** R-108: hộp "Tải tệp": tên gốc, tên chuẩn gợi ý (sửa được), caption tuỳ chọn. */
+export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: () => void }) {
+  const { docs } = useStore()
+  const dispatch = useDispatch()
+  const unit = unitById.get(personById.get(ME)?.unitId ?? '')
+  const [raw, setRaw] = useState('')
+  const [std, setStd] = useState<string | null>(null)
+  const [caption, setCaption] = useState('')
+  const plan = planUpload(docs, raw, unit?.code ?? 'KH')
+  const finalName = std ?? plan.name
+  const input = 'h-9 w-full rounded-md border border-slate-300 px-2 text-sm'
+
+  return (
+    <Modal
+      title="Tải tệp"
+      width={480}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Huỷ</Button>
+          <Button
+            variant="primary"
+            disabled={!raw.trim() || !finalName.trim()}
+            onClick={() => {
+              dispatch({ type: 'UPLOAD_DOC', taskId, name: finalName.trim(), caption: caption.trim(), seriesId: plan.seriesId ?? '', version: plan.version })
+              onClose()
+            }}
+          >
+            Tải lên
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <div>
+          <label htmlFor="up-raw" className="mb-1 block text-xs font-semibold text-slate-600">Tên tệp gốc</label>
+          <input id="up-raw" autoFocus value={raw} onChange={(e) => { setRaw(e.target.value); setStd(null) }} placeholder="Ví dụ: Báo cáo khảo sát.docx" className={input} />
+        </div>
+        <div>
+          <label htmlFor="up-std" className="mb-1 block text-xs font-semibold text-slate-600">Tên chuẩn gợi ý</label>
+          <input id="up-std" value={finalName} onChange={(e) => setStd(e.target.value)} placeholder="<MaDonVi>_<Ten_khong_dau>_v<NN>" className={input} />
+          <p className="mt-1 text-xs text-slate-500">
+            Theo mẫu mã đơn vị ({unit?.code}) + tên không dấu + số phiên bản.
+            {plan.seriesId && ` Trùng tài liệu đã có: tải lên thành phiên bản v${String(plan.version).padStart(2, '0')}.`}
+          </p>
+        </div>
+        <div>
+          <label htmlFor="up-cap" className="mb-1 block text-xs font-semibold text-slate-600">Chú thích (tuỳ chọn)</label>
+          <input id="up-cap" value={caption} onChange={(e) => setCaption(e.target.value)} className={input} />
+        </div>
+      </div>
+    </Modal>
+  )
+}

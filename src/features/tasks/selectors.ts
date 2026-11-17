@@ -20,7 +20,7 @@ export const EMPTY_FILTERS: Filters = { scope: 'all', statuses: [], flags: [] }
 export const SCOPE_LABELS: Record<Scope, string> = {
   all: 'Tất cả',
   own: 'Tôi phụ trách',
-  assigned: 'Việc tôi giao',
+  assigned: 'Công việc tôi giao',
   follow: 'Tôi theo dõi',
   approve: 'Chờ tôi duyệt',
 }
@@ -110,6 +110,7 @@ export function matchesFilters(t: Task, f: Filters, q: string, ctx: DataCtx): bo
 
 export function pinnedCounts(ctx: DataCtx) {
   return {
+    overdue: ctx.tasks.filter((t) => isOverdue(t)).length,
     approve: ctx.tasks.filter((t) => matchesScope(t, 'approve')).length,
     blocked: ctx.tasks.filter((t) => taskFlags(t, ctx).blocked).length,
   }
@@ -159,9 +160,10 @@ export function buildList(ctx: DataCtx, f: Filters, q: string, mode: GroupMode) 
     }
   }
   const matchCount = matches.size
+  const matched = ctx.tasks.filter((t) => matches.has(t.id))
   const matchRoots = ctx.tasks.filter((t) => !t.parentId && matches.has(t.id)).length
   if (mode === 'khong') {
-    return { groups: [{ id: 'all', title: '', rows: roots }] as Group[], matchCount, matchRoots, active }
+    return { groups: [{ id: 'all', title: '', rows: roots }] as Group[], matchCount, matchRoots, active, matched }
   }
   const groups: Group[] = projects.map((p) => ({
     id: p.id,
@@ -174,7 +176,7 @@ export function buildList(ctx: DataCtx, f: Filters, q: string, mode: GroupMode) 
     title: 'Không thuộc dự án',
     rows: roots.filter((r) => !r.task.projectId),
   })
-  return { groups: groups.filter((g) => g.rows.length > 0 || !active), matchCount, matchRoots, active }
+  return { groups: groups.filter((g) => g.rows.length > 0 || !active), matchCount, matchRoots, active, matched }
 }
 
 /** R-07: ô Phụ thuộc trong danh sách. */
@@ -208,13 +210,25 @@ export interface MentionCandidate {
   related: boolean
 }
 
-/** R-83: người liên quan của việc trước, rồi mọi người; lọc theo chữ sau @ (bỏ dấu, không phân biệt hoa thường). */
-export function mentionCandidates(task: Task, query: string): MentionCandidate[] {
-  const relatedIds = [...new Set([task.ownerId, task.assignerId, task.approverId, ...task.followerIds].filter((x): x is string => !!x))]
+/** Người liên quan của việc: phụ trách, người giao, người duyệt, theo dõi (R-83). */
+export const relatedIdsOf = (task: Task): string[] =>
+  [...new Set([task.ownerId, task.assignerId, task.approverId, ...task.followerIds].filter((x): x is string => !!x))]
+
+/** R-83: người liên quan trước, rồi mọi người; lọc theo chữ sau @ (bỏ dấu, không phân biệt hoa thường). */
+export function mentionCandidates(relatedIds: string[], query: string): MentionCandidate[] {
   const ordered = [...relatedIds, ...people.map((p) => p.id).filter((id) => !relatedIds.includes(id))]
   const q = normalize(query)
   return ordered
     .map((id) => people.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => !!p && normalize(p.name).includes(q))
     .map((p) => ({ id: p.id, name: p.name, title: p.title, related: relatedIds.includes(p.id) }))
+}
+
+/** R-111: tin của một hội thoại, cũ → mới. */
+export function messagesOfConv(messages: Message[], convId: string): Message[] {
+  return messages
+    .map((m, i) => ({ m, i }))
+    .filter(({ m }) => m.convId === convId)
+    .sort((a, b) => Date.parse(a.m.at) - Date.parse(b.m.at) || a.i - b.i)
+    .map(({ m }) => m)
 }

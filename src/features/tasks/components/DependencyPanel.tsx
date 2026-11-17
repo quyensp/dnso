@@ -1,8 +1,9 @@
-import { Plus } from 'lucide-react'
+import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { Dependency, DepType, Task } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
+import { MoreButton, useContextMenu } from '../../../shared/ui/ContextMenu'
 import { DEP_LABELS, DEP_ORDER } from '../labels'
 import {
   describeForBlocker,
@@ -36,15 +37,22 @@ function RelationRow({ dep, task, url }: { dep: Dependency; task: Task; url: Tas
   const [type, setType] = useState<DepType>(dep.type)
   const [label, setLabel] = useState(dep.checkpointLabel ?? '')
 
+  const cm = useContextMenu(() => [
+    ...(other ? [{ label: 'Mở', icon: <ExternalLink size={14} />, onClick: () => url.openTask(other.id, true) }] : []),
+    { label: 'Đổi loại', icon: <Pencil size={14} />, onClick: () => setEditing(true) },
+    { label: 'Gỡ', icon: <Trash2 size={14} />, danger: true, onClick: () => setConfirming(true) },
+  ])
+
   const editError = editing ? validateRelation(dependencies, dep.blockerId, dep.waitingId, type, dep.id) : null
   const editInvalid = !!editError || (type === 'MOC' && !label.trim())
 
   return (
-    <li className="rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
+    <li onContextMenu={cm.onContextMenu} className="group rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${toneClass(tone)}`}>{text}</span>
         <DepTypeBadge type={dep.type} />
         {showSince && <span className="text-xs text-slate-600">{sinceText(dep)}</span>}
+        <span className="ml-auto"><MoreButton cm={cm} label="Thao tác với phụ thuộc" /></span>
       </div>
       {other && (
         <button type="button" onClick={() => url.openTask(other.id, true)} className="mt-1 block max-w-full truncate text-left text-indigo-700 hover:underline">
@@ -104,6 +112,7 @@ function RelationRow({ dep, task, url }: { dep: Dependency; task: Task; url: Tas
           </div>
         </div>
       )}
+      {cm.menu}
     </li>
   )
 }

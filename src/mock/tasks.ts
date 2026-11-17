@@ -6,6 +6,7 @@ const base = {
   checklist: [] as ChecklistItem[],
   outputAcceptance: 'CHUA' as const,
   followerIds: [] as string[],
+  viewedBy: [] as { personId: string; at: string }[],
 }
 
 export const baselineTasks: Task[] = [
@@ -21,6 +22,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'CAO',
     due: '2026-11-30T17:00:00+07:00',
+    startDate: '2026-11-02T09:00:00+07:00',
     description:
       'Kế hoạch gồm mốc thời gian, đầu mối từng phòng, ngân sách sơ bộ và rủi ro chính cho đợt ra mắt sản phẩm Alpha.',
     expectedOutput: 'Bản kế hoạch tổng thể được Giám đốc phê duyệt.',
@@ -40,6 +42,7 @@ export const baselineTasks: Task[] = [
     status: 'CHO_DUYET',
     priority: 'BINH_THUONG',
     due: '2026-11-22T17:00:00+07:00',
+    startDate: '2026-11-10T09:00:00+07:00',
     expectedOutput: 'Thông cáo báo chí bản cuối.',
   },
   {
@@ -54,6 +57,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'KHAN',
     due: '2026-11-24T17:00:00+07:00',
+    startDate: '2026-11-09T09:00:00+07:00',
     description: 'Khoá tính năng, sửa lỗi mức cao và phát hành bản dựng RC1 cho các nhóm sử dụng.',
     expectedOutput: 'Bản dựng RC1 ổn định, không còn lỗi mức cao.',
     checklist: [
@@ -72,6 +76,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'BINH_THUONG',
     due: '2026-11-23T17:00:00+07:00',
+    startDate: '2026-11-12T09:00:00+07:00',
     expectedOutput: 'Danh sách khách mời được chốt.',
   },
   {
@@ -85,6 +90,7 @@ export const baselineTasks: Task[] = [
     status: 'HOAN_THANH',
     priority: 'CAO',
     due: '2026-11-18T17:00:00+07:00',
+    startDate: '2026-11-03T09:00:00+07:00',
     description: 'Tổng hợp kết quả khảo sát 120 khách hàng về nhu cầu đối với sản phẩm Alpha.',
     expectedOutput: 'Báo cáo khảo sát bản cuối (PDF) kèm số liệu thô.',
     outputAcceptance: 'DAT',
@@ -104,11 +110,17 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'BINH_THUONG',
     due: '2026-11-27T17:00:00+07:00',
+    startDate: '2026-11-12T09:00:00+07:00',
     expectedOutput: 'Kịch bản chương trình chi tiết theo phút.',
   },
   {
     ...base,
     id: 'T-007',
+    followerIds: ['P-04', 'P-05'],
+    viewedBy: [
+      { personId: 'P-02', at: '2026-11-18T10:30:00+07:00' },
+      { personId: 'P-05', at: '2026-11-19T08:15:00+07:00' },
+    ],
     name: 'Tổng hợp số liệu tháng 11 cho bản demo',
     projectId: 'PR-01',
     ownerId: 'P-01',
@@ -117,6 +129,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'CAO',
     due: '2026-11-25T17:00:00+07:00',
+    startDate: '2026-11-12T09:00:00+07:00',
     description:
       'Gom số liệu bán hàng, tồn kho và chi phí tháng 11 để đưa vào bản demo cho khách hàng.',
     expectedOutput: 'Bảng số liệu tháng 11 đã đối chiếu.',
@@ -137,6 +150,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'BINH_THUONG',
     due: '2026-11-18T17:00:00+07:00',
+    startDate: '2026-11-14T09:00:00+07:00',
     expectedOutput: 'Bộ tài liệu hướng dẫn có ảnh chụp màn hình.',
   },
   {
@@ -150,6 +164,7 @@ export const baselineTasks: Task[] = [
     status: 'MOI',
     priority: 'BINH_THUONG',
     due: '2026-11-26T17:00:00+07:00',
+    startDate: '2026-11-16T09:00:00+07:00',
     expectedOutput: 'Thư mời đã gửi đến toàn bộ khách trong danh sách.',
   },
   {
@@ -163,6 +178,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'THAP',
     due: '2026-11-28T17:00:00+07:00',
+    startDate: '2026-11-17T09:00:00+07:00',
   },
   {
     ...base,
@@ -175,6 +191,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'CAO',
     due: '2026-11-19T17:00:00+07:00',
+    startDate: '2026-11-15T09:00:00+07:00',
     expectedOutput: 'Bảng dự toán ngân sách được duyệt.',
   },
   {
@@ -188,6 +205,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'BINH_THUONG',
     due: '2026-11-25T17:00:00+07:00',
+    startDate: '2026-11-18T09:00:00+07:00',
   },
   {
     ...base,
@@ -200,6 +218,7 @@ export const baselineTasks: Task[] = [
     status: 'CHO_DUYET',
     priority: 'BINH_THUONG',
     due: '2026-11-26T17:00:00+07:00',
+    startDate: '2026-11-17T09:00:00+07:00',
   },
   {
     ...base,
@@ -212,6 +231,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'THAP',
     due: '2026-12-01T17:00:00+07:00',
+    startDate: '2026-11-20T09:00:00+07:00',
   },
   {
     ...base,
@@ -223,6 +243,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'BINH_THUONG',
     due: '2026-11-27T17:00:00+07:00',
+    startDate: '2026-11-20T09:00:00+07:00',
   },
   {
     ...base,
@@ -234,6 +255,7 @@ export const baselineTasks: Task[] = [
     status: 'CHO_DUYET',
     priority: 'THAP',
     due: '2026-11-25T17:00:00+07:00',
+    startDate: '2026-11-18T09:00:00+07:00',
   },
   {
     ...base,
@@ -248,6 +270,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'CAO',
     due: '2026-11-24T17:00:00+07:00',
+    startDate: '2026-11-18T09:00:00+07:00',
   },
   {
     ...base,
@@ -261,6 +284,7 @@ export const baselineTasks: Task[] = [
     status: 'DANG_LAM',
     priority: 'BINH_THUONG',
     due: '2026-11-26T17:00:00+07:00',
+    startDate: '2026-11-16T09:00:00+07:00',
   },
   {
     ...base,
@@ -274,6 +298,7 @@ export const baselineTasks: Task[] = [
     status: 'DA_HUY',
     priority: 'THAP',
     due: '2026-11-26T17:00:00+07:00',
+    startDate: '2026-11-17T09:00:00+07:00',
   },
   {
     ...base,
@@ -287,5 +312,6 @@ export const baselineTasks: Task[] = [
     status: 'HOAN_THANH',
     priority: 'BINH_THUONG',
     due: '2026-11-18T17:00:00+07:00',
+    startDate: '2026-11-12T09:00:00+07:00',
   },
 ]

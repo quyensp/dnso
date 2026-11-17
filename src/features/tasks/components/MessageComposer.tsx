@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { ME } from '../../../mock/demoToday'
 import { personName } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
-import type { Message, Task } from '../../../mock/types'
+import type { Message } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
 import { activeMention, fakeDocName, firstLine, insertMention } from '../rules'
 import { mentionCandidates, type MentionCandidate } from '../selectors'
@@ -11,12 +11,17 @@ import { MentionPicker } from './MentionPicker'
 
 /** R-80…R-84: ô soạn cố định ở đáy tab Trao đổi. */
 export function MessageComposer({
-  task,
+  target,
+  relatedIds,
+  allowAttach = true,
   replyTo,
   onClearReply,
   onSent,
 }: {
-  task: Task
+  /** Gửi vào việc (taskId) hoặc hội thoại (convId). */
+  target: { taskId: string } | { convId: string }
+  relatedIds: string[]
+  allowAttach?: boolean
   replyTo: Message | null
   onClearReply: () => void
   onSent: () => void
@@ -32,7 +37,7 @@ export function MessageComposer({
   const ref = useRef<HTMLTextAreaElement>(null)
 
   const mention = dismissed ? null : activeMention(text, caret)
-  const candidates = useMemo(() => (mention ? mentionCandidates(task, mention.query) : []), [task, mention])
+  const candidates = useMemo(() => (mention ? mentionCandidates(relatedIds, mention.query) : []), [relatedIds, mention])
   const pickerOpen = candidates.length > 0
   const canSend = text.trim().length > 0
 
@@ -58,7 +63,7 @@ export function MessageComposer({
     const body = text.trim()
     // chỉ giữ người còn được nhắc trong nội dung cuối cùng
     const mentionIds = picked.filter((c) => body.includes(`@${c.name}`)).map((c) => c.id)
-    dispatch({ type: 'SEND_MESSAGE', taskId: task.id, text: body, replyToId: replyTo?.id, mentionIds, attach })
+    dispatch({ type: 'SEND_MESSAGE', ...target, text: body, replyToId: replyTo?.id, mentionIds, attach })
     setText('')
     setCaret(0)
     setPicked([])
@@ -122,6 +127,7 @@ export function MessageComposer({
       )}
       <div className="relative flex items-end gap-2">
         {pickerOpen && <MentionPicker items={candidates} index={Math.min(index, candidates.length - 1)} onPick={pick} onHover={setIndex} />}
+        {allowAttach && (
         <button
           type="button"
           aria-label="Đính kèm tệp"
@@ -132,6 +138,7 @@ export function MessageComposer({
         >
           <Paperclip size={18} />
         </button>
+        )}
         <textarea
           ref={ref}
           value={text}

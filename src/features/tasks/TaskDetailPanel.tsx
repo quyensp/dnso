@@ -105,6 +105,13 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
     bodyRef.current?.scrollTo({ top: 0 })
   }, [id])
 
+  // R-105: mở panel một việc thì ghi P-01 đã xem.
+  const exists = !!task
+  const dispatch = useDispatch()
+  useEffect(() => {
+    if (exists) dispatch({ type: 'MARK_VIEWED', taskId: id, personId: ME })
+  }, [exists, id, dispatch])
+
   useEffect(() => {
     if (!pendingDoc || tab !== 'detail') return
     const root = bodyRef.current

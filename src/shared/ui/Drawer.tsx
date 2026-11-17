@@ -30,7 +30,7 @@ export function Drawer({
       <div className="fixed inset-0 z-40 bg-slate-900/40" onMouseDown={onClose}>
         <aside
           aria-label="Chi tiết công việc"
-          className="absolute inset-x-0 bottom-0 top-8 flex flex-col rounded-t-xl bg-white shadow-xl"
+          className="absolute inset-x-0 bottom-0 top-24 flex flex-col rounded-t-xl bg-white shadow-xl"
           onMouseDown={(e) => e.stopPropagation()}
         >
           {children}

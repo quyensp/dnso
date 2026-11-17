@@ -241,6 +241,8 @@ function subtaskBase(parent: Task, id: string, name: string, done: boolean): Tas
     status: done ? 'HOAN_THANH' : 'MOI',
     priority: parent.priority,
     due: parent.due,
+    startDate: DEMO_NOW,
+    viewedBy: [],
     description: '',
     expectedOutput: '',
     checklist: [],
