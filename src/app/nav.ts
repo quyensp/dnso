@@ -9,6 +9,8 @@ export interface NavItem {
   icon: LucideIcon
   /** Có trong thanh điều hướng dưới trên mobile (5 mục). */
   mobile: boolean
+  /** Lối vào con hiện dưới mục trên sidebar (R-140). */
+  subs?: { label: string; to: string }[]
 }
 
 const placeholder = (key: string) => `/chua-co?muc=${key}`
@@ -16,7 +18,7 @@ const placeholder = (key: string) => `/chua-co?muc=${key}`
 export const NAV_ITEMS: NavItem[] = [
   // R-123: Tổng quan là mục đầu, không còn placeholder.
   { key: 'tong-quan', label: 'Tổng quan', to: '/tong-quan', icon: LayoutDashboard, mobile: true },
-  { key: 'nhan-su', label: 'Nhân sự', to: placeholder('nhan-su'), icon: Users, mobile: true },
+  { key: 'nhan-su', label: 'Nhân sự', to: '/don-tu', icon: Users, mobile: true, subs: [{ label: 'Đơn từ nhân sự', to: '/don-tu' }] },
   { key: 'van-ban', label: 'Văn bản', to: placeholder('van-ban'), icon: FileText, mobile: true },
   { key: 'bao-cao', label: 'Báo cáo', to: placeholder('bao-cao'), icon: BarChart3, mobile: false },
   // R-116: tên phân hệ theo bảng nháp Ten_chuc_nang; địa chỉ giữ /giao-viec.

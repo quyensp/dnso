@@ -54,6 +54,8 @@ function useIsActive() {
       ? pathname.startsWith('/giao-viec')
       : item.key === 'tong-quan'
         ? pathname.startsWith('/tong-quan')
+        : item.key === 'nhan-su'
+        ? pathname.startsWith('/don-tu')
         : item.key === 'nhan-tin'
         ? pathname.startsWith('/nhan-tin')
         : pathname === '/chua-co' && new URLSearchParams(search).get('muc') === item.key
@@ -374,6 +376,17 @@ export function AppShell() {
                   <Icon size={20} />
                   {!collapsed && item.label}
                 </NavLink>
+                {item.subs && !collapsed && (
+                  <ul aria-label={item.label} className="mb-1 ml-5 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2">
+                    {item.subs.map((s) => (
+                      <li key={s.to}>
+                        <NavLink to={s.to} className={({ isActive: on }) => `flex h-8 items-center rounded-md px-2 text-sm ${on ? 'bg-indigo-50 font-medium text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`}>
+                          {s.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {isTasks && !collapsed && (
                   <ul aria-label="Quản lý công việc" className="mb-1 ml-5 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2">
                     {subsForRole(myRole()).map((s) => {

@@ -9,7 +9,7 @@ import { Avatar } from '../../../shared/ui/Avatar'
 import { Popover } from '../../../shared/ui/Popover'
 
 /** R-76: tên + "đơn vị · mã NV", chip lọc đơn vị phía trên, tìm bỏ dấu. */
-function PeopleList({ selected, onPick }: { selected: string[]; onPick: (id: string) => void }) {
+export function PeopleList({ selected, onPick }: { selected: string[]; onPick: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [unit, setUnit] = useState<string | null>(null)
   const list = searchPeople(
