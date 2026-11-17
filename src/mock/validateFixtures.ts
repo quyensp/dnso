@@ -194,6 +194,22 @@ export function validateFixtures(): string[] {
     if (n.taskId && !groups.tasks.includes(n.taskId)) fail(13, `${n.id}.taskId`)
   }
 
+  // 14. tổ chức (R-130…R-132): mã NV là NV + 4 chữ số, không trùng; mỗi người đúng một chức danh; đơn vị thuộc danh mục
+  ran.add(14)
+  const codes = new Set<string>()
+  for (const p of people) {
+    if (!/^NV[0-9]{4}$/.test(p.staffCode)) fail(14, `${p.id}.staffCode=${p.staffCode} không đúng dạng NV + 4 chữ số`)
+    if (codes.has(p.staffCode)) fail(14, `mã NV trùng ${p.staffCode}`)
+    codes.add(p.staffCode)
+    if (!p.title.trim() || p.title.includes(';')) fail(14, `${p.id} phải có đúng một chức danh`)
+    if (!units.some((u) => u.id === p.unitId)) fail(14, `${p.id}.unitId=${p.unitId} ngoài danh mục đơn vị`)
+  }
+  for (const u of units) if (u.id !== u.code) fail(14, `đơn vị ${u.id} phải có id = mã chuẩn`)
+  for (const d of baselineDocs) if (!units.some((u) => u.id === d.unitId)) fail(14, `${d.id}.unitId ngoài danh mục`)
+  const approverP02 = baselineTasks.filter((t) => t.approverId === 'P-02').length
+  if (approverP02 < 3) fail(14, `người duyệt mặc định P-02 phải duyệt ≥ 3 việc (hiện ${approverP02})`)
+  if (baselineTasks.filter((t) => t.ownerId === 'P-05').length < 3) fail(14, 'chuyên viên demo P-05 phải là phụ trách ≥ 3 việc')
+
   invariantsRun = ran.size
   return errors
 }

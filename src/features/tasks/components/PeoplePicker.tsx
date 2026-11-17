@@ -28,14 +28,15 @@ function PeopleList({ selected, onPick }: { selected: string[]; onPick: (id: str
         <button type="button" onClick={() => setUnit(null)} className={`rounded-full px-2 py-0.5 text-xs ${!unit ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
           Tất cả
         </button>
-        {units.map((u) => (
+        {units.filter((u) => people.some((p) => p.unitId === u.id)).map((u) => (
           <button
             key={u.id}
             type="button"
+            title={u.name}
             onClick={() => setUnit(unit === u.id ? null : u.id)}
             className={`rounded-full px-2 py-0.5 text-xs ${unit === u.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}
           >
-            {u.name}
+            {u.code}
           </button>
         ))}
       </div>

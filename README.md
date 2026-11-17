@@ -1,6 +1,6 @@
 # SP007 Prototype UI Demo (PT-03)
 
-Prototype giao diện, Medium fidelity, chỉ dùng dữ liệu giả của "Công ty Demo An Phát". Không có backend, không lưu gì qua phiên (trừ trạng thái thu/mở sidebar, cách sắp tệp và kiểu xem + lọc gần nhất của Quản lý công việc trong phiên). Mọi hành vi theo `261117_008_CLD_UI_Outline_Prototype_SP007_v04` (R-01…R-118). Quy tắc dependency là `ASSUMED_FOR_DEMO`, không phải requirement đã chốt.
+Prototype giao diện, Medium fidelity, chỉ dùng tên và chức danh nhân sự thật của Trung tâm ĐMST Thanh Hóa (danh sách do Human cung cấp; mã nhân viên là mã hư cấu) với nội dung công việc hư cấu. Không có backend, không lưu gì qua phiên (trừ trạng thái thu/mở sidebar, cách sắp tệp và kiểu xem + lọc gần nhất của Quản lý công việc trong phiên). Mọi hành vi theo `261117_008_CLD_UI_Outline_Prototype_SP007_v04` (R-01…R-137). Quy tắc dependency là `ASSUMED_FOR_DEMO`, không phải requirement đã chốt.
 
 ## Chạy
 
@@ -13,20 +13,20 @@ npm run lint       # oxlint
 npx tsc --noEmit
 ```
 
-Ngày mô phỏng cố định `DEMO_NOW = 20/11/2026 09:00 (+07)` trong `src/mock/demoToday.ts`. Người dùng demo là `P-01` (Phạm Minh Khôi). Nút "Reset demo" khôi phục dữ liệu (kể cả tin nhắn, Đã nhận) và bộ đếm ID, bộ đếm phút của tin. Giờ tin mới = `DEMO_NOW` + số phút theo bộ đếm, không dùng giờ thật.
+Ngày mô phỏng cố định `DEMO_NOW = 20/11/2026 09:00 (+07)` trong `src/mock/demoToday.ts`. Người dùng demo là `P-01` (Lê Khắc Quyền, Trưởng phòng Nghiên cứu Phát triển và Đổi mới sáng tạo; người duyệt mặc định là Phó Tổng Giám đốc Công nghệ và Đổi mới sáng tạo, `P-02`). Nút "Reset demo" khôi phục dữ liệu (kể cả tin nhắn, Đã nhận) và bộ đếm ID, bộ đếm phút của tin. Giờ tin mới = `DEMO_NOW` + số phút theo bộ đếm, không dùng giờ thật.
 
 Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.
 
 ## Năm kịch bản kiểm tay
 
-1. **Việc đang chờ ai.** Vào Giao việc, bấm ghim **Bị chặn**: thấy `T-007` với "⏳ Chờ Đặng Hoài Nam". Mở `T-007`: "Đang chờ T-003 · Chặn cứng · chờ từ 12/11 (8 ngày)". Bấm `T-003`: "Đang chặn 3 việc của 2 người". Bấm "← Quay lại T-007", rồi Đóng: lọc Bị chặn và vị trí cuộn danh sách còn nguyên.
+1. **Việc đang chờ ai.** Vào Giao việc, bấm ghim **Bị chặn**: thấy `T-007` với "⏳ Chờ Nguyễn Duy Văn". Mở `T-007`: "Đang chờ T-003 · Chặn cứng · chờ từ 12/11 (8 ngày)". Bấm `T-003`: "Đang chặn 3 việc của 2 người". Bấm "← Quay lại T-007", rồi Đóng: lọc Bị chặn và vị trí cuộn danh sách còn nguyên.
 2. **Tìm Output.** Mở `T-005`: khối Kết quả có `F-05` là Output chính, nghiệm thu Đạt. Mục Tài liệu, nhóm Chưa phân loại có `F-09` (gửi trong trao đổi). Đổi `F-09` sang Tham khảo: tệp chuyển nhóm, tin `M-03` trong Trao đổi vẫn hiện tên tệp.
-3. **Giao việc nhanh.** (Không lọc) Giao việc mới: nhập tên, giữ mặc định. Bấm nhóm **Checklist**, thêm 3 mục. Bấm nhóm **Phụ thuộc**, chọn `T-003`, giữ loại Mốc trung gian, nhãn "Có số liệu tháng 11", **Thêm**, rồi **Giao việc**. Toast "Đã giao việc T-021", dòng `T-021` sáng 3 giây, ô Phụ thuộc "⏳ Chờ Đặng Hoài Nam". Reset demo: `T-021` biến mất, lần tạo sau lại là `T-021`.
-4. **Trao đổi trong việc.** Mở `T-007`, bấm tab **Trao đổi (5)** (URL thêm `&tab=trao-doi`): thấy tin nhắc mình có nhãn "Nhắc bạn". Bấm "Trả lời" ở tin đó, gõ `@dang` rồi chọn Đặng Hoài Nam, bấm ghim đính một tệp, Gửi (Enter). Tin mới có khối trích, tên được nhắc in đậm, chip tệp. Bấm chip: sang tab Chi tiết, tệp nằm ở nhóm Chưa phân loại (gửi trong trao đổi). Quay lại Trao đổi, bấm "Đã nhận" ở một tin, rồi "Tạo việc nhỏ" ở tin vừa gửi: toast "Đã tạo việc nhỏ T-021" (nút Xem việc), tin hiện "→ T-021", việc nhỏ có trong khối Checklist và việc nhỏ. Reset demo: tin mới biến mất, Đã nhận về như ban đầu. `T-016` không có tin (trạng thái trống).
+3. **Giao việc nhanh.** (Không lọc) Giao việc mới: nhập tên, giữ mặc định. Bấm nhóm **Checklist**, thêm 3 mục. Bấm nhóm **Phụ thuộc**, chọn `T-003`, giữ loại Mốc trung gian, nhãn "Có số liệu tháng 11", **Thêm**, rồi **Giao việc**. Toast "Đã giao việc T-021", dòng `T-021` sáng 3 giây, ô Phụ thuộc "⏳ Chờ Nguyễn Duy Văn". Reset demo: `T-021` biến mất, lần tạo sau lại là `T-021`.
+4. **Trao đổi trong việc.** Mở `T-007`, bấm tab **Trao đổi (5)** (URL thêm `&tab=trao-doi`): thấy tin nhắc mình có nhãn "Nhắc bạn". Bấm "Trả lời" ở tin đó, gõ `@dang` rồi chọn Nguyễn Duy Văn, bấm ghim đính một tệp, Gửi (Enter). Tin mới có khối trích, tên được nhắc in đậm, chip tệp. Bấm chip: sang tab Chi tiết, tệp nằm ở nhóm Chưa phân loại (gửi trong trao đổi). Quay lại Trao đổi, bấm "Đã nhận" ở một tin, rồi "Tạo việc nhỏ" ở tin vừa gửi: toast "Đã tạo việc nhỏ T-021" (nút Xem việc), tin hiện "→ T-021", việc nhỏ có trong khối Checklist và việc nhỏ. Reset demo: tin mới biến mất, Đã nhận về như ban đầu. `T-016` không có tin (trạng thái trống).
 
 5. **Soát sổ lỗi (BUG-001…016 + sổ review).** Mọi bước chạy được bằng tay:
    - Chuột phải một tin trong Trao đổi của `T-007` (BUG-012): menu Trả lời · Đã nhận · Sao chép · Tạo việc nhỏ; Sao chép (BUG-015) hiện toast "Đã sao chép"; nút "⋯" mở cùng menu, Esc đóng. Chữ trong tin bôi đen được.
-   - Mở `T-005`, mục Tài liệu, nhóm Kết quả (BUG-006, 011, 013, 014): tệp sắp theo thời gian tải, bấm "Sắp: Thời gian tải" đổi sang Tên A→Z; mỗi thẻ có Xem · Tải về · ⋯ luôn thấy; "Gỡ khỏi việc" (trong ⋯) hỏi xác nhận; thẻ "Bao_cao_khao_sat_v03.docx" hiện "Phòng Kỹ thuật · Ngô Đức Long · 16/11/2026 · v03" và nút "3 phiên bản" mở các bản của 2 đơn vị. "Tải tệp": gõ "Báo cáo khảo sát.docx" để thấy tên chuẩn gợi ý "KH_Bao_cao_khao_sat_v04.docx" (BUG-014).
+   - Mở `T-005`, mục Tài liệu, nhóm Kết quả (BUG-006, 011, 013, 014): tệp sắp theo thời gian tải, bấm "Sắp: Thời gian tải" đổi sang Tên A→Z; mỗi thẻ có Xem · Tải về · ⋯ luôn thấy; "Gỡ khỏi việc" (trong ⋯) hỏi xác nhận; thẻ "Bao_cao_khao_sat_v03.docx" hiện "Phòng Công nghệ và Chuyển đổi số · Hương Nguyễn · 16/11/2026 · v03" và nút "3 phiên bản" mở các bản của 2 đơn vị. "Tải tệp": gõ "Báo cáo khảo sát.docx" để thấy tên chuẩn gợi ý "KH_Bao_cao_khao_sat_v04.docx" (BUG-014).
    - Bấm Xem (BUG-010): khung xem có Phóng to / Thu nhỏ, Tải về, ‹ › sang tệp khác, Esc đóng.
    - `T-007` (BUG-008, 009): chip Bắt đầu (sửa được, đặt sau hạn thì cảnh báo "Ngày bắt đầu sau hạn"); bấm số người liên quan thấy "Đã xem dd/mm HH:mm" và "Chưa xem".
    - Hiển thị → Lịch (BUG-007, `?xem=lich`): thanh việc trải từ ngày bắt đầu tới hạn, cắt theo tuần; hôm nay 20/11 tô nhấn; bấm thanh mở panel; ở 390px là danh sách theo ngày.
@@ -43,3 +43,5 @@ Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.
    - Nhãn theo bảng tên (R-S10-19); form Giao việc: "Giao lúc 20/11/2026 09:00", chip "1 ngày" ra "→ 21/11/2026 09:00" (R-S10-18); tab trình duyệt "dnso" (R-S04-01).
 
 Deep link kiểm thêm: `/giao-viec?viec=T-007` (panel mở sẵn, Đóng vẫn ở trong app), `/giao-viec?viec=T-007&tab=trao-doi` (mở thẳng tab Trao đổi), `/giao-viec?xem=lich` (Lịch), `/nhan-tin?hoi-thoai=C-07` và `/giao-viec?viec=T-999` ("Không tìm thấy việc T-999").
+
+Danh mục đơn vị trong `src/mock/units.ts` là **tạm** (mã chuẩn đề xuất, Human sẽ chuẩn hoá). Người, việc và tài liệu chỉ trỏ bằng mã đơn vị.

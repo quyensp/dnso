@@ -96,7 +96,7 @@ function addDoc(state: StoreState, opt: DocOpt = {}): { state: StoreState; docId
     kind: opt.name ? kindFromName(name) : 'PDF',
     sizeKb: opt.sizeKb ?? 120 + state.nextDocNum * 7,
     uploaderId: ME,
-    unitId: personById.get(ME)?.unitId ?? 'U-02',
+    unitId: personById.get(ME)?.unitId ?? 'NCPT_DMST',
     uploadedAt: messageAt(state.nextMinute),
     version: opt.version ?? 1,
     seriesId: opt.seriesId || id,

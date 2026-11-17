@@ -171,7 +171,7 @@ export function AppShell() {
         >
           {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
         </button>
-        <span className="text-base font-bold text-indigo-700">Demo An Phát</span>
+        <span className="min-w-0 truncate whitespace-nowrap text-base font-bold text-indigo-700">Trung tâm ĐMST Thanh Hóa</span>
         <div className="relative ml-4 hidden max-w-md flex-1 md:block">
           <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
           <input
@@ -181,7 +181,7 @@ export function AppShell() {
             className="h-9 w-full cursor-not-allowed rounded-md border border-slate-200 bg-slate-50 pl-9 text-sm"
           />
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <div className="relative">
             <button
               type="button"

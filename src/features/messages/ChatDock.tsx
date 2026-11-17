@@ -11,6 +11,7 @@ import { FloatingChat } from './FloatingChat'
 
 const EDGE = 12
 const PANEL_SELECTOR = 'aside[aria-label="Chi tiết công việc"]'
+const NAV_SELECTOR = 'nav[aria-label="Điều hướng chính"]'
 
 function ConvAvatar({ conv, size }: { conv: Conversation; size: number }) {
   return conv.kind === 'NHOM' ? (
@@ -23,6 +24,26 @@ function ConvAvatar({ conv, size }: { conv: Conversation; size: number }) {
 }
 
 /** Mép trái của panel 002 (nếu đang mở trên desktop), để khung chat luôn nằm bên trái panel (R-119). */
+/** Mép phải của sidebar (desktop): dock không được lấn vào sidebar. */
+function useNavRight(): number {
+  const [right, setRight] = useState(0)
+  useEffect(() => {
+    const read = () => {
+      const el = document.querySelector(NAV_SELECTOR)
+      const r = el ? Math.round(el.getBoundingClientRect().right) : 0
+      setRight(r > 0 && r < window.innerWidth / 2 ? r : 0)
+    }
+    read()
+    const id = window.setInterval(read, 250)
+    window.addEventListener('resize', read)
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener('resize', read)
+    }
+  }, [])
+  return right
+}
+
 function usePanelLeft(): number | null {
   const [left, setLeft] = useState<number | null>(null)
   useEffect(() => {
@@ -50,6 +71,7 @@ export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispat
   const { conversations } = useStore()
   const mobile = useIsMobile()
   const panelLeft = usePanelLeft()
+  const navRight = useNavRight()
   const [vw, setVw] = useState(window.innerWidth)
   const [vh, setVh] = useState(window.innerHeight)
   useEffect(() => {
@@ -65,7 +87,7 @@ export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispat
   const chats = dock.chats.filter((id) => byId.has(id))
 
   const rightEdge = panelLeft ?? vw
-  const avail = rightEdge - EDGE * 2
+  const avail = rightEdge - navRight - EDGE * 2
   const cap = mobile ? 1 : windowCapacity(avail, chats.length)
   const { windows, bubbles } = splitDock(chats, cap)
   const anyOpen = windows.some((id) => !dock.min.includes(id))
