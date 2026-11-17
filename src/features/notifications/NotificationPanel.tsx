@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useStore } from '../../mock/store'
 import { formatShortDateTime } from '../../shared/format'
@@ -18,7 +19,7 @@ export function useUnreadNotifCount(): number {
 
 /** R-114: panel Thông báo neo dưới chuông (mobile: sheet). */
 export function NotificationPanel({ onClose, onOpen }: { onClose: () => void; onOpen: (g: NotifGroup) => void }) {
-  const { tasks, messages, readNotifs } = useStore()
+  const { tasks, messages, readNotifs, conversations } = useStore()
   const dispatch = useDispatch()
   const mobile = useIsMobile()
   const [filter, setFilter] = useState<Filter>('tat-ca')
@@ -26,6 +27,10 @@ export function NotificationPanel({ onClose, onOpen }: { onClose: () => void; on
 
   const all = useMemo(() => buildNotifications(tasks, messages), [tasks, messages])
   const groups = useMemo(() => groupNotifications(all, readNotifs), [all, readNotifs])
+  const titleOf = (g: NotifGroup): string => {
+    if (g.taskId) return `${g.taskId} · ${tasks.find((t) => t.id === g.taskId)?.name ?? ''}`
+    return conversations.find((c) => c.id === g.convId)?.name ?? g.convId ?? ''
+  }
   const keep = (g: NotifGroup) => filter === 'tat-ca' || !g.read
 
   useEffect(() => {
@@ -69,7 +74,7 @@ export function NotificationPanel({ onClose, onOpen }: { onClose: () => void; on
                 <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${g.read ? 'bg-transparent' : 'bg-indigo-600'}`} aria-label={g.read ? 'Đã đọc' : 'Chưa đọc'} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">
-                    {g.taskId ?? g.convId}
+                    {titleOf(g)}
                     {g.items.length > 1 && <span className="ml-2 rounded bg-slate-200 px-1.5 text-xs font-semibold text-slate-700">{g.items.length} cập nhật</span>}
                   </span>
                   <span className="block truncate text-sm text-slate-600">{g.items[0].text}</span>
@@ -110,6 +115,11 @@ export function NotificationPanel({ onClose, onOpen }: { onClose: () => void; on
             {f === 'tat-ca' ? 'Tất cả' : 'Chưa đọc'}
           </button>
         ))}
+        {mobile && (
+          <button type="button" aria-label="Đóng bảng thông báo" onClick={onClose} className="rounded p-1.5 text-slate-600 hover:bg-slate-100">
+            <X size={18} />
+          </button>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {urgent}

@@ -17,7 +17,7 @@ export function PlaceholderPage() {
         icon={<Construction size={40} />}
         title="Chưa có trong bản demo"
         description={name ? `Mục "${name}" nằm ngoài phạm vi bản demo này.` : 'Mục này nằm ngoài phạm vi bản demo này.'}
-        action={<Button variant="primary" onClick={() => navigate('/giao-viec')}>Về Giao việc</Button>}
+        action={<Button variant="primary" onClick={() => navigate('/giao-viec')}>Về Quản lý công việc</Button>}
       />
     </div>
   )

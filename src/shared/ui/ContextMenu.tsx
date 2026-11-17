@@ -115,7 +115,7 @@ export function MoreButton({ cm, label = 'Thao tác khác', alwaysVisible = fals
       aria-haspopup="menu"
       onClick={cm.openFromButton}
       className={`inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded text-slate-500 hover:bg-slate-100 ${
-        alwaysVisible ? '' : 'md:opacity-0 md:transition-opacity md:focus:opacity-100 md:group-hover:opacity-100'
+        alwaysVisible ? '' : '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:transition-opacity [@media(hover:hover)]:focus:opacity-100 [@media(hover:hover)]:group-hover:opacity-100'
       }`}
     >
       <MoreHorizontal size={16} />

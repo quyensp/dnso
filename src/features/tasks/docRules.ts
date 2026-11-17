@@ -54,16 +54,32 @@ export function slugName(raw: string): string {
 
 const seriesKey = (name: string): string => slugName(name).toLowerCase()
 
-/** R-108: tên chuẩn `<MaDonVi>_<Ten_khong_dau>_v<NN>` + series/phiên bản kế tiếp nếu trùng tài liệu đã có. */
-export function planUpload(docs: Doc[], rawName: string, unitCode: string): { name: string; seriesId: string | null; version: number } {
-  const key = seriesKey(rawName)
-  const same = key ? docs.filter((d) => seriesKey(d.name) === key) : []
-  const version = same.reduce((m, d) => Math.max(m, d.version), 0) + 1
-  const { ext } = splitExt(rawName.trim())
+/** Phiên bản kế tiếp + series từ tên cuối cùng, chỉ so với tài liệu của chính việc này (R-108). */
+export function planVersion(taskDocsList: Doc[], finalName: string): { seriesId: string | null; version: number } {
+  const key = seriesKey(finalName)
+  const same = key ? taskDocsList.filter((d) => seriesKey(d.name) === key) : []
+  return { seriesId: same[0]?.seriesId ?? null, version: same.reduce((m, d) => Math.max(m, d.version), 0) + 1 }
+}
+
+/** R-108: tên chuẩn gợi ý `<MaDonVi>_<Ten_khong_dau>_v<NN>` từ tên gốc. */
+export function suggestStandardName(taskDocsList: Doc[], rawName: string, unitCode: string): string {
   const slug = slugName(rawName)
-  return {
-    name: slug ? `${unitCode}_${slug}_v${String(version).padStart(2, '0')}${ext || '.pdf'}` : '',
-    seriesId: same[0]?.seriesId ?? null,
-    version,
-  }
+  if (!slug) return ''
+  const { ext } = splitExt(rawName.trim())
+  const { version } = planVersion(taskDocsList, rawName)
+  return `${unitCode}_${slug}_v${String(version).padStart(2, '0')}${ext || '.pdf'}`
+}
+
+/** Loại tệp hiển thị theo đuôi tên (mặc định PDF). */
+export function kindFromName(name: string): string {
+  const { ext } = splitExt(name.trim())
+  return ext ? ext.slice(1).toUpperCase() : 'PDF'
+}
+
+/** R-108: mọi taskDoc cùng seriesId trong một việc (đổi vai trò / gỡ áp dụng cho cả chuỗi phiên bản). */
+export function seriesDocIds(taskDocs: TaskDoc[], docs: Doc[], taskId: string, docId: string): string[] {
+  const series = docs.find((x) => x.id === docId)?.seriesId
+  if (!series) return [docId]
+  const ids = taskDocs.filter((td) => td.taskId === taskId).map((td) => td.docId)
+  return docs.filter((x) => x.seriesId === series && ids.includes(x.id)).map((x) => x.id)
 }

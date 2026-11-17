@@ -15,7 +15,7 @@ npx tsc --noEmit
 
 Ô chọn ngày giờ dùng control gốc của trình duyệt nên định dạng hiển thị theo ngôn ngữ của trình duyệt; dữ liệu và nhãn trong app luôn theo dd/mm/yyyy.
 
-Ngày mô phỏng cố định `DEMO_NOW = 20/11/2026 09:00 (+07)` trong `src/mock/demoToday.ts`. Người dùng demo là `P-01` (Lê Thanh Hà). Nút "Reset demo" khôi phục dữ liệu (kể cả tin nhắn, Đã nhận) và bộ đếm ID, bộ đếm phút của tin. Giờ tin mới = `DEMO_NOW` + số phút theo bộ đếm, không dùng giờ thật.
+Ngày mô phỏng cố định `DEMO_NOW = 20/11/2026 09:00 (+07)` trong `src/mock/demoToday.ts`. Người dùng demo là `P-01` (Phạm Minh Khôi). Nút "Reset demo" khôi phục dữ liệu (kể cả tin nhắn, Đã nhận) và bộ đếm ID, bộ đếm phút của tin. Giờ tin mới = `DEMO_NOW` + số phút theo bộ đếm, không dùng giờ thật.
 
 Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.
 

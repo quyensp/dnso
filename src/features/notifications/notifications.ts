@@ -47,28 +47,29 @@ export function buildNotifications(tasks: Task[], messages: Message[]): Notifica
   return out
 }
 
-/** Gộp theo việc/hội thoại trong từng nhóm; mới nhất trước. */
+/**
+ * Gộp theo việc/hội thoại trước; nhóm vào "Cần xử lý" nếu có ít nhất một thông báo cần xử lý,
+ * ngược lại vào "Khác". Mới nhất trước.
+ */
 export function groupNotifications(items: NotificationItem[], readIds: string[]): { urgent: NotifGroup[]; other: NotifGroup[] } {
-  const make = (list: NotificationItem[]): NotifGroup[] => {
-    const map = new Map<string, NotificationItem[]>()
-    for (const it of list) {
-      const key = it.taskId ? `task:${it.taskId}` : `conv:${it.convId}`
-      map.set(key, [...(map.get(key) ?? []), it])
-    }
-    return [...map.entries()]
-      .map(([key, its]) => {
-        const sorted = [...its].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-        return {
-          key,
-          taskId: sorted[0].taskId,
-          convId: sorted[0].convId,
-          items: sorted,
-          urgent: sorted[0].urgent,
-          read: sorted.every((i) => readIds.includes(i.id)),
-          at: sorted[0].at,
-        }
-      })
-      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  const map = new Map<string, NotificationItem[]>()
+  for (const it of items) {
+    const key = it.taskId ? `task:${it.taskId}` : `conv:${it.convId}`
+    map.set(key, [...(map.get(key) ?? []), it])
   }
-  return { urgent: make(items.filter((i) => i.urgent)), other: make(items.filter((i) => !i.urgent)) }
+  const groups: NotifGroup[] = [...map.entries()]
+    .map(([key, its]) => {
+      const sorted = [...its].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      return {
+        key,
+        taskId: sorted[0].taskId,
+        convId: sorted[0].convId,
+        items: sorted,
+        urgent: sorted.some((i) => i.urgent),
+        read: sorted.every((i) => readIds.includes(i.id)),
+        at: sorted[0].at,
+      }
+    })
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  return { urgent: groups.filter((g) => g.urgent), other: groups.filter((g) => !g.urgent) }
 }

@@ -137,7 +137,7 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
   const input = 'h-10 w-full rounded-md border border-slate-300 px-2 text-sm'
 
   return (
-    <Modal title="Giao việc mới" onClose={confirming ? () => setConfirming(false) : requestClose} footer={footer}>
+    <Modal title="Giao việc" onClose={confirming ? () => setConfirming(false) : requestClose} footer={footer}>
       <div className="space-y-4">
         <div>
           <label htmlFor="nt-name" className={label}>Tên việc *</label>

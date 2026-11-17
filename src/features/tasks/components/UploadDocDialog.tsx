@@ -4,18 +4,20 @@ import { personById, unitById } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
 import { Button } from '../../../shared/ui/Button'
 import { Modal } from '../../../shared/ui/Modal'
-import { planUpload } from '../docRules'
+import { planVersion, suggestStandardName } from '../docRules'
 
 /** R-108: hộp "Tải tệp": tên gốc, tên chuẩn gợi ý (sửa được), caption tuỳ chọn. */
 export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: () => void }) {
-  const { docs } = useStore()
+  const { docs, taskDocs } = useStore()
+  // R-108: chỉ so khớp với tài liệu của chính việc này.
+  const mine = docs.filter((d) => taskDocs.some((td) => td.taskId === taskId && td.docId === d.id))
   const dispatch = useDispatch()
   const unit = unitById.get(personById.get(ME)?.unitId ?? '')
   const [raw, setRaw] = useState('')
   const [std, setStd] = useState<string | null>(null)
   const [caption, setCaption] = useState('')
-  const plan = planUpload(docs, raw, unit?.code ?? 'KH')
-  const finalName = std ?? plan.name
+  const finalName = std ?? suggestStandardName(mine, raw, unit?.code ?? 'KH')
+  const plan = planVersion(mine, finalName)
   const input = 'h-9 w-full rounded-md border border-slate-300 px-2 text-sm'
 
   return (

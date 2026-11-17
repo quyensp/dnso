@@ -4,7 +4,7 @@ import { useDispatch, useStore } from '../../../mock/store'
 import type { DocRole, Task } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
 import { useSessionState } from '../../../shared/useSessionState'
-import { cardsFor, type DocSort } from '../docRules'
+import { cardsFor, seriesDocIds, type DocSort } from '../docRules'
 import { ROLE_LABELS, ROLE_ORDER } from '../labels'
 import { applyDocRole, applyPrimaryDoc } from '../rules'
 import { DocCard } from './DocCard'
@@ -26,7 +26,9 @@ export function TaskDocs({ task }: { task: Task }) {
   const viewable = groups.flatMap((g) => g.cards.flatMap((c) => [c.doc, ...[...c.older].reverse()]))
   const open = (docId: string) => setViewIndex(Math.max(0, viewable.findIndex((d) => d.id === docId)))
 
-  const setRole = (docId: string, role: DocRole) => dispatch({ type: 'SET_TASKDOCS', taskDocs: applyDocRole(taskDocs, task.id, docId, role) })
+  // R-108: cả chuỗi phiên bản cùng seriesId đổi vai trò / bị gỡ cùng nhau.
+  const setRole = (docId: string, role: DocRole) =>
+    dispatch({ type: 'SET_TASKDOCS', taskDocs: seriesDocIds(taskDocs, docs, task.id, docId).reduce((acc, id) => applyDocRole(acc, task.id, id, role), taskDocs) })
 
   return (
     <section aria-label="Tài liệu" className="space-y-2">
@@ -57,7 +59,10 @@ export function TaskDocs({ task }: { task: Task }) {
                 onView={open}
                 onRole={setRole}
                 onPrimary={(id) => dispatch({ type: 'SET_TASKDOCS', taskDocs: applyPrimaryDoc(taskDocs, task.id, id) })}
-                onRemove={(id) => dispatch({ type: 'SET_TASKDOCS', taskDocs: taskDocs.filter((x) => !(x.taskId === task.id && x.docId === id)) })}
+                onRemove={(id) => {
+                  const ids = seriesDocIds(taskDocs, docs, task.id, id)
+                  dispatch({ type: 'SET_TASKDOCS', taskDocs: taskDocs.filter((x) => !(x.taskId === task.id && ids.includes(x.docId))) })
+                }}
               />
             ))}
           </ul>

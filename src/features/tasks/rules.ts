@@ -241,7 +241,8 @@ function subtaskBase(parent: Task, id: string, name: string, done: boolean): Tas
     status: done ? 'HOAN_THANH' : 'MOI',
     priority: parent.priority,
     due: parent.due,
-    startDate: DEMO_NOW,
+    // Không bắt đầu sau hạn của mẹ: việc nhỏ trên mẹ đã quá hạn vẫn không bị cảnh báo.
+    startDate: Date.parse(parent.due) < Date.parse(DEMO_NOW) ? parent.due : DEMO_NOW,
     viewedBy: [],
     description: '',
     expectedOutput: '',

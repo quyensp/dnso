@@ -162,10 +162,10 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount, mat
               <fieldset>
                 <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Nhóm theo</legend>
                 <label className="flex items-center gap-2 py-0.5">
-                  <input type="radio" name="nhom" checked={url.nhom === 'du-an'} onChange={() => url.setGroup('du-an')} /> Dự án
+                  <input type="radio" name="nhom" checked={url.nhom === 'du-an'} onChange={() => url.setGroup('du-an')} /> Theo dự án
                 </label>
                 <label className="flex items-center gap-2 py-0.5">
-                  <input type="radio" name="nhom" checked={url.nhom === 'khong'} onChange={() => url.setGroup('khong')} /> Theo nhiệm vụ cha
+                  <input type="radio" name="nhom" checked={url.nhom === 'khong'} onChange={() => url.setGroup('khong')} /> Không nhóm
                 </label>
               </fieldset>
               <fieldset>

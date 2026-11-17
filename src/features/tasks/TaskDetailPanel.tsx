@@ -14,6 +14,7 @@ import { TaskChatTab } from './components/TaskChatTab'
 import { TaskDocs } from './components/TaskDocs'
 import { TaskPropertyBar } from './components/TaskPropertyBar'
 import { TaskResult } from './components/TaskResult'
+import { useDrafts } from './useComposerDraft'
 import type { TaskUrlState } from './useTaskUrlState'
 
 function ApproveBlock({ task }: { task: Task }) {
@@ -93,6 +94,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   const mobile = useIsMobile()
   const [expanded, setExpanded] = useState(false)
   const { messages } = useStore()
+  const drafts = useDrafts()
   const tab = url.tab ? 'chat' : 'detail'
   /** R-84: chip tệp trong tin → sang Chi tiết rồi cuộn tới nhóm chứa tệp. */
   const [pendingDoc, setPendingDoc] = useState<string | null>(null)
@@ -180,6 +182,8 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
             key={task.id}
             task={task}
             url={url}
+            draft={drafts.get(task.id)}
+            onDraft={(p) => drafts.patch(task.id, p)}
             onOpenFile={(docId) => {
               setPendingDoc(docId)
               url.setTab(null)

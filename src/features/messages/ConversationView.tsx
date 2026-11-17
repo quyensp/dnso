@@ -5,6 +5,7 @@ import { useDispatch, useStore } from '../../mock/store'
 import type { Conversation, Message } from '../../mock/types'
 import { formatDateTime } from '../../shared/format'
 import { useToast } from '../../shared/ui/Toast'
+import { useDrafts } from '../tasks/useComposerDraft'
 import { MessageComposer } from '../tasks/components/MessageComposer'
 import { MessageList } from '../tasks/components/MessageList'
 import { NewTaskModal } from '../tasks/NewTaskModal'
@@ -16,7 +17,8 @@ export function ConversationView({ conv, onBack }: { conv: Conversation; onBack?
   const dispatch = useDispatch()
   const toast = useToast()
   const navigate = useNavigate()
-  const [replyTo, setReplyTo] = useState<Message | null>(null)
+  const drafts = useDrafts()
+  const draft = drafts.get(conv.id)
   const [sentTick, setSentTick] = useState(0)
   const [creating, setCreating] = useState<Message | null>(null)
 
@@ -39,7 +41,7 @@ export function ConversationView({ conv, onBack }: { conv: Conversation; onBack?
         list={messagesOfConv(messages, conv.id)}
         emptyText="Chưa có tin nhắn. Gửi tin đầu tiên…"
         sentTick={sentTick}
-        onReply={setReplyTo}
+        onReply={(m) => drafts.patch(conv.id, { replyTo: m })}
         onOpenFile={() => {}}
         createFor={(m) => ({ label: 'Tạo việc từ tin nhắn', run: () => setCreating(m) })}
         onOpenCreated={(id) => navigate(`/giao-viec?viec=${id}`)}
@@ -48,8 +50,8 @@ export function ConversationView({ conv, onBack }: { conv: Conversation; onBack?
         target={{ convId: conv.id }}
         relatedIds={conv.memberIds}
         allowAttach={false}
-        replyTo={replyTo}
-        onClearReply={() => setReplyTo(null)}
+        draft={draft}
+        onDraft={(p) => drafts.patch(conv.id, p)}
         onSent={() => setSentTick((t) => t + 1)}
       />
       {creating && (

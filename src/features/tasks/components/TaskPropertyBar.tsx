@@ -27,7 +27,7 @@ function DueChip({ task }: { task: Task }) {
           className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-2 text-sm ${over ? 'border-red-300 bg-red-50 text-red-800' : 'border-slate-300 bg-white hover:bg-slate-50'}`}
         >
           <CalendarClock size={15} />
-          {formatDateTime(task.due)}
+          <span className="text-xs text-slate-500">Hạn</span> {formatDateTime(task.due)}
           {over && <span className="text-xs font-semibold">· Quá hạn</span>}
         </button>
       )}

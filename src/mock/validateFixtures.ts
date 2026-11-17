@@ -10,12 +10,17 @@ import { projects } from './projects'
 import { baselineTasks } from './tasks'
 import { units } from './units'
 
+/** Số invariant đã chạy ở lần gọi gần nhất (đếm theo các mục // N.). */
+export let invariantsRun = 0
+
 /** Kiểm 13 invariant của mục 5 trong UI Outline. Trả về danh sách vi phạm (rỗng = sạch). */
 export function validateFixtures(): string[] {
   const errors: string[] = []
+  const ran = new Set<number>()
   const fail = (n: number, msg: string) => errors.push(`INV-${n}: ${msg}`)
 
   // 1. ID tồn tại, không trùng
+  ran.add(1)
   const groups: Record<string, string[]> = {
     units: units.map((x) => x.id),
     people: people.map((x) => x.id),
@@ -50,9 +55,11 @@ export function validateFixtures(): string[] {
   for (const d of baselineDocs) if (!has('people', d.uploaderId)) fail(1, `${d.id}.uploaderId`)
 
   // 2. CHO_DUYET => approverId
+  ran.add(2)
   for (const t of baselineTasks) if (t.status === 'CHO_DUYET' && !t.approverId) fail(2, `${t.id} thiếu approverId`)
 
   // 3. không tự trỏ, không trùng cặp, không vòng
+  ran.add(3)
   const seen = new Set<string>()
   for (const d of baselineDependencies) {
     if (d.blockerId === d.waitingId) fail(3, `${d.id} tự trỏ`)
@@ -64,11 +71,13 @@ export function validateFixtures(): string[] {
   }
 
   // 4. Mốc => nhãn
+  ran.add(4)
   for (const d of baselineDependencies) {
     if (d.type === 'MOC' && !d.checkpointLabel?.trim()) fail(4, `${d.id} thiếu checkpointLabel`)
   }
 
   // 5. tối đa 1 primary/task, primary => Kết quả
+  ran.add(5)
   const primaryCount = new Map<string, number>()
   for (const td of baselineTaskDocs) {
     if (!td.primary) continue
@@ -78,6 +87,7 @@ export function validateFixtures(): string[] {
   for (const [taskId, n] of primaryCount) if (n > 1) fail(5, `${taskId} có ${n} Output chính`)
 
   // 6. việc nhỏ từ checklist: mục không còn ở mẹ
+  ran.add(6)
   for (const t of baselineTasks) {
     if (!t.fromChecklistItemId) continue
     const parent = baselineTasks.find((p) => p.id === t.parentId)
@@ -88,6 +98,7 @@ export function validateFixtures(): string[] {
   }
 
   // 7. một cấp
+  ran.add(7)
   for (const t of baselineTasks) {
     if (!t.parentId) continue
     const parent = baselineTasks.find((p) => p.id === t.parentId)
@@ -95,6 +106,7 @@ export function validateFixtures(): string[] {
   }
 
   // 8. ngày theo DEMO_NOW
+  ran.add(8)
   const now = new Date(DEMO_NOW).getTime()
   for (const d of baselineDependencies) {
     if (new Date(d.since).getTime() > now) fail(8, `${d.id}.since sau DEMO_NOW`)
@@ -102,6 +114,7 @@ export function validateFixtures(): string[] {
   for (const m of messages) if (new Date(m.at).getTime() > now) fail(8, `${m.id}.at sau DEMO_NOW`)
 
   // 9. tin nhắn: replyToId cùng task, mention/ack là người thật, docId có taskDoc nguồn trao đổi
+  ran.add(9)
   for (const m of messages) {
     if (m.replyToId) {
       const original = messages.find((x) => x.id === m.replyToId)
@@ -115,6 +128,7 @@ export function validateFixtures(): string[] {
   }
 
   // 10. startDate <= due; viewedBy là người thật, không quá DEMO_NOW, không trùng người
+  ran.add(10)
   for (const t of baselineTasks) {
     if (new Date(t.startDate).getTime() > new Date(t.due).getTime()) fail(10, `${t.id}.startDate sau due`)
     const seenV = new Set<string>()
@@ -129,6 +143,7 @@ export function validateFixtures(): string[] {
   if (t007 && t007.viewedBy.length !== 2) fail(10, 'T-007 phải có đúng 2 người đã xem')
 
   // 11. tài liệu: đơn vị, người tải, phiên bản, series
+  ran.add(11)
   const seriesVersions = new Map<string, number[]>()
   for (const d of baselineDocs) {
     if (!has('units', d.unitId) || !d.unitId) fail(11, `${d.id}.unitId`)
@@ -149,6 +164,7 @@ export function validateFixtures(): string[] {
   }
 
   // 12. hội thoại: thành viên thật, tin do thành viên gửi, tối đa 2 ghim, đủ 6 nhóm + 4 tin riêng
+  ran.add(12)
   const convIds = baselineConversations.map((c) => c.id)
   if (new Set(convIds).size !== convIds.length) fail(12, 'ID hội thoại trùng')
   const convMsgIds = baselineConvMessages.map((m) => m.id)
@@ -169,6 +185,7 @@ export function validateFixtures(): string[] {
     if (new Date(m.at).getTime() > now) fail(12, `${m.id}.at sau DEMO_NOW`)
   }
   // 13. tin riêng mới hơn mọi nhóm: có ít nhất 2 tin riêng dẫn đầu
+  ran.add(13)
   const lastAt = (id: string) => Math.max(...baselineConvMessages.filter((m) => m.convId === id).map((m) => Date.parse(m.at)))
   const groupMax = Math.max(...baselineConversations.filter((c) => c.kind === 'NHOM').map((c) => lastAt(c.id)))
   if (baselineConversations.filter((c) => c.kind === 'RIENG' && lastAt(c.id) > groupMax).length < 2) fail(13, '2 tin riêng phải có tin mới hơn mọi nhóm')
@@ -177,5 +194,6 @@ export function validateFixtures(): string[] {
     if (n.taskId && !groups.tasks.includes(n.taskId)) fail(13, `${n.id}.taskId`)
   }
 
+  invariantsRun = ran.size
   return errors
 }

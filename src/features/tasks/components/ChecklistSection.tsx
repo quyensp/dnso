@@ -70,20 +70,30 @@ function ChecklistRow({ item: c, editing, canConvert, onToggle, onStartEdit, onS
   )
 }
 
-/** Một việc nhỏ có menu (R-101): Mở · Gỡ khỏi mẹ (xoá việc nhỏ). */
+/** Một việc nhỏ có menu (R-101): Mở · Xoá việc nhỏ (có xác nhận như gỡ phụ thuộc). */
 function SubtaskRow({ sub, url, onRemove }: { sub: Task; url: TaskUrlState; onRemove: () => void }) {
+  const [confirming, setConfirming] = useState(false)
   const cm = useContextMenu(() => [
     { label: 'Mở', icon: <ExternalLink size={14} />, onClick: () => url.openTask(sub.id, true) },
-    { label: 'Gỡ', icon: <Trash2 size={14} />, danger: true, onClick: onRemove },
+    { label: 'Xoá việc nhỏ', icon: <Trash2 size={14} />, danger: true, onClick: () => setConfirming(true) },
   ])
   return (
-    <li onContextMenu={cm.onContextMenu} className="group flex items-center gap-1">
+    <li onContextMenu={cm.onContextMenu} className="group">
+      <div className="flex items-center gap-1">
       <button type="button" onClick={() => url.openTask(sub.id, true)} className="flex min-w-0 flex-1 items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1.5 text-left text-sm hover:bg-slate-50">
         <span className="font-medium text-slate-500">{sub.id}</span>
         <span className="min-w-0 flex-1 truncate">{sub.name}</span>
         <Badge tone={STATUS_TONE[sub.status]}>{STATUS_LABELS[sub.status]}</Badge>
       </button>
       <MoreButton cm={cm} label="Thao tác với việc nhỏ" />
+      </div>
+      {confirming && (
+        <div className="mt-1 flex items-center gap-2 rounded bg-red-50 px-2 py-1.5 text-sm">
+          Xoá việc nhỏ {sub.id}?
+          <Button size="sm" variant="danger" onClick={onRemove}>Xoá</Button>
+          <Button size="sm" onClick={() => setConfirming(false)}>Huỷ</Button>
+        </div>
+      )}
       {cm.menu}
     </li>
   )

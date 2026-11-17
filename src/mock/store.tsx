@@ -7,6 +7,7 @@ import { personById } from './directory'
 import { baselineTasks } from './tasks'
 import type { Conversation, Dependency, Doc, Message, Task, TaskDoc } from './types'
 import { DEMO_NOW, ME } from './demoToday'
+import { kindFromName } from '../features/tasks/docRules'
 import { fakeDocName, messageAt } from '../features/tasks/rules'
 
 export interface StoreState {
@@ -78,7 +79,7 @@ function withFakeDoc(
     id,
     name: opt?.name ?? fakeDocName(state.nextDocNum),
     caption: opt?.caption || 'Tệp giả do bản demo tạo',
-    kind: 'PDF',
+    kind: opt ? kindFromName(opt.name) : 'PDF',
     sizeKb: 120 + state.nextDocNum * 7,
     uploaderId: ME,
     unitId: personById.get(ME)?.unitId ?? 'U-02',

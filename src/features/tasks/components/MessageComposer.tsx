@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { ME } from '../../../mock/demoToday'
 import { personName } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
-import type { Message } from '../../../mock/types'
+import type { ComposerDraft } from '../useComposerDraft'
 import { Button } from '../../../shared/ui/Button'
 import { activeMention, fakeDocName, firstLine, insertMention } from '../rules'
 import { mentionCandidates, type MentionCandidate } from '../selectors'
@@ -14,24 +14,25 @@ export function MessageComposer({
   target,
   relatedIds,
   allowAttach = true,
-  replyTo,
-  onClearReply,
+  draft,
+  onDraft,
   onSent,
 }: {
   /** Gửi vào việc (taskId) hoặc hội thoại (convId). */
   target: { taskId: string } | { convId: string }
   relatedIds: string[]
   allowAttach?: boolean
-  replyTo: Message | null
-  onClearReply: () => void
+  /** Nháp do cha giữ (R: chuyển tab không mất nháp). */
+  draft: ComposerDraft
+  onDraft: (patch: Partial<ComposerDraft>) => void
   onSent: () => void
 }) {
   const dispatch = useDispatch()
   const { nextDocNum } = useStore()
-  const [text, setText] = useState('')
-  const [caret, setCaret] = useState(0)
-  const [picked, setPicked] = useState<MentionCandidate[]>([])
-  const [attach, setAttach] = useState(false)
+  const { text, picked, attach, replyTo } = draft
+  const [caret, setCaret] = useState(text.length)
+  const setText = (v: string) => onDraft({ text: v })
+  const setAttach = (v: boolean) => onDraft({ attach: v })
   const [index, setIndex] = useState(0)
   const [dismissed, setDismissed] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -53,7 +54,7 @@ export function MessageComposer({
   const pick = (c: MentionCandidate) => {
     if (!mention) return
     const next = insertMention(text, caret, mention.start, c.name)
-    setPicked((p) => (p.some((x) => x.id === c.id) ? p : [...p, c]))
+    onDraft({ picked: picked.some((x) => x.id === c.id) ? picked : [...picked, c] })
     setIndex(0)
     place(next.text, next.caret)
   }
@@ -64,12 +65,9 @@ export function MessageComposer({
     // chỉ giữ người còn được nhắc trong nội dung cuối cùng
     const mentionIds = picked.filter((c) => body.includes(`@${c.name}`)).map((c) => c.id)
     dispatch({ type: 'SEND_MESSAGE', ...target, text: body, replyToId: replyTo?.id, mentionIds, attach })
-    setText('')
+    onDraft({ text: '', picked: [], attach: false, replyTo: null })
     setCaret(0)
-    setPicked([])
-    setAttach(false)
     setDismissed(false)
-    onClearReply()
     onSent()
     ref.current?.focus()
   }
@@ -112,7 +110,7 @@ export function MessageComposer({
           <p className="min-w-0 flex-1 truncate text-slate-600">
             Trả lời <strong className="text-slate-800">{personName(replyTo.authorId)}</strong>: {firstLine(replyTo.text)}
           </p>
-          <button type="button" aria-label="Bỏ trả lời" onClick={onClearReply} className="rounded p-0.5 text-slate-500 hover:bg-slate-200">
+          <button type="button" aria-label="Bỏ trả lời" onClick={() => onDraft({ replyTo: null })} className="rounded p-0.5 text-slate-500 hover:bg-slate-200">
             <X size={14} />
           </button>
         </div>
