@@ -184,8 +184,11 @@ export function snapEnds(fromV: string, toV: string, which: 'from' | 'to', key: 
 
 export type HrRole = 'staff' | 'manager' | 'leader'
 
+const TGD_ID = 'P-26'
+const CHU_TICH_ID = 'P-09'
+
 /** Vai trò dùng chung với bộ đổi vai trò toàn app (R-134): xem `features/roles/roles.ts`. */
-const HR_OF: Record<Role, HrRole> = { CHUYEN_VIEN: 'staff', TRUONG_PHONG: 'manager', LANH_DAO: 'leader' }
+const HR_OF: Record<Role, HrRole> = { CHUYEN_VIEN: 'staff', TRUONG_PHONG: 'manager', PHO_TGD: 'leader', TONG_GIAM_DOC: 'leader', CHU_TICH: 'leader' }
 export function roleOf(p: Person | undefined): HrRole {
   return HR_OF[roleOfPerson(p)]
 }
@@ -193,14 +196,17 @@ export const roleOfId = (id: string): HrRole => roleOf(personById.get(id))
 
 export const ROLE_LABELS: Record<HrRole, string> = { staff: 'Chuyên viên', manager: 'Trưởng phòng', leader: 'Lãnh đạo' }
 
-/** R-142: chuyên viên → Trưởng phòng của đơn vị (không có thì PTGĐ phụ trách); Trưởng phòng → PTGĐ phụ trách; Lãnh đạo → lãnh đạo khác. */
+/** R-142: chuyên viên → Trưởng phòng của đơn vị (không có thì PTGĐ phụ trách); Trưởng phòng → PTGĐ phụ trách; PTGĐ → Tổng Giám đốc; Tổng Giám đốc → Chủ tịch; Chủ tịch → Tổng Giám đốc (nhận để phối hợp). */
 export function defaultApprover(senderId: string): string {
   const s = personById.get(senderId)
   if (!s) return 'P-02'
   const role = roleOf(s)
   if (role === 'staff') return people.find((p) => p.unitId === s.unitId && roleOf(p) === 'manager')?.id ?? 'P-02'
   if (role === 'manager') return 'P-02'
-  return senderId === 'P-03' ? 'P-09' : 'P-03'
+  const r = roleOfPerson(s)
+  if (r === 'PHO_TGD') return TGD_ID
+  if (r === 'TONG_GIAM_DOC') return CHU_TICH_ID
+  return TGD_ID
 }
 
 export type Scope = 'mine' | 'approve' | 'unit' | 'all'

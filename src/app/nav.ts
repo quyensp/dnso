@@ -40,7 +40,7 @@ export const TASK_SUBS: { key: TaskSubKey; label: string; search: string; counte
 ]
 
 /** R-136: Trưởng phòng thấy "Phòng tôi" thay cho "Quá hạn" (vẫn 6 lối vào). */
-export const subsForRole = (role: 'LANH_DAO' | 'TRUONG_PHONG' | 'CHUYEN_VIEN') =>
+export const subsForRole = (role: string) =>
   role === 'TRUONG_PHONG' ? TASK_SUBS.map((s) => (s.key === 'qua-han' ? { key: 'phong-toi' as const, label: 'Phòng tôi', search: '?loc=scope:unit', counted: true } : s)) : TASK_SUBS
 
 /** Lối vào con đang hoạt động theo URL hiện tại. */

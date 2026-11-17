@@ -6,7 +6,7 @@ export const baselineConversations: Conversation[] = [
   { id: 'C-02', kind: 'NHOM', name: 'Nhóm nghiên cứu ĐMST', memberIds: ['P-01', 'P-05'], pinned: false, unread: 0 },
   { id: 'C-03', kind: 'NHOM', name: 'Hội thảo ĐMST quý IV', memberIds: ['P-01', 'P-05', 'P-07', 'P-08'], pinned: false, unread: 3 },
   { id: 'C-04', kind: 'NHOM', name: 'Công nghệ · cổng RC1', memberIds: ['P-01', 'P-04', 'P-06'], pinned: false, unread: 0 },
-  { id: 'C-05', kind: 'NHOM', name: 'Lãnh đạo Trung tâm', memberIds: ['P-01', 'P-02', 'P-03'], pinned: false, unread: 0 },
+  { id: 'C-05', kind: 'NHOM', name: 'Lãnh đạo Trung tâm', memberIds: ['P-01', 'P-02', 'P-03', 'P-09', 'P-26'], pinned: false, unread: 0 },
   { id: 'C-06', kind: 'NHOM', name: 'Hành chính sự kiện', memberIds: ['P-01', 'P-07', 'P-08'], pinned: false, unread: 0 },
   { id: 'C-07', kind: 'RIENG', name: 'Nguyễn Duy Văn', memberIds: ['P-01', 'P-04'], pinned: false, unread: 1 },
   { id: 'C-08', kind: 'RIENG', name: 'Phan Thái Trung', memberIds: ['P-01', 'P-02'], pinned: false, unread: 1 },

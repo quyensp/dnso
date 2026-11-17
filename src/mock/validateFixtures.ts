@@ -235,7 +235,7 @@ export function validateFixtures(): string[] {
   // 17. chức danh rút gọn (R-139, L-01)
   ran.add(17)
   const ts = (id: string) => people.find((p) => p.id === id)?.titleShort
-  const expectTs: [string, string][] = [['P-01', 'Trưởng phòng'], ['P-04', 'Chuyên viên'], ['P-07', 'Chuyên viên'], ['P-08', 'Chuyên viên'], ['P-09', 'Chủ tịch'], ['P-02', 'Phó Tổng Giám đốc Công nghệ và Đổi mới sáng tạo'], ['P-03', 'Phó Tổng Giám đốc Điều hành'], ['P-10', 'Phó Tổng Giám đốc phụ trách tài chính – đầu tư'], ['P-05', 'Chuyên viên tư vấn chuyển đổi số'], ['P-06', 'Chuyên viên công nghệ'], ['P-15', 'Chuyên viên truyền thông']]
+  const expectTs: [string, string][] = [['P-01', 'Trưởng phòng'], ['P-04', 'Chuyên viên'], ['P-07', 'Chuyên viên'], ['P-08', 'Chuyên viên'], ['P-09', 'Chủ tịch'], ['P-02', 'Phó Tổng Giám đốc Công nghệ và Đổi mới sáng tạo'], ['P-03', 'Phó Tổng Giám đốc Điều hành'], ['P-10', 'Phó Tổng Giám đốc phụ trách tài chính – đầu tư'], ['P-05', 'Chuyên viên tư vấn chuyển đổi số'], ['P-06', 'Chuyên viên công nghệ'], ['P-15', 'Chuyên viên truyền thông'], ['P-26', 'Tổng Giám đốc']]
   for (const [id, want] of expectTs) if (ts(id) !== want) fail(17, `${id}.titleShort="${ts(id)}" khác "${want}"`)
   invariantsRun = ran.size
   return errors

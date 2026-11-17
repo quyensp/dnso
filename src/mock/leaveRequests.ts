@@ -125,6 +125,21 @@ export const baselineLeaveRequests: LeaveRequest[] = [
     files: [],
     createdAt: at('11-19', '16:45'),
   },
+  // Tầng lãnh đạo: PTGĐ Điều hành xin nghỉ → Tổng Giám đốc duyệt; Tổng Giám đốc gửi đề nghị → Chủ tịch duyệt.
+  leave(13, 'NGHI_PHEP_NAM', 'P-03', 'P-26', 'CHO_DUYET', at('11-27', '08:00'), at('11-27', '17:00'), 'Nghỉ phép năm, đã giao Phó Tổng Giám đốc Phan Thái Trung điều hành thay trong ngày.', { createdAt: at('11-19', '09:15') }),
+  {
+    id: 'DT-2026-0014',
+    type: 'DE_NGHI',
+    senderId: 'P-26',
+    approverId: 'P-09',
+    status: 'CHO_DUYET',
+    amount: 0,
+    group: 'MUA_SAM',
+    money: 186000000,
+    reason: 'Đầu tư bộ thiết bị phòng lab trải nghiệm chuyển đổi số cho doanh nghiệp, theo kế hoạch quý IV.',
+    files: [{ name: 'To_trinh_thiet_bi_lab_Q4.pdf', sizeKb: 534, kind: 'PDF' }],
+    createdAt: at('11-19', '11:00'),
+  },
   // Nháp của P-05 (chưa gửi).
   leave(12, 'NGHI_PHEP_NAM', 'P-05', 'P-01', 'NHAP', at('12-04', '08:00'), at('12-04', '17:00'), 'Nghỉ phép năm đầu tháng 12.', { createdAt: at('11-20', '08:50') }),
 ]

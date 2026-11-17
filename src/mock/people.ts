@@ -32,6 +32,8 @@ const raw: Omit<Person, 'username' | 'titleShort'>[] = [
   { id: 'P-22', name: 'Nguyễn Quang Huy', title: 'Chuyên viên công nghệ', unitId: 'CN_CDS', staffCode: 'NV1148' },
   { id: 'P-23', name: 'Mai Tiến Đạt', title: 'Chuyên viên công nghệ', unitId: 'CN_CDS', staffCode: 'NV1155' },
   { id: 'P-24', name: 'Lê Đạt', title: 'Chuyên viên công nghệ', unitId: 'CN_CDS', staffCode: 'NV1162' },
+  // P-26: danh sách nhân sự chưa có dòng Tổng Giám đốc; tên tạm, thay khi Human cung cấp.
+  { id: 'P-26', name: 'Chưa có tên', title: 'Tổng Giám đốc', unitId: 'BTGD', staffCode: 'NV1176' },
   { id: 'P-25', name: 'Đỗ Thị Vân Anh', title: 'Chuyên viên - Phòng HCTH', unitId: 'HCTH', staffCode: 'NV1169' },
 ]
 

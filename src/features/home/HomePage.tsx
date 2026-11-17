@@ -10,7 +10,7 @@ import { dayNumber, daysSince, formatDate, formatShortDateTime } from '../../sha
 import { Badge } from '../../shared/ui/Badge'
 import { PersonName } from '../people/PersonName'
 import { buildNotifications } from '../notifications/notifications'
-import { myRole, ROLE_LABELS, type Role } from '../roles/roles'
+import { isLeader, myRole, ROLE_LABELS, type Role } from '../roles/roles'
 import { PRIORITY_LABELS, PRIORITY_TONE } from '../tasks/labels'
 import { blockedByOf, blockingOutOf, firstLine, impactOf, isClosed, progressOf } from '../tasks/rules'
 import { GROUP_LABELS, LEAVE_STATUS_LABELS, TYPE_LABELS, describePeriod, formatAmount, isApproverOf, leaveBadgeLabel, upcomingLeaves } from '../hr/leaveRules'
@@ -93,7 +93,7 @@ export function HomePage() {
     count: pendingTasks.length + pendingLeaves.length,
     onClick: () => document.querySelector('[data-home-block="cho-duyet"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   }
-  if (role === 'LANH_DAO') {
+  if (isLeader(role)) {
     cards = [
       approvalCard,
       cardOf('qua-han', 'Quá hạn toàn công ty', { flags: ['overdue'] }),
@@ -249,7 +249,7 @@ export function HomePage() {
   )
 
   let blocks: ReactNode
-  if (role === 'LANH_DAO') {
+  if (isLeader(role)) {
     const rows = units
       .map((u) => {
         const mine = roots.filter((t) => unitOf(t) === u.id && !isClosed(t.status))
@@ -414,7 +414,7 @@ export function HomePage() {
     <div className="h-full overflow-y-auto bg-slate-50 px-3 py-4 md:px-6">
       <div className="mx-auto max-w-5xl space-y-4" data-home-role={role}>
         <header>
-          <h1 className="text-xl font-bold">Chào buổi sáng, {me.name.split(' ').slice(-1)[0]}</h1>
+          <h1 className="text-xl font-bold">Chào buổi sáng{me.name === 'Chưa có tên' ? '' : `, ${me.name.split(' ').slice(-1)[0]}`}</h1>
           <p className="text-sm text-slate-600">{ROLE_LABELS[role]} · Hôm nay là {formatDate(DEMO_NOW)} (ngày mô phỏng).</p>
         </header>
         <section aria-label="Số liệu nhanh" className="grid grid-cols-2 gap-3 md:grid-cols-4">
