@@ -6,6 +6,7 @@ import type { Conversation } from '../../mock/types'
 import { Avatar } from '../../shared/ui/Avatar'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { conversationRows, rowTime } from './conversations'
+import { ConvMenuLi } from './ConvMenuLi'
 
 /** Tổng số tin chưa đọc của mọi hội thoại (chấm trên nút Tin nhắn). */
 export function useUnreadMessageCount(): number {
@@ -75,7 +76,7 @@ export function MessagePopover({
       <ul aria-label="Hội thoại gần nhất" className="min-h-0 flex-1 overflow-y-auto py-1">
         {rows.length === 0 && <li className="p-4 text-center text-sm text-slate-500">Không có hội thoại</li>}
         {rows.map(({ conv, last }) => (
-          <li key={conv.id}>
+          <ConvMenuLi key={conv.id} conv={conv} onOpen={() => onPick(conv)}>
             <button type="button" data-pop-conv={conv.id} onClick={() => onPick(conv)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-slate-50">
               {conv.kind === 'NHOM' ? (
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600"><Users size={18} /></span>
@@ -94,7 +95,7 @@ export function MessagePopover({
                 </span>
               </span>
             </button>
-          </li>
+          </ConvMenuLi>
         ))}
       </ul>
       <div className="border-t border-slate-200 px-3 py-2 text-right">

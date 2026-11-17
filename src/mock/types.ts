@@ -118,6 +118,11 @@ export interface Message {
   forwardedFrom?: string
   /** Dòng hệ thống trong hội thoại (R-127). */
   system?: boolean
+  /** Cảm xúc ngoài 👍 (👍 là Đã nhận, lưu ở ackIds): emoji → danh sách người (R-147). */
+  reactions?: Record<string, string[]>
+  /** Tin đã sửa / đã thu hồi (R-147). */
+  edited?: boolean
+  recalled?: boolean
 }
 
 export interface MessageAttachment {

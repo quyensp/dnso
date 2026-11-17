@@ -17,8 +17,13 @@ export interface NotifGroup {
 }
 
 /** R-114: thông báo sinh từ dữ liệu demo (không có hệ thống thông báo thật). */
-export function buildNotifications(tasks: Task[], messages: Message[]): NotificationItem[] {
+export function buildNotifications(tasks: Task[], messages: Message[], fired: string[] = [], mutedTasks: string[] = [], mutedConvs: string[] = []): NotificationItem[] {
   const out: NotificationItem[] = [...baselineNotifications]
+  // R-147: "Nhắc tôi sau" đã đến giờ
+  for (const mid of fired) {
+    const m = messages.find((x) => x.id === mid)
+    if (m) out.push({ id: `rm-${mid}`, kind: 'NHAC', taskId: m.taskId, convId: m.convId, text: `Đến giờ nhắc: ${firstLine(m.text) || 'tệp đính kèm'}`, at: DEMO_NOW, urgent: true })
+  }
   const byId = new Map(tasks.map((t) => [t.id, t]))
   for (const m of messages) {
     if (m.authorId === ME) continue
@@ -44,7 +49,7 @@ export function buildNotifications(tasks: Task[], messages: Message[]): Notifica
       out.push({ id: `qh-${t.id}`, kind: 'QUA_HAN', taskId: t.id, text: `${t.id} đã quá hạn (hạn ${formatDate(t.due)})`, at: t.due, urgent: true })
     }
   }
-  return out
+  return out.filter((n) => !(n.taskId && mutedTasks.includes(n.taskId)) && !(n.convId && mutedConvs.includes(n.convId)))
 }
 
 /**

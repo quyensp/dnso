@@ -1,4 +1,4 @@
-import { Copy, CornerUpLeft, Forward, ListPlus, MoreHorizontal, Pin, PinOff, ThumbsUp, Eye, FolderInput } from 'lucide-react'
+import { Copy, CornerUpLeft, Forward, ListPlus, MoreHorizontal, Pin, PinOff, Eye, FolderInput } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ME } from '../../../mock/demoToday'
@@ -12,6 +12,10 @@ import { useToast } from '../../../shared/ui/Toast'
 import { ROLE_LABELS } from '../labels'
 import { applyDocRole, firstLine, splitMentions } from '../rules'
 import { FileKindIcon } from './AttachStrip'
+import { Button } from '../../../shared/ui/Button'
+import { Modal } from '../../../shared/ui/Modal'
+import { OPEN_CHAT_EVENT } from '../../people/PersonName'
+import { ViewersDialog } from './ViewersDialog'
 import { PersonName } from '../../people/PersonName'
 import { useChatScope } from './ChatScope'
 import { AttachToTaskDialog, ForwardDialog } from './TargetDialogs'
@@ -55,15 +59,21 @@ function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc:
     toast({ title: `Đã đưa ${doc.name} vào ${ROLE_LABELS[role]}` })
   }
 
+  const [fwd, setFwd] = useState(false)
   const cm = useContextMenu(() => [
-    { label: 'Xem', icon: <Eye size={14} />, onClick: () => onOpenFile(doc.id) },
+    { label: 'Xem', icon: <Eye size={14} />, shortcut: 'Enter', onClick: () => onOpenFile(doc.id) },
+    { label: 'Tải về', onClick: () => toast({ title: 'Bản demo: không tải tệp thật' }) },
+    { separator: true },
     scope.taskId
-      ? { label: 'Đưa vào tài liệu việc', icon: <FolderInput size={14} />, sub: FILE_ROLES.map((r) => ({ label: ROLE_LABELS[r], onClick: () => setRole(r) })) }
+      ? { label: 'Lưu vào tài liệu việc', icon: <FolderInput size={14} />, sub: FILE_ROLES.map((r) => ({ label: ROLE_LABELS[r], onClick: () => setRole(r) })) }
       : { label: 'Gắn vào việc…', icon: <FolderInput size={14} />, onClick: () => setAttaching(true) },
+    { separator: true },
+    { label: 'Chuyển tiếp', onClick: () => setFwd(true) },
+    { label: 'Sao chép liên kết', shortcut: 'Ctrl+Shift+C', onClick: async () => toast({ title: (await copyText(`demo://tep/${doc.id}`)) ? 'Đã sao chép liên kết' : 'Bôi đen để sao chép' }) },
   ])
 
   return (
-    <div data-attachment={doc.id} onContextMenu={cm.onContextMenu} className="mt-1 max-w-full">
+    <div data-attachment={doc.id} onContextMenu={cm.onContextMenu} onKeyDown={cm.onKeyDown} className="mt-1 max-w-full">
       <div className="inline-flex max-w-full items-center gap-1 rounded bg-slate-100 pr-1 text-xs text-slate-700">
         <button type="button" title="Mở trong Tài liệu" onClick={() => onOpenFile(doc.id)} className="inline-flex min-w-0 items-center gap-1.5 rounded px-2 py-1 hover:bg-slate-200">
           <FileKindIcon kind={doc.kind} size={14} />
@@ -83,6 +93,15 @@ function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc:
       )}
       {att.uploading === false && <p data-sent className="mt-0.5 text-[11px] text-emerald-700">Đã gửi</p>}
       {cm.menu}
+      {fwd && (
+        <ForwardDialog
+          onClose={() => setFwd(false)}
+          onPick={(to, label) => {
+            dispatch({ type: 'FORWARD_DOC', docId: doc.id, from: scope.label, to })
+            toast({ title: `Đã chuyển tiếp tới ${label}` })
+          }}
+        />
+      )}
       {attaching && (
         <AttachToTaskDialog
           onClose={() => setAttaching(false)}
@@ -103,6 +122,10 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
   const toast = useToast()
   const scope = useChatScope()
   const [forwarding, setForwarding] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [recalling, setRecalling] = useState(false)
+  const [viewers, setViewers] = useState(false)
+  const { conversations, tasks } = useStore()
   const [sel, setSel] = useState<{ text: string; x: number; y: number } | null>(null)
   const textRef = useRef<HTMLParagraphElement>(null)
   const press = useRef<number | undefined>(undefined)
@@ -125,14 +148,61 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
     dispatch({ type: 'TOGGLE_PIN', key: scope.key, messageId: m.id })
   }
 
-  const cm = useContextMenu(() => [
-    { label: 'Trả lời', icon: <CornerUpLeft size={14} />, onClick: () => onReply(m) },
-    { label: 'Đã nhận', icon: <ThumbsUp size={14} />, onClick: ack },
-    { label: 'Sao chép', icon: <Copy size={14} />, onClick: copy },
-    { label: 'Chuyển tiếp', icon: <Forward size={14} />, onClick: () => setForwarding(true) },
-    { label: pinnedHere ? 'Bỏ ghim' : 'Ghim tin', icon: pinnedHere ? <PinOff size={14} /> : <Pin size={14} />, onClick: togglePin },
-    ...(canCreate ? [{ label: create.label, icon: <ListPlus size={14} />, onClick: create.run }] : []),
-  ])
+  const own = m.authorId === ME
+  const conv = m.convId ? conversations.find((c) => c.id === m.convId) : undefined
+  const reactTo = (emoji: string) => (emoji === '👍' ? ack() : dispatch({ type: 'TOGGLE_REACTION', messageId: m.id, emoji, personId: ME }))
+  const remind = (minutes: number, label: string) => {
+    dispatch({ type: 'ADD_REMINDER', messageId: m.id, minutes })
+    toast({ title: `Sẽ nhắc sau ${label}` })
+  }
+  const markUnread = () => {
+    if (conv) {
+      const after = messages.filter((x) => x.convId === conv.id && Date.parse(x.at) >= Date.parse(m.at) && x.authorId !== ME).length
+      dispatch({ type: 'SET_CONV_UNREAD', convId: conv.id, unread: Math.max(1, after) })
+    }
+    toast({ title: 'Đã đánh dấu chưa đọc từ tin này' })
+  }
+  // R-148: cấp đầu ≤ 8, nhóm có vạch ngăn, nguy hiểm cuối cùng; hàng emoji ở đỉnh menu (không phải menu con)
+  const cm = useContextMenu(
+    () => [
+      { label: 'Trả lời', icon: <CornerUpLeft size={14} />, onClick: () => onReply(m) },
+      { label: 'Sao chép', icon: <Copy size={14} />, shortcut: 'Ctrl+C', onClick: copy },
+      { label: 'Chuyển tiếp', icon: <Forward size={14} />, onClick: () => setForwarding(true) },
+      { label: pinnedHere ? 'Bỏ ghim' : 'Ghim tin', icon: pinnedHere ? <PinOff size={14} /> : <Pin size={14} />, onClick: togglePin },
+      ...(canCreate ? [{ label: create.label, icon: <ListPlus size={14} />, onClick: create.run }] : []),
+      { separator: true as const },
+      {
+        label: 'Thêm',
+        sub: [
+          ...(conv?.kind === 'NHOM' && !own ? [{ label: 'Trả lời riêng', onClick: () => { window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: { personId: m.authorId, prefillMessageId: m.id } })) } }] : []),
+          { label: 'Nhắc tôi sau 30 phút', onClick: () => remind(30, '30 phút') },
+          { label: 'Nhắc tôi sau 1 giờ', onClick: () => remind(60, '1 giờ') },
+          { label: 'Nhắc tôi sau ngày mai 08:00', onClick: () => remind(1380, 'ngày mai 08:00') },
+          { label: 'Đánh dấu chưa đọc từ đây', onClick: markUnread },
+          { label: 'Xem ai đã xem', onClick: () => setViewers(true) },
+        ],
+      },
+      ...(own ? [{ separator: true as const }, { label: 'Sửa', onClick: () => setEditing(m.text) }, { label: 'Thu hồi', danger: true, onClick: () => setRecalling(true) }] : []),
+    ],
+    (close) => (
+      <div data-emoji-row className="flex items-center gap-1">
+        {['👍', '❤️', '😂', '😮', '😢'].map((e) => (
+          <button
+            key={e}
+            type="button"
+            aria-label={`Thả cảm xúc ${e}`}
+            onClick={() => {
+              reactTo(e)
+              close()
+            }}
+            className="h-8 w-8 rounded text-lg hover:bg-slate-100"
+          >
+            {e}
+          </button>
+        ))}
+      </div>
+    ),
+  )
 
   // R-124: nút nổi "Trích dẫn" khi bôi đen một đoạn chữ trong tin này.
   useEffect(() => {
@@ -154,6 +224,14 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
     setSel({ text: t, x: r.left, y: r.top })
   }
 
+  if (m.recalled) {
+    return (
+      <li data-msg-id={m.id} data-recalled className="my-1 px-1.5 text-sm italic text-slate-400">
+        <PersonName id={m.authorId} variant="inline" interactive={false} /> · Tin đã được thu hồi
+      </li>
+    )
+  }
+
   if (m.system) {
     return <li data-msg-id={m.id} data-system className="my-2 text-center text-xs italic text-slate-500">{m.text}</li>
   }
@@ -165,6 +243,8 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
     <li
       data-msg-id={m.id}
       onContextMenu={cm.onContextMenu}
+      onKeyDown={cm.onKeyDown}
+      tabIndex={-1}
       // R-124: nhấn giữ trên cảm ứng mở cùng menu.
       onTouchStart={(e) => {
         const t = e.touches[0]
@@ -203,7 +283,15 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
           ) : (
             <p className="mb-1 rounded border-l-4 border-slate-300 bg-slate-100 px-2 py-1 text-xs italic text-slate-500">Tin gốc không còn</p>
           ))}
-        {m.text && (
+        {editing !== null ? (
+          <div className="space-y-1">
+            <textarea aria-label="Sửa tin nhắn" autoFocus value={editing} onChange={(e) => setEditing(e.target.value)} rows={2} className="w-full rounded border border-slate-300 p-1.5 text-sm" />
+            <div className="flex gap-2">
+              <button type="button" disabled={!editing.trim()} onClick={() => { dispatch({ type: 'EDIT_MESSAGE', messageId: m.id, text: editing.trim() }); setEditing(null) }} className="rounded border border-slate-300 px-2 py-0.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50">Lưu</button>
+              <button type="button" onClick={() => setEditing(null)} className="rounded px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100">Huỷ</button>
+            </div>
+          </div>
+        ) : m.text && (
           <p ref={textRef} onMouseUp={onSelect} onKeyUp={onSelect} className="select-text whitespace-pre-wrap break-words text-sm" data-msg-text>
             {splitMentions(m.text, mentionNames).map((seg, i) => (seg.mention ? <strong key={i} className="font-bold text-indigo-800">{seg.text}</strong> : <span key={i}>{seg.text}</span>))}
           </p>
@@ -216,6 +304,12 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
           <button type="button" data-inline-more aria-label="Thao tác với tin nhắn" aria-haspopup="menu" onClick={cm.openFromButton} className="hidden h-8 w-8 items-center justify-center rounded text-slate-500 hover:bg-slate-100 [@media(hover:none)]:inline-flex">
             <MoreHorizontal size={16} />
           </button>
+          {m.edited && <span data-edited className="text-slate-400">đã chỉnh sửa</span>}
+          {Object.entries(m.reactions ?? {}).map(([emoji, ids]) => (
+            <span key={emoji} data-reaction={emoji} title={ids.map((id) => personName(id)).join(', ')} className="inline-flex items-center gap-1 rounded-full border border-slate-300 px-2 py-0.5 text-slate-700">
+              <span aria-hidden>{emoji}</span> <span className="font-semibold">{ids.length}</span>
+            </span>
+          ))}
           {m.ackIds.length > 0 && (
             <span data-acks title={m.ackIds.map((id) => personName(id)).join(', ')} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${acked ? 'border-indigo-400 bg-indigo-50 text-indigo-800' : 'border-slate-300 text-slate-600'}`}>
               <span aria-hidden>👍</span> Đã nhận <span className="font-semibold">{m.ackIds.length}</span>
@@ -235,6 +329,22 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
         <button type="button" aria-label="Thao tác với tin nhắn" title="Thêm" aria-haspopup="menu" onClick={cm.openFromButton} className={barBtn}><MoreHorizontal size={14} /></button>
       </div>
       {cm.menu}
+      {recalling && (
+        <Modal
+          title="Thu hồi tin nhắn?"
+          width={420}
+          onClose={() => setRecalling(false)}
+          footer={
+            <>
+              <Button onClick={() => setRecalling(false)}>Huỷ</Button>
+              <Button variant="danger" onClick={() => { dispatch({ type: 'RECALL_MESSAGE', messageId: m.id }); setRecalling(false) }}>Thu hồi</Button>
+            </>
+          }
+        >
+          <p className="text-sm">Tin sẽ hiện là "Tin đã được thu hồi"; tệp kèm trong Chưa phân loại (nếu chưa đổi vai trò) sẽ được gỡ.</p>
+        </Modal>
+      )}
+      {viewers && <ViewersDialog message={m} taskId={m.taskId} onClose={() => setViewers(false)} tasks={tasks} conv={conv} />}
       {forwarding && (
         <ForwardDialog
           onClose={() => setForwarding(false)}

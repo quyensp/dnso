@@ -1,5 +1,5 @@
 import { ArrowLeft, Users } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ME } from '../../mock/demoToday'
 import { personName } from '../../mock/directory'
@@ -13,6 +13,7 @@ import { ChatScopeProvider } from '../tasks/components/ChatScope'
 import { MessageComposer } from '../tasks/components/MessageComposer'
 import { MessageList } from '../tasks/components/MessageList'
 import { PersonName } from '../people/PersonName'
+import { takePrefill } from './chatPrefill'
 import { FileViewer } from '../tasks/components/FileViewer'
 import { NewTaskModal } from '../tasks/NewTaskModal'
 import { messagesOfConv } from '../tasks/selectors'
@@ -25,6 +26,13 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
   const navigate = useNavigate()
   const drafts = useDrafts()
   const draft = drafts.get(conv.id)
+  // R-147 "Trả lời riêng": ô soạn có sẵn trích tin gốc.
+  useEffect(() => {
+    const mid = takePrefill(conv.id)
+    const orig = mid ? messages.find((x) => x.id === mid) : undefined
+    if (orig) drafts.patch(conv.id, { replyTo: orig, quote: null })
+    // eslint-disable-next-line
+  }, [conv.id])
   const [sentTick, setSentTick] = useState(0)
   const [creating, setCreating] = useState<Message | null>(null)
   const otherId = conv.kind === 'RIENG' ? conv.memberIds.find((m) => m !== ME) : undefined

@@ -1,10 +1,10 @@
-import { ArrowLeft, ArrowRight, ChevronRight, ExternalLink, MoveRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch } from '../../../mock/store'
 import type { StatusCode, Task } from '../../../mock/types'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
-import { MoreButton, useContextMenu } from '../../../shared/ui/ContextMenu'
+import { useTaskMenu } from '../taskMenu'
 import { Modal } from '../../../shared/ui/Modal'
 import { useIsMobile } from '../../../shared/useMediaQuery'
 import { STATUS_LABELS, STATUS_ORDER, STATUS_TONE } from '../labels'
@@ -23,14 +23,7 @@ interface CardProps {
 /** Thẻ việc: kéo thả, mũi tên, menu "Chuyển sang ▸" (R-101, R-121). */
 function BoardCard({ task, ctx, url, onMove }: CardProps) {
   const idx = STATUS_ORDER.indexOf(task.status)
-  const cm = useContextMenu(() => [
-    { label: 'Mở', icon: <ExternalLink size={14} />, onClick: () => url.openTask(task.id) },
-    {
-      label: 'Chuyển sang',
-      icon: <MoveRight size={14} />,
-      sub: STATUS_ORDER.filter((s) => s !== task.status).map((s) => ({ label: STATUS_LABELS[s], onClick: () => onMove(task, s) })),
-    },
-  ])
+  const tm = useTaskMenu()
   const arrow = 'inline-flex h-7 w-7 items-center justify-center rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-30'
   return (
     <li
@@ -40,7 +33,8 @@ function BoardCard({ task, ctx, url, onMove }: CardProps) {
         e.dataTransfer.setData('text/plain', task.id)
         e.dataTransfer.effectAllowed = 'move'
       }}
-      onContextMenu={cm.onContextMenu}
+      tabIndex={-1}
+      {...tm.hostProps(task.id)}
       className="group cursor-grab rounded-lg border border-slate-200 bg-white p-2.5 shadow-sm active:cursor-grabbing"
     >
       <button type="button" onClick={() => url.openTask(task.id)} className="block w-full text-left">
@@ -52,9 +46,8 @@ function BoardCard({ task, ctx, url, onMove }: CardProps) {
       <div className="mt-2 flex items-center gap-1">
         <button type="button" aria-label={`Chuyển ${task.id} về ${STATUS_LABELS[STATUS_ORDER[idx - 1]] ?? ''}`} disabled={idx <= 0} onClick={() => onMove(task, STATUS_ORDER[idx - 1])} className={arrow}><ArrowLeft size={14} /></button>
         <button type="button" aria-label={`Chuyển ${task.id} sang ${STATUS_LABELS[STATUS_ORDER[idx + 1]] ?? ''}`} disabled={idx >= STATUS_ORDER.length - 1} onClick={() => onMove(task, STATUS_ORDER[idx + 1])} className={arrow}><ArrowRight size={14} /></button>
-        <span className="ml-auto"><MoreButton cm={cm} label={`Thao tác với thẻ ${task.id}`} alwaysVisible /></span>
+        <button type="button" aria-label={`Thao tác với thẻ ${task.id}`} onClick={(e) => tm.openFromButton(task.id, e)} className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded text-slate-600 hover:bg-slate-100">⋯</button>
       </div>
-      {cm.menu}
     </li>
   )
 }

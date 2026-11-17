@@ -1,3 +1,4 @@
+import { useTaskMenu } from '../taskMenu'
 import { useMemo, useState } from 'react'
 import { DEMO_NOW } from '../../../mock/demoToday'
 import { personById, personName, projectById, unitById } from '../../../mock/directory'
@@ -61,6 +62,7 @@ export function ganttGroups(tasks: Task[], by: GanttGroup): { key: string; label
  * startDate tới due, vạch hôm nay, mũi tên phụ thuộc (đặc = Chặn cứng, nét đứt = Mốc, đỏ nếu đang chặn).
  */
 export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: DataCtx; url: TaskUrlState; groups: ReturnType<typeof ganttGroups> }) {
+  const tm = useTaskMenu()
   const mobile = useIsMobile()
   const [zoom, setZoom] = useState<Zoom>('tuan')
   const px = PX[zoom]
@@ -182,6 +184,7 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
                       type="button"
                       data-gantt-bar={t.id}
                       title={`${t.id} · ${t.name}`}
+                      {...tm.hostProps(t.id)}
                       onClick={() => url.openTask(t.id)}
                       className={`absolute truncate rounded px-1.5 text-left text-[11px] font-medium ${BAR_TONE[t.status]} ${isOverdue(t) ? 'border border-red-500' : ''}`}
                       style={{ left: x1, width: w, top: (ROW_H - BAR_H) / 2, height: BAR_H }}

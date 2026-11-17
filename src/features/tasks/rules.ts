@@ -228,7 +228,7 @@ export function statusPatch(task: Task, status: StatusCode): Partial<Task> {
 export const formatTaskId = (n: number): string => `T-${String(n).padStart(3, '0')}`
 
 /** Lõi tạo việc nhỏ: owner/hạn/dự án theo mẹ (R-51, R-85). */
-function subtaskBase(parent: Task, id: string, name: string, done: boolean): Task {
+export function subtaskBase(parent: Task, id: string, name: string, done: boolean): Task {
   return {
     id,
     name,

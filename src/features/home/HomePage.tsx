@@ -19,7 +19,7 @@ export const OPEN_BELL_EVENT = 'sp007:open-bell'
 
 /** R-123: Tổng quan `/tong-quan`: trả lời "hôm nay tôi cần làm gì?" bằng dữ liệu demo, không có nút chưa dùng được. */
 export function HomePage() {
-  const { tasks, dependencies, messages, readNotifs } = useStore()
+  const { tasks, dependencies, messages, readNotifs, firedReminders, mutedTasks, mutedConvs } = useStore()
   const navigate = useNavigate()
   const me = personById.get(ME)!
   const ctx = useMemo(() => makeCtx(tasks, dependencies), [tasks, dependencies])
@@ -27,9 +27,9 @@ export function HomePage() {
 
   const count = (f: Partial<Filters>) => tasks.filter((t) => !t.parentId && matchesFilters(t, { ...none, ...f }, '', ctx)).length
   const unreadMentions = useMemo(() => {
-    const items = buildNotifications(tasks, messages).filter((n) => n.kind === 'NHAC')
+    const items = buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs).filter((n) => n.kind === 'NHAC')
     return new Set(items.filter((n) => !readNotifs.includes(n.id)).map((n) => n.taskId ?? n.convId)).size
-  }, [tasks, messages, readNotifs])
+  }, [tasks, messages, readNotifs, firedReminders, mutedTasks, mutedConvs])
 
   const cards: { key: string; label: string; count: number; to?: string; onClick?: () => void }[] = [
     { key: 'cho-duyet', label: 'Chờ tôi duyệt', count: count({ scope: 'approve' }), to: '/giao-viec?loc=scope:approve' },

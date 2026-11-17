@@ -9,6 +9,9 @@ import { MoreButton, useContextMenu } from '../../../shared/ui/ContextMenu'
 import { useToast } from '../../../shared/ui/Toast'
 import { ROLE_LABELS, ROLE_ORDER } from '../labels'
 import { DOWNLOAD_TOAST } from './FileViewer'
+import { ForwardDialog } from './TargetDialogs'
+import { copyText } from '../../../shared/clipboard'
+import { useDispatch } from '../../../mock/store'
 
 const ver = (n: number) => `v${String(n).padStart(2, '0')}`
 export const docMeta = (d: Doc) => `${unitById.get(d.unitId)?.name ?? d.unitId} · ${personName(d.uploaderId)} · ${formatDate(d.uploadedAt)} · ${ver(d.version)}`
@@ -29,17 +32,25 @@ export function DocCard({ doc, td, older, onView, onRole, onPrimary, onRemove }:
   const [confirming, setConfirming] = useState(false)
   const [showOlder, setShowOlder] = useState(false)
   const download = () => toast({ title: DOWNLOAD_TOAST })
+  const [fwd, setFwd] = useState(false)
+  const dispatch = useDispatch()
+  // R-148: Xem/Tải → thao tác chính → chuyển tiếp/sao chép → nguy hiểm
   const cm = useContextMenu(() => [
-    { label: 'Xem', icon: <Eye size={14} />, onClick: () => onView(doc.id) },
+    { label: 'Xem', icon: <Eye size={14} />, shortcut: 'Enter', onClick: () => onView(doc.id) },
     { label: 'Tải về', icon: <Download size={14} />, onClick: download },
+    { separator: true },
     { label: 'Đổi vai trò', sub: ROLE_ORDER.filter((r) => r !== td.role).map((r) => ({ label: ROLE_LABELS[r], onClick: () => onRole(doc.id, r) })) },
     ...(td.role === 'KET_QUA' && !td.primary ? [{ label: 'Đánh dấu Output chính', icon: <Star size={14} />, onClick: () => onPrimary(doc.id) }] : []),
+    { separator: true },
+    { label: 'Chuyển tiếp', onClick: () => setFwd(true) },
+    { label: 'Sao chép liên kết', shortcut: 'Ctrl+Shift+C', onClick: async () => toast({ title: (await copyText(`demo://tep/${doc.id}`)) ? 'Đã sao chép liên kết' : 'Bôi đen để sao chép' }) },
+    { separator: true },
     { label: 'Gỡ khỏi việc', icon: <Trash2 size={14} />, danger: true, onClick: () => setConfirming(true) },
   ])
   const act = 'inline-flex h-8 min-w-8 items-center gap-1.5 rounded border border-slate-300 bg-white px-2 text-sm text-slate-700 hover:bg-slate-50'
 
   return (
-    <li data-doc-id={doc.id} onContextMenu={cm.onContextMenu} className="group rounded-lg border border-slate-200 bg-white p-2 text-sm">
+    <li data-doc-id={doc.id} tabIndex={-1} onContextMenu={cm.onContextMenu} onKeyDown={cm.onKeyDown} className="group rounded-lg border border-slate-200 bg-white p-2 text-sm">
       <div className="flex items-start gap-2">
         <FileText size={18} className="mt-0.5 shrink-0 text-slate-400" />
         <div className="min-w-0 flex-1">
@@ -92,6 +103,15 @@ export function DocCard({ doc, td, older, onView, onRole, onPrimary, onRemove }:
         </div>
       )}
       {cm.menu}
+      {fwd && (
+        <ForwardDialog
+          onClose={() => setFwd(false)}
+          onPick={(to, label) => {
+            dispatch({ type: 'FORWARD_DOC', docId: doc.id, from: `Tài liệu · ${doc.name}`, to })
+            toast({ title: `Đã chuyển tiếp tới ${label}` })
+          }}
+        />
+      )}
     </li>
   )
 }

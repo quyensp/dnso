@@ -2,6 +2,7 @@ import { Pin, Search, Users } from 'lucide-react'
 import { personName } from '../../mock/directory'
 import type { Conversation } from '../../mock/types'
 import { Avatar } from '../../shared/ui/Avatar'
+import { ConvMenuLi } from './ConvMenuLi'
 import { CONV_FILTER_LABELS, rowTime, type ConvFilter, type ConvRow } from './conversations'
 
 /** R-110: cột trái của Nhắn tin. */
@@ -50,7 +51,7 @@ export function ConversationList({
       <ul aria-label="Hội thoại" className="min-h-0 flex-1 overflow-y-auto">
         {rows.length === 0 && <li className="p-4 text-center text-sm text-slate-500">Không có hội thoại</li>}
         {rows.map(({ conv, last }) => (
-          <li key={conv.id} data-conv-id={conv.id}>
+          <ConvMenuLi key={conv.id} conv={conv} data-conv-id={conv.id} onOpen={() => onSelect(conv)}>
             <button
               type="button"
               onClick={() => onSelect(conv)}
@@ -73,7 +74,7 @@ export function ConversationList({
                 </span>
               </span>
             </button>
-          </li>
+          </ConvMenuLi>
         ))}
       </ul>
     </div>

@@ -1,3 +1,4 @@
+import { useTaskMenu } from '../taskMenu'
 import { ChevronDown, ChevronRight, SearchX } from 'lucide-react'
 import { useState } from 'react'
 import { unitNameOfPerson } from '../../../mock/directory'
@@ -77,7 +78,13 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
     )
   }
 
+  const tm = useTaskMenu()
   const open = (t: Task) => url.openTask(t.id)
+  const click = (t: Task, e: React.MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); tm.select(t.id, e); return }
+    if (tm.selected.length) tm.clear()
+    open(t)
+  }
 
   const flatten = (row: Row): { row: Row; child: boolean }[] => [
     { row, child: false },
@@ -114,8 +121,10 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
                   <article
                     key={t.id}
                     data-task-id={t.id}
-                    onClick={() => open(t)}
-                    className={`cursor-pointer rounded-lg border border-slate-200 bg-white p-3 ${child ? 'ml-4' : ''} ${row.muted ? 'opacity-60' : ''} ${highlightId === t.id ? 'row-flash' : ''}`}
+                    data-selected={tm.isSelected(t.id) || undefined}
+                    {...tm.hostProps(t.id)}
+                    onClick={(e) => click(t, e)}
+                    className={`cursor-pointer rounded-lg border bg-white p-3 ${tm.isSelected(t.id) ? 'border-indigo-500 ring-1 ring-indigo-300' : 'border-slate-200'} ${child ? 'ml-4' : ''} ${row.muted ? 'opacity-60' : ''} ${highlightId === t.id ? 'row-flash' : ''}`}
                   >
                     <p className="text-sm font-semibold">{t.name}</p>
                     <p className="flex flex-wrap items-center gap-x-1 text-xs text-slate-500">{t.id} · <PersonName id={t.ownerId} variant="inline" interactive={false} /> · Hạn {formatDate(t.due)}</p>
@@ -170,11 +179,14 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
                   key={t.id}
                   data-task-id={t.id}
                   tabIndex={0}
-                  onClick={() => open(t)}
+                  data-selected={tm.isSelected(t.id) || undefined}
+                  {...tm.hostProps(t.id)}
+                  onClick={(e) => click(t, e)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') open(t)
+                    else tm.hostProps(t.id).onKeyDown(e)
                   }}
-                  className={`cursor-pointer border-b border-slate-100 bg-white align-top hover:bg-indigo-50/50 ${row.muted ? 'opacity-60' : ''} ${highlightId === t.id ? 'row-flash' : ''}`}
+                  className={`cursor-pointer border-b border-slate-100 ${tm.isSelected(t.id) ? 'bg-indigo-100' : 'bg-white'} align-top hover:bg-indigo-50/50 ${row.muted ? 'opacity-60' : ''} ${highlightId === t.id ? 'row-flash' : ''}`}
                 >
                   <td className={`px-3 py-2 ${child ? 'pl-8' : ''}`}>
                     <p className="font-medium">{child && <span className="mr-1 text-slate-400">↳</span>}{t.name}</p>

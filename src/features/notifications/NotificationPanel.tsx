@@ -4,29 +4,54 @@ import { useDispatch, useStore } from '../../mock/store'
 import { formatShortDateTime } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { useIsMobile } from '../../shared/useMediaQuery'
+import { useContextMenu } from '../../shared/ui/ContextMenu'
 import { PersonName } from '../people/PersonName'
 import { buildNotifications, groupNotifications, type NotifGroup } from './notifications'
 
 type Filter = 'tat-ca' | 'chua-doc'
 
+/** R-146/R-148: menu dòng thông báo: Mở — Đánh dấu đã đọc · Tắt thông báo của việc này. */
+function NotifLi({ g, onOpen, children }: { g: NotifGroup; onOpen: (g: NotifGroup) => void; children: React.ReactNode }) {
+  const dispatch = useDispatch()
+  const cm = useContextMenu(() => [
+    {
+      label: 'Mở',
+      shortcut: 'Enter',
+      onClick: () => {
+        dispatch({ type: 'MARK_NOTIFS_READ', keys: g.items.map((i) => i.id) })
+        onOpen(g)
+      },
+    },
+    { separator: true },
+    { label: 'Đánh dấu đã đọc', disabled: g.read, reason: 'Đã đọc rồi', onClick: () => dispatch({ type: 'MARK_NOTIFS_READ', keys: g.items.map((i) => i.id) }) },
+    ...(g.taskId ? [{ label: 'Tắt thông báo của việc này', onClick: () => dispatch({ type: 'MUTE_TASK_NOTIFS', taskId: g.taskId! }) }] : []),
+  ])
+  return (
+    <li onContextMenu={cm.onContextMenu} onKeyDown={cm.onKeyDown}>
+      {children}
+      {cm.menu}
+    </li>
+  )
+}
+
 /** Số chưa đọc cho chấm trên chuông (đếm dòng đã gộp). */
 export function useUnreadNotifCount(): number {
-  const { tasks, messages, readNotifs } = useStore()
+  const { tasks, messages, readNotifs, firedReminders, mutedTasks, mutedConvs } = useStore()
   return useMemo(() => {
-    const g = groupNotifications(buildNotifications(tasks, messages), readNotifs)
+    const g = groupNotifications(buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs), readNotifs)
     return [...g.urgent, ...g.other].filter((x) => !x.read).length
-  }, [tasks, messages, readNotifs])
+  }, [tasks, messages, readNotifs, firedReminders, mutedTasks, mutedConvs])
 }
 
 /** R-114: panel Thông báo neo dưới chuông (mobile: sheet). */
 export function NotificationPanel({ onClose, onOpen }: { onClose: () => void; onOpen: (g: NotifGroup) => void }) {
-  const { tasks, messages, readNotifs, conversations } = useStore()
+  const { tasks, messages, readNotifs, conversations, firedReminders, mutedTasks, mutedConvs } = useStore()
   const dispatch = useDispatch()
   const mobile = useIsMobile()
   const [filter, setFilter] = useState<Filter>('tat-ca')
   const ref = useRef<HTMLDivElement>(null)
 
-  const all = useMemo(() => buildNotifications(tasks, messages), [tasks, messages])
+  const all = useMemo(() => buildNotifications(tasks, messages, firedReminders, mutedTasks, mutedConvs), [tasks, messages, firedReminders, mutedTasks, mutedConvs])
   const groups = useMemo(() => groupNotifications(all, readNotifs), [all, readNotifs])
   const titleOf = (g: NotifGroup): string => {
     if (g.taskId) return `${g.taskId} · ${tasks.find((t) => t.id === g.taskId)?.name ?? ''}`
@@ -62,7 +87,7 @@ export function NotificationPanel({ onClose, onOpen }: { onClose: () => void; on
         <h3 className="bg-slate-50 px-3 py-1.5 text-xs font-semibold uppercase text-slate-500">{title}</h3>
         <ul>
           {shown.map((g) => (
-            <li key={g.key}>
+            <NotifLi key={g.key} g={g} onOpen={onOpen}>
               <button
                 type="button"
                 data-notif={g.key}
@@ -82,7 +107,7 @@ export function NotificationPanel({ onClose, onOpen }: { onClose: () => void; on
                   <span className="block text-xs text-slate-400">{formatShortDateTime(g.at)}</span>
                 </span>
               </button>
-            </li>
+            </NotifLi>
           ))}
         </ul>
       </section>

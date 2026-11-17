@@ -20,6 +20,11 @@ export interface StoreState {
   conversations: Conversation[]
   /** Khoá thông báo đã đọc (R-114). */
   readNotifs: string[]
+  /** Nhắc tôi sau (R-147): đến hạn theo bộ đếm phút demo, và đã bắn. */
+  reminders: { id: string; messageId: string; due: number }[]
+  firedReminders: string[]
+  mutedConvs: string[]
+  mutedTasks: string[]
   /** Tin ghim theo việc hoặc hội thoại, tối đa 3 (R-124). */
   pins: Record<string, string[]>
   /** Bộ đếm ID: về baseline khi RESET (R-75). */
@@ -42,6 +47,16 @@ export type StoreAction =
   | { type: 'UPLOAD_DOC'; taskId: string; name: string; caption: string; seriesId: string; version: number; sizeKb?: number }
   | { type: 'REMOVE_TASK'; id: string }
   | { type: 'ENSURE_DM'; personId: string }
+  | { type: 'TOGGLE_REACTION'; messageId: string; emoji: string; personId: string }
+  | { type: 'EDIT_MESSAGE'; messageId: string; text: string }
+  | { type: 'RECALL_MESSAGE'; messageId: string }
+  | { type: 'ADD_REMINDER'; messageId: string; minutes: number }
+  | { type: 'FIRE_REMINDERS' }
+  | { type: 'SET_CONV_UNREAD'; convId: string; unread: number }
+  | { type: 'TOGGLE_PIN_CONV'; convId: string }
+  | { type: 'TOGGLE_MUTE_CONV'; convId: string }
+  | { type: 'MUTE_TASK_NOTIFS'; taskId: string }
+  | { type: 'FORWARD_DOC'; docId: string; from: string; to: { taskId: string } | { convId: string } }
   | { type: 'MARK_VIEWED'; taskId: string; personId: string }
   | { type: 'OPEN_CONV'; convId: string }
   | { type: 'LINK_MESSAGE_TASK'; messageId: string; taskId: string }
@@ -67,6 +82,10 @@ export function createInitialState(): StoreState {
     messages: [...baselineMessages, ...baselineConvMessages],
     conversations: baselineConversations,
     readNotifs: [],
+    reminders: [],
+    firedReminders: [],
+    mutedConvs: [],
+    mutedTasks: [],
     pins: {},
     nextTaskNum: maxNum(baselineTasks.map((t) => t.id)) + 1,
     nextDepNum: maxNum(baselineDependencies.map((d) => d.id)) + 1,
@@ -232,6 +251,60 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
           .filter((m) => m.taskId !== action.id)
           .map((m) => (m.fromSubtaskId === action.id ? { ...m, fromSubtaskId: undefined } : m)),
       }
+    case 'TOGGLE_REACTION':
+      return {
+        ...state,
+        messages: state.messages.map((m) => {
+          if (m.id !== action.messageId) return m
+          const cur = m.reactions?.[action.emoji] ?? []
+          const next = cur.includes(action.personId) ? cur.filter((x) => x !== action.personId) : [...cur, action.personId]
+          const reactions = { ...(m.reactions ?? {}), [action.emoji]: next }
+          if (next.length === 0) delete reactions[action.emoji]
+          return { ...m, reactions }
+        }),
+      }
+    case 'EDIT_MESSAGE':
+      return { ...state, messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, text: action.text, edited: true } : m)) }
+    case 'RECALL_MESSAGE': {
+      const target = state.messages.find((m) => m.id === action.messageId)
+      if (!target) return state
+      const docIds = (target.attachments ?? (target.docId ? [{ docId: target.docId }] : [])).map((a) => a.docId)
+      return {
+        ...state,
+        messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, recalled: true, text: '', attachments: undefined, docId: undefined, reactions: undefined } : m)),
+        // Tệp gửi trong việc bị gỡ khỏi Chưa phân loại nếu chưa đổi vai trò
+        taskDocs: state.taskDocs.filter((td) => !(td.taskId === target.taskId && docIds.includes(td.docId) && td.role === 'CHUA_PHAN_LOAI' && td.source === 'TRAO_DOI')),
+      }
+    }
+    case 'ADD_REMINDER':
+      return {
+        ...state,
+        reminders: [...state.reminders, { id: `R-${state.reminders.length + 1}`, messageId: action.messageId, due: state.nextMinute + action.minutes }],
+      }
+    case 'FIRE_REMINDERS':
+      return { ...state, firedReminders: [...state.firedReminders, ...state.reminders.map((r) => r.messageId)], reminders: [] }
+    case 'SET_CONV_UNREAD':
+      return { ...state, conversations: state.conversations.map((c) => (c.id === action.convId ? { ...c, unread: action.unread } : c)) }
+    case 'TOGGLE_PIN_CONV': {
+      const cur = state.conversations.find((c) => c.id === action.convId)
+      if (!cur) return state
+      if (!cur.pinned && state.conversations.filter((c) => c.pinned).length >= 2) return state
+      return { ...state, conversations: state.conversations.map((c) => (c.id === action.convId ? { ...c, pinned: !c.pinned } : c)) }
+    }
+    case 'TOGGLE_MUTE_CONV':
+      return { ...state, mutedConvs: state.mutedConvs.includes(action.convId) ? state.mutedConvs.filter((x) => x !== action.convId) : [...state.mutedConvs, action.convId] }
+    case 'MUTE_TASK_NOTIFS':
+      return { ...state, mutedTasks: state.mutedTasks.includes(action.taskId) ? state.mutedTasks : [...state.mutedTasks, action.taskId] }
+    case 'FORWARD_DOC': {
+      let next = state
+      if ('taskId' in action.to) {
+        const taskId = action.to.taskId
+        if (!next.taskDocs.some((td) => td.taskId === taskId && td.docId === action.docId)) {
+          next = { ...next, taskDocs: [...next.taskDocs, { taskId, docId: action.docId, role: 'CHUA_PHAN_LOAI', primary: false, source: 'TRAO_DOI' }] }
+        }
+      }
+      return pushMessage(next, { ...action.to, text: '', forwardedFrom: action.from, attachments: [{ docId: action.docId }] })
+    }
     case 'ENSURE_DM': {
       const id = `C-${action.personId}`
       if (state.conversations.some((c) => c.id === id || (c.kind === 'RIENG' && c.memberIds.includes(action.personId)))) return state

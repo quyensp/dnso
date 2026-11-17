@@ -1,3 +1,4 @@
+import { TaskMenuProvider } from './taskMenu'
 import { MoreHorizontal, Plus } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DEMO_NOW } from '../../mock/demoToday'
@@ -122,6 +123,7 @@ export function TaskListPage() {
         </div>
       </div>
       <div className="relative min-h-0 flex-1">
+        <TaskMenuProvider url={url} order={list.matched.map((x) => x.id)}>
         <div ref={scrollRef} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)} className="h-full overflow-auto pb-24">
           {url.xem === 'lich' ? (
             <TaskCalendar tasks={list.matched} ctx={ctx} url={url} />
@@ -133,6 +135,7 @@ export function TaskListPage() {
             <TaskTable groups={list.groups} ctx={ctx} extra={extra} url={url} active={list.active} highlightId={highlightId} />
           )}
         </div>
+        </TaskMenuProvider>
         {url.viec && <TaskDetailPanel url={url} />}
       </div>
       {newOpen && <NewTaskModal onClose={() => setNewOpen(false)} onCreated={onCreated} />}

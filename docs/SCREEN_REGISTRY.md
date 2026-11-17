@@ -10,3 +10,8 @@ Bảng tra nhanh: màn hình, file, component, mock ID, quy tắc. Mã S/R-/X-/C
 | TASK-003 Giao việc mới | modal trên `/giao-viec` | `src/features/tasks/NewTaskModal.tsx`, `components/PeoplePicker.tsx`, `components/DependencyAdder.tsx` | `NewTaskModal`, `PeoplePicker`, `DependencyAdder`, `Modal` | `T-021` (việc đầu tiên tạo), `T-003`, `U-01…U-04`, `P-01…P-08` | R-08, R-09, R-70…R-76, R-104, R-112, R-117, R-128, R-129 |
 | MSG-001 Nhắn tin | `/nhan-tin?hoi-thoai=&loc=&q=` | `src/features/messages/MessagesPage.tsx`, `ConversationList.tsx`, `ConversationView.tsx`, `conversations.ts`; dùng lại `tasks/components/MessageList.tsx`, `MessageItem.tsx`, `MessageComposer.tsx`, `NewTaskModal.tsx` (prefill) | `MessagesPage`, `ConversationList`, `ConversationView`, `MessageList`, `MessageItem`, `MessageComposer` | `C-01…C-10` (6 nhóm, 4 tin riêng, `C-01` ghim), `CM-01…CM-21` | R-110…R-113, R-81…R-88, R-101, R-109 |
 | HOME-001 Tổng quan | `/tong-quan` (`/` chuyển về đây) | `src/features/home/HomePage.tsx` | `HomePage` | `T-003` (điểm nghẽn đầu), `T-016`/`T-002`/`T-013` (chờ duyệt), `N-01…N-03` (hoạt động) | R-123 |
+
+## Menu chuột phải (R-146/R-147/R-148)
+- Engine: `shared/ui/ContextMenu.tsx` (tối đa 8 mục cấp 1, nhóm bằng đường kẻ, nguy hiểm cuối + xác nhận/Hoàn tác, phím Menu/Shift+F10, nhấn giữ 500ms trên cảm ứng, giữ menu gốc của trình duyệt trong ô nhập).
+- Việc (bảng, thẻ Kanban, thanh Gantt, chip Lịch): `features/tasks/taskMenu.tsx`; Ctrl/Shift+bấm chọn nhiều, menu áp cho tất cả, nhãn có số, toast Hoàn tác.
+- Tin nhắn (hàng emoji, Sửa/Thu hồi, Nhắc tôi sau, Đánh dấu chưa đọc, Xem ai đã xem), tệp, người, hội thoại, thông báo: xem `MessageItem`, `DocCard`, `PersonName`, `ConvMenuLi`, `NotificationPanel`. "Đến giờ nhắc" trong menu ▾ để demo nhắc.

@@ -6,6 +6,9 @@ import { ME } from '../../mock/demoToday'
 import { setAvatarImage } from '../../mock/avatarStore'
 import { personById, unitById } from '../../mock/directory'
 import { Avatar } from '../../shared/ui/Avatar'
+import { copyText } from '../../shared/clipboard'
+import { useContextMenu } from '../../shared/ui/ContextMenu'
+import { useToast } from '../../shared/ui/Toast'
 import { gmailLine } from './identity'
 
 export const OPEN_CHAT_EVENT = 'sp007:open-chat'
@@ -140,6 +143,13 @@ export function PersonName({
 }) {
   const p = personById.get(id)
   const [card, setCard] = useState<{ x: number; y: number } | null>(null)
+  const navigate = useNavigate()
+  const toast = useToast()
+  const cm = useContextMenu(() => [
+    ...(id !== ME ? [{ label: 'Nhắn tin', onClick: () => window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: { personId: id } })) }] : []),
+    { label: 'Xem việc của người này', onClick: () => navigate(`/giao-viec?loc=owner:${id}`) },
+    { label: 'Sao chép username', onClick: async () => toast({ title: (await copyText(p?.username ?? '')) ? `Đã sao chép @${p?.username}` : 'Bôi đen để sao chép' }) },
+  ])
   if (!p) return <span className={className}>{id}</span>
   const unit = unitById.get(p.unitId)?.name ?? ''
   const open = (e: React.MouseEvent) => {
@@ -226,8 +236,9 @@ export function PersonName({
       )
   }
   return (
-    <span data-person-name={id} className={`inline-flex min-w-0 max-w-full ${className}`}>
+    <span data-person-name={id} onContextMenu={interactive ? cm.onContextMenu : undefined} className={`inline-flex min-w-0 max-w-full ${className}`}>
       {body}
+      {cm.menu}
       {card && <PersonCard id={id} at={card} onClose={() => setCard(null)} />}
     </span>
   )

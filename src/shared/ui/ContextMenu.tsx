@@ -1,21 +1,52 @@
 import { ChevronRight, MoreHorizontal } from 'lucide-react'
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-export interface MenuItem {
-  label: string
-  icon?: ReactNode
-  onClick?: () => void
-  danger?: boolean
-  disabled?: boolean
-  /** Mục con (hiện ngay bên dưới khi bấm, vd "Đổi vai trò ▸"). */
-  sub?: MenuItem[]
+/**
+ * R-148: quy tắc chung cho mọi menu chuột phải và "⋯".
+ * Cấp đầu ≤ 8 mục; mục ít dùng gom vào "Thêm ▸" (một cấp con); thứ tự nhóm cố định có vạch ngăn
+ * (Mở/Xem → thao tác chính → liên lạc/sao chép → Thêm ▸ → nguy hiểm); mục không áp dụng thì ẩn, thiếu quyền thì làm mờ
+ * kèm lý do; mục nguy hiểm chữ đỏ, luôn cuối.
+ */
+export type MenuItem =
+  | { separator: true }
+  | {
+      label: string
+      icon?: ReactNode
+      onClick?: () => void
+      danger?: boolean
+      disabled?: boolean
+      /** Lý do làm mờ (thiếu quyền), hiện ở tooltip. */
+      reason?: string
+      /** Phím tắt ghi bên phải (vd "Enter", "Ctrl+Shift+C"). */
+      shortcut?: string
+      /** Mục con, hiện ngay bên dưới khi bấm; chỉ một cấp. */
+      sub?: MenuItem[]
+    }
+
+const isSep = (i: MenuItem): i is { separator: true } => 'separator' in i
+
+/** Gom vạch ngăn thừa (đầu, cuối, liên tiếp). */
+export function tidyItems(items: MenuItem[]): MenuItem[] {
+  const out: MenuItem[] = []
+  for (const it of items) {
+    if (isSep(it) && (out.length === 0 || isSep(out[out.length - 1]))) continue
+    out.push(it)
+  }
+  while (out.length && isSep(out[out.length - 1])) out.pop()
+  return out
 }
 
-function Popup({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
+const actionable = (items: MenuItem[]) => items.filter((i) => !isSep(i))
+
+function Popup({ x, y, items, header, onClose }: { x: number; y: number; items: MenuItem[]; header?: (close: () => void) => ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [openSub, setOpenSub] = useState<string | null>(null)
   const [pos, setPos] = useState({ x, y })
+  const list = tidyItems(items)
+  const acts = actionable(list)
+  const firstDanger = acts.findIndex((i) => !isSep(i) && i.danger)
+  const destructiveLast = firstDanger === -1 || acts.slice(firstDanger).every((i) => !isSep(i) && i.danger)
 
   useEffect(() => {
     const el = ref.current
@@ -47,61 +78,88 @@ function Popup({ x, y, items, onClose }: { x: number; y: number; items: MenuItem
     }
   }, [onClose])
 
-  const row = (it: MenuItem, nested: boolean) => (
-    <li key={it.label} role="none">
-      <button
-        type="button"
-        role="menuitem"
-        disabled={it.disabled}
-        onClick={() => {
-          if (it.sub) {
-            setOpenSub(openSub === it.label ? null : it.label)
-            return
-          }
-          onClose()
-          it.onClick?.()
-        }}
-        className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-100 disabled:text-slate-400 disabled:hover:bg-transparent ${nested ? 'pl-8' : ''} ${it.danger ? 'text-red-700' : 'text-slate-800'}`}
-      >
-        {it.icon}
-        <span className="flex-1">{it.label}</span>
-        {it.sub && <ChevronRight size={14} className={openSub === it.label ? 'rotate-90' : ''} />}
-      </button>
-      {it.sub && openSub === it.label && <ul role="menu">{it.sub.map((s) => row(s, true))}</ul>}
-    </li>
-  )
+  const row = (it: MenuItem, nested: boolean, idx: number) => {
+    if (isSep(it)) return <li key={`sep-${idx}`} role="separator" className="my-1 border-t border-slate-200" />
+    return (
+      <li key={it.label} role="none">
+        <button
+          type="button"
+          role="menuitem"
+          disabled={it.disabled}
+          title={it.disabled ? it.reason : undefined}
+          onClick={() => {
+            if (it.sub) {
+              setOpenSub(openSub === it.label ? null : it.label)
+              return
+            }
+            onClose()
+            it.onClick?.()
+          }}
+          className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent ${nested ? 'pl-8' : ''} ${it.danger ? 'text-red-700' : 'text-slate-800'}`}
+        >
+          {it.icon}
+          <span className="flex-1">{it.label}</span>
+          {it.shortcut && <kbd className="ml-4 text-xs font-normal text-slate-400">{it.shortcut}</kbd>}
+          {it.sub && <ChevronRight size={14} className={openSub === it.label ? 'rotate-90' : ''} />}
+        </button>
+        {it.sub && openSub === it.label && <ul role="menu">{tidyItems(it.sub).map((s, i) => row(s, true, i))}</ul>}
+      </li>
+    )
+  }
 
   return createPortal(
     <div
       ref={ref}
+      data-context-menu
+      data-top-count={acts.length}
+      data-destructive-last={destructiveLast ? 'true' : 'false'}
       style={{ left: pos.x, top: pos.y }}
-      className="fixed z-[80] min-w-[12rem] max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+      className="fixed z-[80] min-w-[13rem] max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
       onContextMenu={(e) => e.preventDefault()}
     >
-      <ul role="menu" aria-label="Menu thao tác">{items.map((i) => row(i, false))}</ul>
+      {header && <div className="border-b border-slate-200 px-2 pb-1.5 pt-1">{header(onClose)}</div>}
+      <ul role="menu" aria-label="Menu thao tác">{list.map((i, idx) => row(i, false, idx))}</ul>
     </div>,
     document.body,
   )
 }
 
-/** R-101: menu thao tác dùng chung. Gắn `onContextMenu` vào đối tượng, `MoreButton` mở cùng menu. */
-export function useContextMenu(getItems: () => MenuItem[]) {
+const NATIVE = 'input, textarea, select, [contenteditable="true"]'
+
+/**
+ * R-101, R-148: menu thao tác dùng chung. Gắn `onContextMenu` (và `onKeyDown` cho phím Menu / Shift+F10) vào đối tượng,
+ * `MoreButton` hoặc nhấn giữ mở cùng menu. Trong ô nhập chữ giữ menu gốc của trình duyệt. Một thao tác duy nhất thì không mở menu.
+ */
+export function useContextMenu(getItems: () => MenuItem[], header?: (close: () => void) => ReactNode) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const close = () => setAt(null)
+  const openAtPoint = (x: number, y: number) => {
+    if (actionable(getItems()).length <= 1 && !header) return
+    setAt({ x, y })
+  }
   return {
     /** Mở tại toạ độ (nhấn giữ trên cảm ứng). */
-    openAt: (x: number, y: number) => setAt({ x, y }),
+    openAt: openAtPoint,
     onContextMenu: (e: ReactMouseEvent) => {
+      if ((e.target as HTMLElement).closest?.(NATIVE)) return
       e.preventDefault()
       e.stopPropagation()
-      setAt({ x: e.clientX, y: e.clientY })
+      openAtPoint(e.clientX, e.clientY)
+    },
+    onKeyDown: (e: ReactKeyboardEvent) => {
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        if ((e.target as HTMLElement).closest?.(NATIVE)) return
+        e.preventDefault()
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+        openAtPoint(r.left + 24, r.top + Math.min(r.height, 40))
+      }
     },
     openFromButton: (e: ReactMouseEvent<HTMLElement>) => {
       e.stopPropagation()
       const r = e.currentTarget.getBoundingClientRect()
-      setAt({ x: r.left, y: r.bottom + 2 })
+      openAtPoint(r.left, r.bottom + 2)
     },
-    menu: at ? <Popup x={at.x} y={at.y} items={getItems()} onClose={close} /> : null,
+    menu: at ? <Popup x={at.x} y={at.y} items={getItems()} header={header} onClose={close} /> : null,
   }
 }
 
@@ -123,4 +181,9 @@ export function MoreButton({ cm, label = 'Thao tác khác', alwaysVisible = fals
       <MoreHorizontal size={16} />
     </button>
   )
+}
+
+/** Dùng khi cần mở menu bằng chức năng bên ngoài (provider menu việc). */
+export function PopupAt(props: { x: number; y: number; items: MenuItem[]; header?: (close: () => void) => ReactNode; onClose: () => void }) {
+  return <Popup {...props} />
 }

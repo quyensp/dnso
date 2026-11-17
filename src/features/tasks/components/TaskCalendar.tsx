@@ -1,3 +1,4 @@
+import { useTaskMenu } from '../taskMenu'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { DEMO_NOW } from '../../../mock/demoToday'
@@ -21,6 +22,7 @@ const todayParts = dayParts(today)
 
 /** R-103: Lịch tháng; thanh từ ngày bắt đầu tới hạn, cắt theo tuần. Mobile: danh sách theo ngày. */
 export function TaskCalendar({ tasks, ctx, url }: { tasks: Task[]; ctx: DataCtx; url: TaskUrlState }) {
+  const tm = useTaskMenu()
   const mobile = useIsMobile()
   const [cur, setCur] = useState({ year: todayParts.y, month: todayParts.m })
   const grid = monthGrid(cur.year, cur.month)
@@ -50,7 +52,7 @@ export function TaskCalendar({ tasks, ctx, url }: { tasks: Task[]; ctx: DataCtx;
               <ul>
                 {events.map((e) => (
                   <li key={e.task.id + e.kind}>
-                    <button type="button" onClick={() => url.openTask(e.task.id)} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
+                    <button type="button" {...tm.hostProps(e.task.id)} onClick={() => url.openTask(e.task.id)} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
                       <span className="flex items-center gap-2">
                         <span className="w-14 shrink-0 text-xs font-medium text-slate-500">{e.kind === 'start' ? 'Bắt đầu' : 'Hạn'}</span>
                         <span className="min-w-0 flex-1 truncate">{e.task.id} · {e.task.name}</span>
@@ -104,6 +106,7 @@ export function TaskCalendar({ tasks, ctx, url }: { tasks: Task[]; ctx: DataCtx;
                     type="button"
                     data-bar={b.task.id}
                     title={`${b.task.id} · ${b.task.name} — ${personName(b.task.ownerId)}, hạn ${formatDate(b.task.due)}, ${STATUS_LABELS[b.task.status]}`}
+                    {...tm.hostProps(b.task.id)}
                     onClick={() => url.openTask(b.task.id)}
                     style={{ gridColumn: `${b.from + 1} / ${b.to + 2}`, gridRow: b.lane + 1 }}
                     className={`pointer-events-auto mx-0.5 truncate px-1.5 text-left text-xs font-medium ${BAR_TONE[b.task.status]} ${b.contLeft ? 'rounded-l-none' : 'rounded-l'} ${b.contRight ? 'rounded-r-none' : 'rounded-r'} ${isOverdue(b.task) ? 'border border-red-500' : ''}`}

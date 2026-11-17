@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { OPEN_BELL_EVENT } from '../features/home/HomePage'
 import { clearAvatarImages } from '../mock/avatarStore'
+import { setPrefill } from '../features/messages/chatPrefill'
 import { OPEN_CHAT_EVENT, PersonName } from '../features/people/PersonName'
 import { ChatDock } from '../features/messages/ChatDock'
 import { EMPTY_DOCK, dockReducer } from '../features/messages/dockState'
@@ -132,7 +133,8 @@ export function AppShell() {
   const { conversations } = useStore()
   useEffect(() => {
     const onChat = (e: Event) => {
-      const personId = (e as CustomEvent<{ personId: string }>).detail.personId
+      const detail = (e as CustomEvent<{ personId: string; prefillMessageId?: string }>).detail
+      const personId = detail.personId
       const existing = conversations.find((c) => c.kind === 'RIENG' && c.memberIds.includes(personId))
       const id = existing?.id ?? `C-${personId}`
       if (!existing) dispatch({ type: 'ENSURE_DM', personId })
@@ -143,6 +145,7 @@ export function AppShell() {
           /* bỏ qua */
         }
       }
+      if (detail.prefillMessageId) setPrefill(id, detail.prefillMessageId)
       dispatch({ type: 'OPEN_CONV', convId: id })
       dockDispatch({ type: 'OPEN', id })
       setMsgOpen(false)
@@ -287,6 +290,20 @@ export function AppShell() {
               {(close) => (
                 <ul>
                   <li data-sim-date className="px-2 py-1.5 text-xs font-medium text-slate-500">Ngày mô phỏng: {DEMO_NOW_LABEL}</li>
+                  <li>
+                    <button
+                      type="button"
+                      data-fire-reminders
+                      className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100"
+                      onClick={() => {
+                        close()
+                        dispatch({ type: 'FIRE_REMINDERS' })
+                        toast({ title: 'Đến giờ nhắc: các tin đã đặt nhắc hiện trong Thông báo' })
+                      }}
+                    >
+                      Đến giờ nhắc
+                    </button>
+                  </li>
                   <li>
                     <button
                       type="button"
