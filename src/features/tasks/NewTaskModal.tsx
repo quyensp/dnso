@@ -92,6 +92,8 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
   const [rels, setRels] = useState<NewRelation[]>([])
   const [adderKey, setAdderKey] = useState(0)
   const [confirming, setConfirming] = useState(false)
+  const [dueBad, setDueBad] = useState(false)
+  const [startBad, setStartBad] = useState(false)
   const [fileRows, setFileRows] = useState<FileRow[]>([])
   const [overLimit, setOverLimit] = useState(false)
   const [dropOver, setDropOver] = useState(false)
@@ -144,7 +146,7 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
 
   const submit = () => {
     setTouched(true)
-    if (nameError || !due) return
+    if (nameError || !due || dueBad || startBad) return
     const checklist: ChecklistItem[] = items.map((text, i) => ({ id: `c-${newId.slice(2)}-${i + 1}`, text, done: false }))
     const task: Task = {
       id: newId,
@@ -276,7 +278,7 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
               ))}
               {preset && due && <span className="text-xs font-medium text-indigo-700">→ {formatDateTime(fromInputValue(due))}</span>}
             </div>
-            <DateTimeField id="nt-due" value={due} onChange={(v) => { setDue(v); setPreset(null) }} />
+            <DateTimeField id="nt-due" value={due} onChange={(v) => { setDue(v); setPreset(null) }} onValidityChange={setDueBad} />
             {pastDue && <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Hạn đã qua</p>}
           </div>
         </div>
@@ -301,7 +303,7 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
         {open.includes('time') && (
           <div>
             <label htmlFor="nt-start" className={label}>Bắt đầu</label>
-            <DateTimeField id="nt-start" value={start} onChange={setStart} />
+            <DateTimeField id="nt-start" value={start} onChange={setStart} onValidityChange={setStartBad} />
             {!!start && !!due && isBefore(fromInputValue(due), fromInputValue(start)) && (
               <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Ngày bắt đầu sau hạn</p>
             )}

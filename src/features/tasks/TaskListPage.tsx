@@ -87,7 +87,7 @@ export function TaskListPage() {
     <div className="relative flex h-full flex-col bg-slate-50">
       <div className="flex shrink-0 items-center gap-2 bg-white px-3 pb-1 pt-3 md:px-5">
         <h1 className="mr-auto min-w-0 truncate text-lg font-bold md:text-xl">{VIEW_TITLES[url.xem ?? 'danh-sach']}</h1>
-        <Button variant="primary" onClick={() => setNewOpen(true)}>
+        <Button variant="primary" data-primary-action onClick={() => setNewOpen(true)}>
           <Plus size={16} /> Giao việc
         </Button>
         <Popover

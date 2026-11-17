@@ -213,6 +213,9 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
           return doc ? <AttachmentChip key={a.docId} att={a} doc={doc} onOpenFile={onOpenFile} /> : null
         })}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <button type="button" data-inline-more aria-label="Thao tác với tin nhắn" aria-haspopup="menu" onClick={cm.openFromButton} className="hidden h-8 w-8 items-center justify-center rounded text-slate-500 hover:bg-slate-100 [@media(hover:none)]:inline-flex">
+            <MoreHorizontal size={16} />
+          </button>
           {m.ackIds.length > 0 && (
             <span data-acks title={m.ackIds.map((id) => personName(id)).join(', ')} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${acked ? 'border-indigo-400 bg-indigo-50 text-indigo-800' : 'border-slate-300 text-slate-600'}`}>
               <span aria-hidden>👍</span> Đã nhận <span className="font-semibold">{m.ackIds.length}</span>
@@ -226,7 +229,7 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
         </div>
       </div>
       {/* R-124: thanh thao tác nhanh nổi ở góc tin (luôn hiện trên cảm ứng). */}
-      <div data-quick-bar className={`absolute -top-3 right-2 flex gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 shadow-sm ${hoverOnly}`}>
+      <div data-quick-bar className={`absolute -top-3 right-2 flex gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 shadow-sm [@media(hover:none)]:hidden ${hoverOnly}`}>
         <button type="button" aria-label="Trả lời" title="Trả lời" onClick={() => onReply(m)} className={barBtn}><CornerUpLeft size={14} /></button>
         <button type="button" aria-label="Đã nhận" aria-pressed={acked} title="Đã nhận" onClick={ack} className={`${barBtn} ${acked ? 'bg-indigo-50' : ''}`}><span aria-hidden>👍</span></button>
         <button type="button" aria-label="Thao tác với tin nhắn" title="Thêm" aria-haspopup="menu" onClick={cm.openFromButton} className={barBtn}><MoreHorizontal size={14} /></button>

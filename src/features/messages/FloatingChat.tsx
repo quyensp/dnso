@@ -60,7 +60,7 @@ export function FloatingChat({
       aria-label={`Chat: ${conv.name}`}
       data-float-chat="open"
       className={`fixed z-[47] flex flex-col overflow-hidden border border-slate-300 bg-white shadow-2xl ${
-        mobile ? 'inset-x-0 bottom-0 top-24 rounded-t-xl' : 'bottom-4 right-4 h-[560px] w-[400px] rounded-xl'
+        mobile ? 'inset-x-0 bottom-14 top-24 rounded-t-xl' : 'bottom-4 right-4 h-[560px] w-[400px] rounded-xl'
       }`}
     >
       <ConversationView

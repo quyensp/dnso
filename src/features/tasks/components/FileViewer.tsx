@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Download, FileText, Image as ImageIcon, Maximize2, Minimize2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { isTopmostModal } from '../../../shared/ui/topmost'
 import { createPortal } from 'react-dom'
 import { personName } from '../../../mock/directory'
 import { unitById } from '../../../mock/directory'
@@ -33,10 +34,12 @@ function FakePreview({ doc }: { doc: Doc }) {
 export function FileViewer({ files, index, onIndex, onClose }: { files: Doc[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const toast = useToast()
   const [big, setBig] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
   const doc = files[index]
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isTopmostModal(root.current)) return
       if (e.key === 'Escape') {
         e.stopPropagation()
         onClose()
@@ -51,6 +54,7 @@ export function FileViewer({ files, index, onIndex, onClose }: { files: Doc[]; i
   return createPortal(
     <div className={`fixed inset-0 z-[55] flex items-center justify-center bg-slate-900/60 ${big ? '' : 'p-4'}`} onMouseDown={onClose}>
       <div
+        ref={root}
         role="dialog"
         aria-modal="true"
         aria-label="Xem tệp"

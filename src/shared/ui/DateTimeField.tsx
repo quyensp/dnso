@@ -29,12 +29,15 @@ export function DateTimeField({
   id,
   ariaLabel,
   className = '',
+  onValidityChange,
 }: {
   value: string
   onChange: (value: string) => void
   id?: string
   ariaLabel?: string
   className?: string
+  /** Báo khi chữ đang gõ sai dạng (để chặn Lưu/Giao việc). */
+  onValidityChange?: (invalid: boolean) => void
 }) {
   const [text, setText] = useState<string | null>(null)
   const [error, setError] = useState(false)
@@ -46,6 +49,18 @@ export function DateTimeField({
   const [view, setView] = useState({ y: cur.y, m: cur.m })
 
   const shown = text ?? formatDisplay(value)
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    onValidityChange?.(error || (text !== null && parseDisplay(text) === null))
+    // eslint-disable-next-line
+  }, [error, text])
+  useEffect(() => {
+    if (!open) return
+    const ul = list.current
+    const sel = ul?.querySelector<HTMLElement>(`[data-dt-time="${pad(cur.hh)}:${pad(cur.mm)}"]`)
+    if (ul && sel) ul.scrollTop = sel.offsetTop - ul.clientHeight / 2 + sel.clientHeight / 2
+    // eslint-disable-next-line
+  }, [open])
 
   const commit = (t: string) => {
     const v = parseDisplay(t)
@@ -161,7 +176,7 @@ export function DateTimeField({
                 )}
               </div>
             </div>
-            <ul aria-label="Giờ" className="h-[232px] w-[80px] overflow-y-auto border-l border-slate-100 pl-1 text-sm">
+            <ul ref={list} aria-label="Giờ" className="h-[232px] w-[80px] overflow-y-auto border-l border-slate-100 pl-1 text-sm">
               {timeOptions(cur).map((t) => (
                 <li key={`${t.hh}:${t.mm}`}>
                   <button

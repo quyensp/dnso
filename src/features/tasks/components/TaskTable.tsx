@@ -153,7 +153,7 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
       <thead>
         <tr>
           {['Công việc', 'Phụ trách', 'Hạn', 'Trạng thái', 'Ưu tiên', 'Phụ thuộc'].concat(cols.map((c) => ({ code: 'Mã việc', unit: 'Đơn vị', progress: 'Tiến độ', assigner: 'Người giao' })[c])).map((h) => (
-            <th key={h} className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 px-3 py-2 text-left text-xs font-semibold uppercase text-slate-600">
+            <th key={h} data-col-owner={h === 'Phụ trách' ? '' : undefined} className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 px-3 py-2 text-left text-xs font-semibold uppercase text-slate-600">
               {h}
             </th>
           ))}

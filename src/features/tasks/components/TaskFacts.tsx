@@ -10,11 +10,11 @@ import { dependencyCell, isOverdue, type DataCtx } from '../selectors'
  * R-120: thông tin mặt trước của một việc, giống nhau ở mọi kiểu xem:
  * phụ trách, hạn (nhãn quá hạn), trạng thái, ưu tiên, ô Phụ thuộc (R-07).
  */
-export function TaskFacts({ task, ctx, showStatus = true }: { task: Task; ctx: DataCtx; showStatus?: boolean }) {
+export function TaskFacts({ task, ctx, showStatus = true, oneLine = false }: { task: Task; ctx: DataCtx; showStatus?: boolean; oneLine?: boolean }) {
   const over = isOverdue(task)
   const deps = dependencyCell(task, ctx)
   return (
-    <div data-facts className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
+    <div data-facts className={`flex items-center gap-x-2 gap-y-1 text-xs text-slate-600 ${oneLine ? 'flex-nowrap overflow-hidden whitespace-nowrap' : 'flex-wrap'}`}>
       <span className="inline-flex items-center gap-1">
         <Avatar name={personName(task.ownerId)} id={task.ownerId} size={18} />
         {personName(task.ownerId)}

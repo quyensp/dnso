@@ -124,6 +124,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   // R-127: dán ảnh (Ctrl+V) khi panel mở mà không có ô nhập nào được chọn → hỏi thêm vào tài liệu của việc.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return
       const t = e.target as HTMLElement | null
       if (t && (t.closest('input, textarea, select, [contenteditable="true"]') || t.isContentEditable)) return
       const imgs = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'))
@@ -133,6 +134,14 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
+  }, [])
+
+  // Toast không che nút Gửi của panel: nâng toast lên khi panel mở.
+  useEffect(() => {
+    document.body.dataset.panel = 'open'
+    return () => {
+      document.body.dataset.panel = ''
+    }
   }, [])
 
   // R-105: mở panel một việc thì ghi P-01 đã xem.

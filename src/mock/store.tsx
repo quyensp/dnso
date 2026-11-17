@@ -49,7 +49,7 @@ export type StoreAction =
   | { type: 'SETTLE_UPLOADS'; messageId: string }
   | { type: 'TOGGLE_PIN'; key: string; messageId: string }
   | { type: 'FORWARD_MESSAGE'; messageId: string; from: string; to: { taskId: string } | { convId: string } }
-  | { type: 'SYSTEM_MESSAGE'; convId: string; text: string }
+  | { type: 'SYSTEM_MESSAGE'; convId?: string; taskId?: string; text: string }
   | { type: 'ADD_FILES_TO_TASK'; taskId: string; role: DocRole; files: { name: string; sizeKb: number; caption?: string }[] }
   | { type: 'ATTACH_DOC_TO_TASK'; taskId: string; docId: string }
   | { type: 'TOGGLE_ACK'; messageId: string; personId: string }
@@ -197,15 +197,21 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
     case 'FORWARD_MESSAGE': {
       const src = state.messages.find((m) => m.id === action.messageId)
       if (!src) return state
-      return pushMessage(state, {
-        ...action.to,
-        text: src.text,
-        forwardedFrom: action.from,
-        attachments: src.attachments ?? (src.docId ? [{ docId: src.docId }] : undefined),
-      })
+      const atts = src.attachments ?? (src.docId ? [{ docId: src.docId }] : undefined)
+      let next = state
+      // Chuyển tiếp tin có tệp vào một việc: tệp vào Chưa phân loại của việc đó.
+      if ('taskId' in action.to && atts) {
+        const taskId = action.to.taskId
+        for (const a of atts) {
+          if (!next.taskDocs.some((td) => td.taskId === taskId && td.docId === a.docId)) {
+            next = { ...next, taskDocs: [...next.taskDocs, { taskId, docId: a.docId, role: 'CHUA_PHAN_LOAI', primary: false, source: 'TRAO_DOI' }] }
+          }
+        }
+      }
+      return pushMessage(next, { ...action.to, text: src.text, forwardedFrom: action.from, attachments: atts })
     }
     case 'SYSTEM_MESSAGE':
-      return pushMessage(state, { convId: action.convId, text: action.text, system: true })
+      return pushMessage(state, { convId: action.convId, taskId: action.taskId, text: action.text, system: true })
     case 'ADD_FILES_TO_TASK': {
       let cur = state
       for (const f of action.files) cur = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption }, action.role).state

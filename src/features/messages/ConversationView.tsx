@@ -12,6 +12,7 @@ import { ChatDropArea } from '../tasks/components/ChatDropArea'
 import { ChatScopeProvider } from '../tasks/components/ChatScope'
 import { MessageComposer } from '../tasks/components/MessageComposer'
 import { MessageList } from '../tasks/components/MessageList'
+import { FileViewer } from '../tasks/components/FileViewer'
 import { NewTaskModal } from '../tasks/NewTaskModal'
 import { messagesOfConv } from '../tasks/selectors'
 
@@ -25,6 +26,10 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
   const draft = drafts.get(conv.id)
   const [sentTick, setSentTick] = useState(0)
   const [creating, setCreating] = useState<Message | null>(null)
+  const [viewId, setViewId] = useState<string | null>(null)
+  const { docs } = useStore()
+  const convFiles = messagesOfConv(messages, conv.id).flatMap((m) => (m.attachments ?? (m.docId ? [{ docId: m.docId }] : [])).map((a) => docs.find((d) => d.id === a.docId)!).filter(Boolean))
+  const viewIndex = viewId ? Math.max(0, convFiles.findIndex((d) => d.id === viewId)) : -1
 
   return (
     <ChatScopeProvider value={{ key: conv.id, label: conv.name, onQuote: (m, fragment) => drafts.patch(conv.id, { replyTo: m, quote: fragment }) }}>
@@ -50,7 +55,7 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
         emptyText="Chưa có tin nhắn. Gửi tin đầu tiên…"
         sentTick={sentTick}
         onReply={(m) => drafts.patch(conv.id, { replyTo: m, quote: null })}
-        onOpenFile={() => {}}
+        onOpenFile={setViewId}
         createFor={(m) => ({ label: 'Tạo việc từ tin nhắn', run: () => setCreating(m) })}
         onOpenCreated={(id) => navigate(`/giao-viec?viec=${id}`)}
       />
@@ -61,6 +66,7 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
         onDraft={(p) => drafts.patch(conv.id, p)}
         onSent={() => setSentTick((t) => t + 1)}
       />
+      {viewId && convFiles.length > 0 && <FileViewer files={convFiles} index={viewIndex} onIndex={(i) => setViewId(convFiles[i].id)} onClose={() => setViewId(null)} />}
       {creating && (
         <NewTaskModal
           prefill={{

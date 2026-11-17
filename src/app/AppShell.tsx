@@ -18,6 +18,7 @@ import { Button } from '../shared/ui/Button'
 import { Modal } from '../shared/ui/Modal'
 import { Popover } from '../shared/ui/Popover'
 import { useClearToasts, useToast } from '../shared/ui/Toast'
+import { useIsMobile } from '../shared/useMediaQuery'
 import { readSession } from '../shared/useSessionState'
 import { DemoBanner } from './DemoBanner'
 import { NAV_ITEMS, TASK_SUBS, activeTaskSub, type NavItem } from './nav'
@@ -70,6 +71,7 @@ export function AppShell() {
   const { tasks, dependencies } = useStore()
   const unreadNotifs = useUnreadNotifCount()
   const navigate = useNavigate()
+  const mobile = useIsMobile()
   const { pathname, search } = useLocation()
   const toast = useToast()
   const clearToasts = useClearToasts()
@@ -110,6 +112,12 @@ export function AppShell() {
       navigate(`/nhan-tin?hoi-thoai=${g.convId}`)
     }
   }
+
+  // Mobile: mở danh sách tin nhắn / thông báo thì thu nhỏ khung chat đang mở để panel không bị che.
+  useEffect(() => {
+    if (!mobile || !(msgOpen || bellOpen) || dock.chats.length === 0) return
+    dockDispatch({ type: 'MINIMISE', id: dock.chats[dock.chats.length - 1] })
+  }, [mobile, msgOpen, bellOpen, dock.chats])
 
   // R-123: thẻ "Nhắc tôi chưa đọc" ở Tổng quan mở panel Thông báo.
   useEffect(() => {

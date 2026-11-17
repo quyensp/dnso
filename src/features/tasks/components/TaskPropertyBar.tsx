@@ -17,6 +17,7 @@ import { PeoplePicker } from './PeoplePicker'
 function DueChip({ task }: { task: Task }) {
   const dispatch = useDispatch()
   const [value, setValue] = useState(toInputValue(task.due))
+  const [bad, setBad] = useState(false)
   const over = isOverdue(task)
   return (
     <Popover
@@ -35,13 +36,13 @@ function DueChip({ task }: { task: Task }) {
     >
       {(close) => (
         <div className="space-y-2">
-          <DateTimeField ariaLabel="Hạn" value={value} onChange={setValue} />
+          <DateTimeField ariaLabel="Hạn" value={value} onChange={setValue} onValidityChange={setBad} />
           <div className="flex justify-end gap-2">
             <Button size="sm" onClick={close}>Huỷ</Button>
             <Button
               size="sm"
               variant="primary"
-              disabled={!value}
+              disabled={!value || bad}
               onClick={() => {
                 dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { due: fromInputValue(value) } })
                 close()
@@ -60,6 +61,7 @@ function DueChip({ task }: { task: Task }) {
 function StartChip({ task }: { task: Task }) {
   const dispatch = useDispatch()
   const [value, setValue] = useState(toInputValue(task.startDate))
+  const [bad, setBad] = useState(false)
   const after = (iso: string) => isBefore(task.due, iso)
   const warn = after(task.startDate)
   return (
@@ -79,11 +81,11 @@ function StartChip({ task }: { task: Task }) {
     >
       {(close) => (
         <div className="space-y-2">
-          <DateTimeField ariaLabel="Ngày bắt đầu" value={value} onChange={setValue} />
+          <DateTimeField ariaLabel="Ngày bắt đầu" value={value} onChange={setValue} onValidityChange={setBad} />
           {value && after(fromInputValue(value)) && <p className="rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Ngày bắt đầu sau hạn</p>}
           <div className="flex justify-end gap-2">
             <Button size="sm" onClick={close}>Huỷ</Button>
-            <Button size="sm" variant="primary" disabled={!value} onClick={() => { dispatch({ type: "UPDATE_TASK", id: task.id, patch: { startDate: fromInputValue(value) } }); close() }}>
+            <Button size="sm" variant="primary" disabled={!value || bad} onClick={() => { dispatch({ type: "UPDATE_TASK", id: task.id, patch: { startDate: fromInputValue(value) } }); close() }}>
               Lưu
             </Button>
           </div>

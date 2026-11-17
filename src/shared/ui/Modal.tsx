@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { isTopmostModal } from './topmost'
 
 /** Modal 560px; dưới 768px là sheet đáy. Esc bắt ở pha capture để không đóng cả panel phía sau. */
 export function Modal({
@@ -16,9 +17,10 @@ export function Modal({
   footer?: ReactNode
   width?: number
 }) {
+  const dialog = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && isTopmostModal(dialog.current)) {
         e.stopPropagation()
         onClose()
       }
@@ -30,6 +32,7 @@ export function Modal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 md:items-center" onMouseDown={onClose}>
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-label={title}

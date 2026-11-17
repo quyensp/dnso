@@ -23,7 +23,7 @@ type Zoom = 'tuan' | 'thang'
 const PX: Record<Zoom, number> = { tuan: 40, thang: 12 }
 const HEAD_H = 40
 const GROUP_H = 28
-const ROW_H = 40
+const ROW_H = 56
 const BAR_H = 22
 
 interface Row {
@@ -153,7 +153,7 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
                 return (
                   <div key={r.key} data-gantt-group className="absolute inset-x-0 flex border-b border-slate-200 bg-slate-100" style={{ top, height: GROUP_H }}>
                     <div className="sticky left-0 z-10 flex shrink-0 items-center gap-2 bg-slate-100 px-2 text-xs font-semibold" style={{ width: leftW }}>
-                      <span className="truncate">{mobile ? r.label.split(' ').slice(-1)[0] : r.label}</span>
+                      <span className="truncate">{r.label}</span>
                       <span className="text-slate-500">({r.count})</span>
                     </div>
                   </div>
@@ -173,7 +173,7 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
                         <button type="button" onClick={() => url.openTask(t.id)} className="truncate text-left text-xs font-medium hover:text-indigo-700">
                           <span className="text-slate-500">{t.id}</span> {t.name}
                         </button>
-                        <TaskFacts task={t} ctx={ctx} showStatus />
+                        <TaskFacts task={t} ctx={ctx} showStatus oneLine />
                       </>
                     )}
                   </div>
@@ -213,6 +213,17 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
                 const color = active ? '#dc2626' : '#64748b'
                 const c = Math.max(18, Math.abs(x2 - x1) / 2)
                 return (
+                  <g key={d.id}>
+                  <path
+                    d={`M ${x1} ${y1} C ${x1 + c} ${y1}, ${x2 - c} ${y2}, ${x2} ${y2}`}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={14}
+                    style={{ pointerEvents: 'stroke' }}
+                    data-dep-hit={d.id}
+                  >
+                    <title>{d.type === 'MOC' ? `Mốc: ${d.checkpointLabel ?? ''} (${a.id} → ${b.id})` : `Chặn cứng: ${a.id} → ${b.id}`}</title>
+                  </path>
                   <path
                     key={d.id}
                     data-dep={d.id}
@@ -225,8 +236,8 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
                     strokeDasharray={d.type === 'MOC' ? '5 4' : undefined}
                     markerEnd={active ? 'url(#gantt-arrow-red)' : 'url(#gantt-arrow)'}
                   >
-                    <title>{d.type === 'MOC' ? `Mốc: ${d.checkpointLabel ?? ''} (${a.id} → ${b.id})` : `Chặn cứng: ${a.id} → ${b.id}`}</title>
                   </path>
+                  </g>
                 )
               })}
             </svg>

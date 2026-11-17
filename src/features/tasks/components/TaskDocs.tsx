@@ -1,5 +1,5 @@
 import { ArrowDownUp, Upload } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { DocRole, Task } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
@@ -21,6 +21,9 @@ export function TaskDocs({ task, fileDrag = false, onDropFiles }: { task: Task; 
   const [sort, setSort] = useSessionState<DocSort>('sp007.docs.sort', 'time')
   const [viewIndex, setViewIndex] = useState<number | null>(null)
   const [uploading, setUploading] = useState(false)
+  useEffect(() => {
+    if (fileDrag) document.querySelector('section[aria-label="Tài liệu"]')?.scrollIntoView({ block: 'center' })
+  }, [fileDrag])
   const mineCount = taskDocs.filter((td) => td.taskId === task.id).length
 
   const groups = ROLE_ORDER.map((role) => ({ role, cards: cardsFor(taskDocs, docs, task.id, role, sort) })).filter((g) => g.cards.length > 0)

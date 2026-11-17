@@ -28,6 +28,10 @@ body {
   animation: row-flash 3s ease-out;
 }
 
+body[data-panel="open"] .toast-stack {
+  bottom: 9rem;
+}
+
 /* R-119: toast nằm trên dock chat (dock sát mép phải) hoặc trên sheet chat mobile. */
 body[data-float="open"] .toast-stack {
   bottom: 30rem;

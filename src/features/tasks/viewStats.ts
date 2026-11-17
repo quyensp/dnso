@@ -25,7 +25,7 @@ const toggleFlag = (f: Filters, flag: Flag): Filters => ({
  * Số trên thẻ = số việc khớp nếu bật thẻ đó cùng với lọc và tìm hiện tại.
  */
 export function statCards(view: ViewMode | null, ctx: DataCtx, f: Filters, q: string, ganttGroups: number): StatCard[] {
-  const count = (flt: Filters) => ctx.tasks.filter((t) => matchesFilters(t, flt, q, ctx)).length
+  const count = (flt: Filters) => ctx.tasks.filter((t) => !t.parentId && matchesFilters(t, flt, q, ctx)).length
   const open = (): StatCard => {
     const on = sameSet(f.statuses, OPEN_STATUSES)
     const next = { ...f, statuses: on ? [] : OPEN_STATUSES }

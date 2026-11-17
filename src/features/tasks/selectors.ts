@@ -110,9 +110,9 @@ export function matchesFilters(t: Task, f: Filters, q: string, ctx: DataCtx): bo
 
 export function pinnedCounts(ctx: DataCtx) {
   return {
-    overdue: ctx.tasks.filter((t) => isOverdue(t)).length,
-    approve: ctx.tasks.filter((t) => matchesScope(t, 'approve')).length,
-    blocked: ctx.tasks.filter((t) => taskFlags(t, ctx).blocked).length,
+    overdue: ctx.tasks.filter((t) => !t.parentId && isOverdue(t)).length,
+    approve: ctx.tasks.filter((t) => !t.parentId && matchesScope(t, 'approve')).length,
+    blocked: ctx.tasks.filter((t) => !t.parentId && taskFlags(t, ctx).blocked).length,
   }
 }
 

@@ -4,7 +4,7 @@ import type { Filters } from '../selectors'
 /** R-120: hàng 3 thẻ số dưới thanh công cụ, cùng kiểu ở mọi kiểu xem. Bấm thẻ = bật/tắt lọc. */
 export function ViewStats({ cards, onApply }: { cards: StatCard[]; onApply: (f: Filters) => void }) {
   return (
-    <div data-view-stats className="grid grid-cols-3 gap-2 border-b border-slate-200 bg-white px-3 py-2 md:px-5">
+    <div data-view-stats className="grid grid-cols-3 gap-2 border-b border-slate-200 bg-white px-3 py-2 md:px-5 md:[padding-right:calc(var(--panel-pad,0px)+1.25rem)]">
       {cards.map((c) => {
         const body = (
           <>

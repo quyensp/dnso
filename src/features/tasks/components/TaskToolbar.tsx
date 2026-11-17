@@ -85,7 +85,7 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount, mat
   )
 
   return (
-    <div className="border-b border-slate-200 bg-white px-3 py-2 md:px-5">
+    <div className="border-b border-slate-200 bg-white px-3 py-2 md:px-5 md:[padding-right:calc(var(--panel-pad,0px)+1.25rem)]">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[10rem] flex-1 md:max-w-xs">
           <Search size={16} className="absolute left-2.5 top-2.5 text-slate-400" />
@@ -147,7 +147,7 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount, mat
           align="right"
           width={180}
           trigger={({ toggle: t }) => (
-            <Button size="md" onClick={t} className="h-9" aria-label="Đổi kiểu xem">
+            <Button size="md" onClick={t} className="h-9 min-w-[7.5rem] justify-between" aria-label="Đổi kiểu xem">
               {VIEW_NAMES[url.xem ?? 'danh-sach']} <ChevronDown size={14} />
             </Button>
           )}
@@ -181,14 +181,6 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount, mat
         >
           {() => (
             <div className="space-y-3 text-sm">
-              <fieldset>
-                <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Kiểu xem</legend>
-                {([[null, 'Danh sách'], ['bang', 'Bảng'], ['lich', 'Lịch'], ['gantt', 'Gantt']] as const).map(([v, label]) => (
-                  <label key={label} className="flex items-center gap-2 py-0.5">
-                    <input type="radio" name="xem" checked={url.xem === v} onChange={() => url.setView(v)} /> {label}
-                  </label>
-                ))}
-              </fieldset>
               {url.xem === 'gantt' && (
                 <fieldset>
                   <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Nhóm Gantt theo</legend>

@@ -24,7 +24,7 @@ export function HomePage() {
   const ctx = useMemo(() => makeCtx(tasks, dependencies), [tasks, dependencies])
   const byId = useMemo(() => toTaskMap(tasks), [tasks])
 
-  const count = (f: Partial<Filters>) => tasks.filter((t) => matchesFilters(t, { ...none, ...f }, '', ctx)).length
+  const count = (f: Partial<Filters>) => tasks.filter((t) => !t.parentId && matchesFilters(t, { ...none, ...f }, '', ctx)).length
   const unreadMentions = useMemo(() => {
     const items = buildNotifications(tasks, messages).filter((n) => n.kind === 'NHAC')
     return new Set(items.filter((n) => !readNotifs.includes(n.id)).map((n) => n.taskId ?? n.convId)).size
@@ -143,7 +143,7 @@ export function HomePage() {
             {approvals.map((t) => (
               <li key={t.id}>
                 <button type="button" data-approval={t.id} onClick={() => open(t.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-                  <strong>{t.id}</strong> · {t.name} · chờ {personName(t.approverId)} duyệt · bắt đầu từ {formatDate(t.startDate).slice(0, 5)}
+                  <strong>{t.id}</strong> · {t.name} · {t.approverId === ME ? 'chờ bạn duyệt' : `chờ ${personName(t.approverId)} duyệt`} · bắt đầu từ {formatDate(t.startDate).slice(0, 5)}
                 </button>
               </li>
             ))}
