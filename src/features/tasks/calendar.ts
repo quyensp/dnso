@@ -29,6 +29,9 @@ export const shiftMonth = (year: number, month: number, delta: number): { year: 
   return { year: Math.floor(idx / 12), month: (idx % 12) + 1 }
 }
 
+/** Ngày hạn (số ngày theo giờ VN) của một việc: chip Lịch "Theo hạn" nằm ở ô này (R-138). */
+export const dueDay = (t: Task): number => dayNumber(t.due)
+
 /** Khoảng ngày của một việc: từ startDate tới due (đảo lại nếu bắt đầu sau hạn). */
 export function taskSpan(t: Task): { start: number; end: number } {
   const s = dayNumber(t.startDate)

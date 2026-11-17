@@ -71,7 +71,7 @@ export interface TaskPrefill {
   followerIds?: string[]
 }
 
-export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => void; onCreated: (task: Task, rels: NewRelation[]) => void; prefill?: TaskPrefill }) {
+export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose: () => void; onCreated: (task: Task, rels: NewRelation[]) => void; prefill?: TaskPrefill; /** Hạn gợi ý (bấm ô trống của Lịch, R-138). */ dueIso?: string }) {
   const { tasks, dependencies, nextTaskNum } = useStore()
   const dispatch = useDispatch()
   const newId = formatTaskId(nextTaskNum)
@@ -79,7 +79,8 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
   const [name, setName] = useState(prefill?.name ?? '')
   const [touched, setTouched] = useState(false)
   const [ownerId, setOwnerId] = useState(ME)
-  const [due, setDue] = useState(DEFAULT_DUE)
+  const initialDue = dueIso ? toInputValue(dueIso) : DEFAULT_DUE
+  const [due, setDue] = useState(initialDue)
   const [priority, setPriority] = useState<Priority>(DEFAULT_PRIORITY)
   const [open, setOpen] = useState<Group[]>(prefill ? ['desc'] : [])
   const [description, setDescription] = useState(prefill?.description ?? '')
@@ -107,7 +108,7 @@ export function NewTaskModal({ onClose, onCreated, prefill }: { onClose: () => v
     name.trim() !== (prefill?.name ?? '') ||
     start !== DEFAULT_START ||
     ownerId !== ME ||
-    due !== DEFAULT_DUE ||
+    due !== initialDue ||
     priority !== DEFAULT_PRIORITY ||
     description.trim() !== (prefill?.description ?? '').trim() ||
     projectId !== '' ||

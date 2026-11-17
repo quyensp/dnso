@@ -34,6 +34,8 @@ export function TaskListPage() {
   const highlightTimer = useRef<number | null>(null)
   const [extra, setExtra] = useState<ExtraColumn[]>([])
   const [newOpen, setNewOpen] = useState(false)
+  /** Hạn gợi ý khi mở Giao việc từ ô trống của Lịch (R-138). */
+  const [newDue, setNewDue] = useState<string | undefined>(undefined)
   const [highlightId, setHighlightId] = useState<string | null>(null)
   const [scrolled, setScrolled] = useState(false)
 
@@ -92,7 +94,7 @@ export function TaskListPage() {
           {!scrolled && <h1 className="mr-1 w-48 shrink-0 truncate text-lg font-bold">{VIEW_TITLES[url.xem ?? 'danh-sach']}</h1>}
           <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} />
           <span className="ml-auto flex shrink-0 items-center gap-2">
-            <Button variant="primary" className="h-8" data-primary-action onClick={() => setNewOpen(true)}>
+            <Button variant="primary" className="h-8" data-primary-action onClick={() => { setNewDue(undefined); setNewOpen(true) }}>
               <Plus size={16} /> Giao việc
             </Button>
             <Popover
@@ -126,7 +128,7 @@ export function TaskListPage() {
         <TaskMenuProvider url={url} order={list.matched.map((x) => x.id)}>
         <div ref={scrollRef} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)} className="h-full overflow-auto pb-24">
           {url.xem === 'lich' ? (
-            <TaskCalendar tasks={list.matched} ctx={ctx} url={url} />
+            <TaskCalendar tasks={list.matched} ctx={ctx} url={url} onNewTask={(iso) => { setNewDue(iso); setNewOpen(true) }} />
           ) : url.xem === 'bang' ? (
             <TaskBoard tasks={list.matched} ctx={ctx} url={url} />
           ) : url.xem === 'gantt' ? (
@@ -138,7 +140,7 @@ export function TaskListPage() {
         </TaskMenuProvider>
         {url.viec && <TaskDetailPanel url={url} />}
       </div>
-      {newOpen && <NewTaskModal onClose={() => setNewOpen(false)} onCreated={onCreated} />}
+      {newOpen && <NewTaskModal onClose={() => setNewOpen(false)} onCreated={onCreated} dueIso={newDue} />}
     </div>
   )
 }
