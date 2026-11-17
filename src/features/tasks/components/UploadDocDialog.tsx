@@ -70,6 +70,9 @@ export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: 
         <div>
           <label htmlFor="up-std" className="mb-1 block text-xs font-semibold text-slate-600">Tên chuẩn gợi ý</label>
           <input id="up-std" value={finalName} onChange={(e) => setStd(e.target.value)} placeholder="<MaDonVi>_<Ten_khong_dau>_v<NN>" className={input} />
+          {raw.trim() && finalName !== raw.trim() && (
+            <button type="button" data-keep-name onClick={() => setStd(raw.trim())} className="mt-1 text-xs font-medium text-indigo-700 hover:underline">Giữ tên gốc</button>
+          )}
           <p className="mt-1 text-xs text-slate-500">
             Theo mẫu mã đơn vị ({unit?.code}) + tên không dấu + số phiên bản.
             {plan.seriesId && ` Trùng tài liệu đã có: tải lên thành phiên bản v${String(plan.version).padStart(2, '0')}.`}

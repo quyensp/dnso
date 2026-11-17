@@ -7,7 +7,6 @@ import type { DocRole, Task } from '../../mock/types'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { Button } from '../../shared/ui/Button'
 import { Drawer } from '../../shared/ui/Drawer'
-import { Modal } from '../../shared/ui/Modal'
 import { useToast } from '../../shared/ui/Toast'
 import { ChecklistSection } from './components/ChecklistSection'
 import { DependencyPanel } from './components/DependencyPanel'
@@ -15,7 +14,7 @@ import { TaskChatTab } from './components/TaskChatTab'
 import { TaskDocs } from './components/TaskDocs'
 import { TaskPropertyBar } from './components/TaskPropertyBar'
 import { TaskResult } from './components/TaskResult'
-import { draftFromPasted, dragHasFiles } from './chatFiles'
+import { dragHasFiles } from './chatFiles'
 import { ROLE_LABELS } from './labels'
 import { useDrafts } from './useComposerDraft'
 import type { TaskUrlState } from './useTaskUrlState'
@@ -102,7 +101,6 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   /** R-127: đang kéo tệp qua panel (hiện vùng thả theo vai trò) và ảnh dán chờ xác nhận. */
   const [fileDrag, setFileDrag] = useState(false)
   const dragDepth = useRef(0)
-  const [pastedImages, setPastedImages] = useState<{ name: string; sizeKb: number }[] | null>(null)
   const tab = url.tab ? 'chat' : 'detail'
   /** R-84: chip tệp trong tin → sang Chi tiết rồi cuộn tới nhóm chứa tệp. */
   const [pendingDoc, setPendingDoc] = useState<string | null>(null)
@@ -120,21 +118,6 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
     dispatch({ type: 'ADD_FILES_TO_TASK', taskId: task.id, role, files })
     toast({ title: `Đã thêm ${files.length} tệp vào ${ROLE_LABELS[role]}` })
   }
-
-  // R-127: dán ảnh (Ctrl+V) khi panel mở mà không có ô nhập nào được chọn → hỏi thêm vào tài liệu của việc.
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      if (e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return
-      const t = e.target as HTMLElement | null
-      if (t && (t.closest('input, textarea, select, [contenteditable="true"]') || t.isContentEditable)) return
-      const imgs = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'))
-      if (imgs.length === 0) return
-      e.preventDefault()
-      setPastedImages(imgs.map((f) => draftFromPasted(f)).map((d) => ({ name: d.name, sizeKb: d.sizeKb })))
-    }
-    document.addEventListener('paste', onPaste)
-    return () => document.removeEventListener('paste', onPaste)
-  }, [])
 
   // Toast không che nút Gửi của panel: nâng toast lên khi panel mở.
   useEffect(() => {
@@ -231,7 +214,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
         <div
           ref={bodyRef}
           data-detail-body
-          className="min-h-0 flex-1 overflow-y-auto"
+          className="relative min-h-0 flex-1 overflow-y-auto"
           onDragEnter={(e) => {
             if (!dragHasFiles(e)) return
             e.preventDefault()
@@ -267,31 +250,21 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
               </button>
             )}
           </div>
+          {fileDrag && (
+            <div data-drop-overlay className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed border-indigo-500 bg-indigo-50/90 text-sm font-semibold text-indigo-800">
+              Thả tệp vào đây để đính kèm
+            </div>
+          )}
           <TaskPropertyBar task={task} />
           <div key={task.id} className="space-y-4 px-4 py-4">
             <ApproveBlock task={task} />
             <TaskResult task={task} />
             <DependencyPanel task={task} url={url} />
             <ChecklistSection task={task} url={url} />
-            <TaskDocs task={task} fileDrag={fileDrag} onDropFiles={(role, files) => { dragDepth.current = 0; setFileDrag(false); addFiles(files, role) }} />
+            <TaskDocs task={task} />
             <Description task={task} />
           </div>
         </div>
-      )}
-      {pastedImages && (
-        <Modal
-          title="Thêm ảnh vào tài liệu của việc?"
-          width={440}
-          onClose={() => setPastedImages(null)}
-          footer={
-            <>
-              <Button onClick={() => setPastedImages(null)}>Huỷ</Button>
-              <Button variant="primary" onClick={() => { addFiles(pastedImages, 'CHUA_PHAN_LOAI'); setPastedImages(null) }}>Thêm</Button>
-            </>
-          }
-        >
-          <p className="text-sm">Ảnh dán ({pastedImages.map((p) => p.name).join(', ')}) sẽ vào nhóm Chưa phân loại của {task.id}.</p>
-        </Modal>
       )}
     </Drawer>
   )
