@@ -34,8 +34,8 @@ export const SCOPE_LABELS: Record<Scope, string> = {
 
 export const FLAG_LABELS: Record<Flag, string> = {
   overdue: 'Quá hạn',
-  blocked: 'Bị chặn',
-  blocking: 'Đang chặn',
+  blocked: 'Điểm nghẽn',
+  blocking: 'Điểm gây nghẽn',
 }
 
 const SCOPES = Object.keys(SCOPE_LABELS) as Scope[]
@@ -224,7 +224,7 @@ export function dependencyCell(t: Task, ctx: DataCtx): DepLine[] {
   } else if (waits.length >= 2) {
     out.push({ text: `⏳ Chờ ${waits.length} việc` })
   }
-  if (blocks.length > 0) out.push({ text: `⛔ Chặn ${blocks.length} việc` })
+  if (blocks.length > 0) out.push({ text: `⛔ Gây nghẽn ${blocks.length} việc` })
   return out
 }
 

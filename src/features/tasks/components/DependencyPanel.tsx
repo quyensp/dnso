@@ -130,7 +130,7 @@ export function DependencyPanel({ task, url }: { task: Task; url: TaskUrlState }
       <h3 className="text-sm font-semibold text-slate-800">Phụ thuộc</h3>
       {impact.count > 0 && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
-          Đang chặn {impact.count} việc của {impact.people} người
+          Gây nghẽn {impact.count} việc của {impact.people} người
         </p>
       )}
       {rows.length > 0 && (

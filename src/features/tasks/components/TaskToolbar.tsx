@@ -110,7 +110,7 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
       {role === 'CHUYEN_VIEN'
         ? pin(ownOn, 'Tôi phụ trách', pinned.own, <UserCheck size={15} />, () => url.setFilters({ ...filters, scope: ownOn ? 'all' : 'own' }))
         : pin(approveOn, 'Chờ tôi duyệt', pinned.approve, <ShieldCheck size={15} />, () => url.setFilters({ ...filters, scope: approveOn ? 'all' : 'approve' }))}
-      {pin(blockedOn, 'Bị chặn', pinned.blocked, <Hourglass size={15} />, () => url.setFilters({ ...filters, flags: toggle<Flag>(filters.flags, 'blocked') }))}
+      {pin(blockedOn, 'Điểm nghẽn', pinned.blocked, <Hourglass size={15} />, () => url.setFilters({ ...filters, flags: toggle<Flag>(filters.flags, 'blocked') }))}
       <Popover
         width={300}
         trigger={({ toggle: t }) => (

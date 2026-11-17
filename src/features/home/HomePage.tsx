@@ -97,14 +97,14 @@ export function HomePage() {
     cards = [
       approvalCard,
       cardOf('qua-han', 'Quá hạn toàn công ty', { flags: ['overdue'] }),
-      cardOf('bi-chan', 'Đang bị chặn', { flags: ['blocked'] }),
+      cardOf('bi-chan', 'Điểm nghẽn', { flags: ['blocked'] }),
       cardOf('cho-nghiem-thu', 'Kết quả chờ nghiệm thu', { accept: true }),
     ]
   } else if (role === 'TRUONG_PHONG') {
     cards = [
       approvalCard,
       cardOf('qua-han', 'Quá hạn của phòng', { scope: 'unit', flags: ['overdue'] }),
-      cardOf('bi-chan', 'Bị chặn trong phòng', { scope: 'unit', flags: ['blocked'] }),
+      cardOf('bi-chan', 'Điểm nghẽn trong phòng', { scope: 'unit', flags: ['blocked'] }),
       cardOf('viec-cua-toi', 'Việc của tôi', { scope: 'own', statuses: OPEN }),
     ]
   } else {
@@ -186,7 +186,7 @@ export function HomePage() {
       {items.map(({ t, imp, wait }) => (
         <li key={t.id}>
           <button type="button" data-bottleneck={t.id} onClick={() => open(t.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-            <strong>{t.id}</strong> · {t.name} · <PersonName id={t.ownerId} variant="inline" interactive={false} /> · đang chặn {imp.count} việc của {imp.people} người · chờ lâu nhất {wait} ngày
+            <strong>{t.id}</strong> · {t.name} · <PersonName id={t.ownerId} variant="inline" interactive={false} /> · gây nghẽn {imp.count} việc của {imp.people} người · chờ lâu nhất {wait} ngày
           </button>
         </li>
       ))}
@@ -267,13 +267,13 @@ export function HomePage() {
     blocks = (
       <>
         {approvalsBlock}
-        <Block id="diem-nghen" title="Điểm nghẽn toàn công ty">{bottleneckList(bottlenecksOf(() => true), 'Không có việc nào đang chặn việc khác.')}</Block>
+        <Block id="diem-nghen" title="Điểm gây nghẽn toàn công ty">{bottleneckList(bottlenecksOf(() => true), 'Không có việc nào đang chặn việc khác.')}</Block>
         <Block id="tien-do-phong" title="Tiến độ theo phòng">
           <ul className="space-y-2">
             {rows.map(({ u, open: o, overdue, blocked }) => (
               <li key={u.id}>
                 <Link to={`/giao-viec?loc=unit:${u.id}`} data-unit-row={u.id} className="block rounded px-2 py-1 hover:bg-slate-50">
-                  <span className="flex items-center justify-between gap-2 text-sm"><span className="font-medium">{unitById.get(u.id)?.name}</span><span className="shrink-0 text-xs text-slate-500">Đang mở {o} · Quá hạn {overdue} · Bị chặn {blocked}</span></span>
+                  <span className="flex items-center justify-between gap-2 text-sm"><span className="font-medium">{unitById.get(u.id)?.name}</span><span className="shrink-0 text-xs text-slate-500">Đang mở {o} · Quá hạn {overdue} · Nghẽn {blocked}</span></span>
                   <span className="mt-1 flex items-center gap-2">
                     {bar(o, max, 'bg-blue-400')}
                     {bar(overdue, max, 'bg-red-500')}
@@ -283,7 +283,7 @@ export function HomePage() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-slate-500">Mỗi dòng: thanh xanh = đang mở, đỏ = quá hạn, vàng = bị chặn.</p>
+          <p className="mt-2 text-xs text-slate-500">Mỗi dòng: thanh xanh = đang mở, đỏ = quá hạn, vàng = điểm nghẽn.</p>
         </Block>
         <Block id="cho-nghiem-thu" title="Kết quả chờ nghiệm thu" more={{ to: '/giao-viec?loc=acc:cho', label: 'Xem tất cả' }}>
           <ul className="space-y-1">
@@ -299,11 +299,11 @@ export function HomePage() {
             {risky.map(({ p, first, overdue, blocked }) => (
               <li key={p.id}>
                 <button type="button" data-risk={p.id} onClick={() => first && open(first.id)} className="block w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-                  <strong>{p.code}</strong> · {projectById.get(p.id)?.name} · {overdue} quá hạn · {blocked} bị chặn
+                  <strong>{p.code}</strong> · {projectById.get(p.id)?.name} · {overdue} quá hạn · {blocked} nghẽn
                 </button>
               </li>
             ))}
-            {risky.length === 0 && empty('Không có dự án nào có việc quá hạn hoặc bị chặn.')}
+            {risky.length === 0 && empty('Không có dự án nào có việc quá hạn hoặc nghẽn.')}
           </ul>
         </Block>
       </>
@@ -322,14 +322,14 @@ export function HomePage() {
     blocks = (
       <>
         {approvalsBlock}
-        <Block id="phong-qua-han" title="Việc của phòng quá hạn / bị chặn" more={{ to: '/giao-viec?loc=scope:unit', label: 'Xem tất cả' }}>
+        <Block id="phong-qua-han" title="Việc của phòng quá hạn / nghẽn" more={{ to: '/giao-viec?loc=scope:unit', label: 'Xem tất cả' }}>
           <ul className="space-y-1">
             {attention.slice(0, 6).map((t) => (
               <li key={t.id}>
-                {taskBtn(t, 'data-attention', <><PersonName id={t.ownerId} variant="inline" interactive={false} /> · {[isOverdue(t) ? 'quá hạn' : '', taskFlags(t, ctx).blocked ? 'bị chặn' : ''].filter(Boolean).join(' + ')}</>)}
+                {taskBtn(t, 'data-attention', <><PersonName id={t.ownerId} variant="inline" interactive={false} /> · {[isOverdue(t) ? 'quá hạn' : '', taskFlags(t, ctx).blocked ? 'nghẽn' : ''].filter(Boolean).join(' + ')}</>)}
               </li>
             ))}
-            {attention.length === 0 && empty('Phòng không có việc quá hạn hoặc bị chặn.')}
+            {attention.length === 0 && empty('Phòng không có việc quá hạn hoặc nghẽn.')}
           </ul>
         </Block>
         <Block id="khoi-luong" title="Khối lượng theo người">
@@ -355,7 +355,7 @@ export function HomePage() {
             ))}
           </ul>
         </Block>
-        <Block id="diem-nghen" title="Điểm nghẽn trong phòng">{bottleneckList(bottlenecksOf((t) => unitOf(t) === myUnit || impactOf(t.id, dependencies, byId).deps.some((d) => unitOf(byId.get(d.waitingId)!) === myUnit)), 'Phòng không có việc nào đang chặn việc khác.')}</Block>
+        <Block id="diem-nghen" title="Điểm gây nghẽn trong phòng">{bottleneckList(bottlenecksOf((t) => unitOf(t) === myUnit || impactOf(t.id, dependencies, byId).deps.some((d) => unitOf(byId.get(d.waitingId)!) === myUnit)), 'Phòng không có việc nào đang chặn việc khác.')}</Block>
         {mineBlock('Việc của tôi', 5, false)}
       </>
     )

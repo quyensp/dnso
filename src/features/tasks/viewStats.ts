@@ -55,5 +55,5 @@ export function statCards(view: ViewMode | null, ctx: DataCtx, f: Filters, q: st
       flag('qua-han', 'Đang quá hạn', 'overdue'),
     ]
   }
-  return [open(), flag('bi-chan', 'Bị chặn', 'blocked'), flag('qua-han', 'Quá hạn', 'overdue')]
+  return [open(), flag('bi-chan', 'Điểm nghẽn', 'blocked'), flag('qua-han', 'Quá hạn', 'overdue')]
 }
