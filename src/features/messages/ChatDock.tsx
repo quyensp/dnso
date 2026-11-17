@@ -4,14 +4,21 @@ import { personName } from '../../mock/directory'
 import { useStore } from '../../mock/store'
 import type { Conversation } from '../../mock/types'
 import { Avatar } from '../../shared/ui/Avatar'
+import { FloatingWindow, clampRect, useStoredRect, type Rect } from '../../shared/ui/FloatingWindow'
 import { useIsMobile } from '../../shared/useMediaQuery'
-import { BUBBLE_COL_W, WINDOW_GAP, WINDOW_W, splitDock, windowCapacity, type DockAction, type DockState } from './dockState'
+import { splitDock, type DockAction, type DockState } from './dockState'
 import { ConversationView } from './ConversationView'
 import { FloatingChat } from './FloatingChat'
 
-const EDGE = 12
-const PANEL_SELECTOR = 'aside[aria-label="Chi tiết công việc"]'
 const NAV_SELECTOR = 'nav[aria-label="Điều hướng chính"]'
+const WIN_W = 328
+const WIN_H = 455
+const GAP = 12
+const EDGE = 16
+const BUBBLE_COL = 56
+const MIN_W = 300
+const MIN_H = 360
+const BAR_H = 48
 
 function ConvAvatar({ conv, size }: { conv: Conversation; size: number }) {
   return conv.kind === 'NHOM' ? (
@@ -23,8 +30,7 @@ function ConvAvatar({ conv, size }: { conv: Conversation; size: number }) {
   )
 }
 
-/** Mép trái của panel 002 (nếu đang mở trên desktop), để khung chat luôn nằm bên trái panel (R-119). */
-/** Mép phải của sidebar (desktop): dock không được lấn vào sidebar. */
+/** Mép phải của sidebar (desktop): vị trí mặc định của khung chat nằm sau mép này + 16px. */
 function useNavRight(): number {
   const [right, setRight] = useState(0)
   useEffect(() => {
@@ -44,62 +50,103 @@ function useNavRight(): number {
   return right
 }
 
-function usePanelLeft(): number | null {
-  const [left, setLeft] = useState<number | null>(null)
-  useEffect(() => {
-    const read = () => {
-      const el = document.querySelector(PANEL_SELECTOR)
-      setLeft(el ? Math.round(el.getBoundingClientRect().left) : null)
-    }
-    read()
-    const id = window.setInterval(read, 150)
-    window.addEventListener('resize', read)
-    return () => {
-      window.clearInterval(id)
-      window.removeEventListener('resize', read)
-    }
-  }, [])
-  return left
+/** Cửa sổ chat nổi (R-119): kéo, co giãn, thu nhỏ tại chỗ, nhấp đúp tiêu đề về ô mặc định. */
+function ChatWindow({
+  conv,
+  slot,
+  slotLeft,
+  minimized,
+  dispatch,
+  onExpand,
+}: {
+  conv: Conversation
+  slot: number
+  slotLeft: number
+  minimized: boolean
+  dispatch: (a: DockAction) => void
+  onExpand: (id: string) => void
+}) {
+  const [stored, save, reset] = useStoredRect(`sp007.win.chat.${conv.id}`)
+  const vh = window.innerHeight
+  const h = Math.min(WIN_H, vh - 80)
+  const def: Rect = { x: slotLeft + slot * (WIN_W + GAP), y: vh - EDGE - h, w: WIN_W, h }
+  const base = stored ? clampRect(stored, MIN_W, MIN_H) : def
+  // Thu nhỏ tại chỗ: giữ đáy cửa sổ, chỉ còn thanh tiêu đề 48px.
+  const shown: Rect = minimized ? clampRect({ x: base.x, y: base.y + base.h - BAR_H, w: base.w, h: BAR_H }, MIN_W, BAR_H) : base
+  const btn = 'rounded p-1.5 text-slate-600 hover:bg-slate-200'
+
+  const header = (
+    <div data-drag-handle className="flex h-12 shrink-0 cursor-grab items-center gap-2 border-b border-slate-200 bg-slate-50 px-2 active:cursor-grabbing">
+      <button
+        type="button"
+        aria-label={minimized ? `Mở lại chat ${conv.name}` : `Chat ${conv.name}`}
+        onClick={() => minimized && dispatch({ type: 'RESTORE', id: conv.id })}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+      >
+        <ConvAvatar conv={conv} size={30} />
+        <span className="truncate text-sm font-semibold">{conv.name}</span>
+        {conv.unread > 0 && <span data-unread-dot aria-label="Chưa đọc" className="h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-600" />}
+      </button>
+      <button type="button" data-no-drag aria-label={minimized ? 'Mở lại' : 'Thu nhỏ'} title="Thu nhỏ" onClick={() => dispatch({ type: minimized ? 'RESTORE' : 'MINIMISE', id: conv.id })} className={btn}>
+        <Minus size={16} />
+      </button>
+      <button type="button" aria-label="Mở rộng" title="Mở rộng" onClick={() => onExpand(conv.id)} data-no-drag className={btn}>
+        <Maximize2 size={16} />
+      </button>
+      <button type="button" aria-label="Đóng khung chat" title="Đóng" onClick={() => dispatch({ type: 'CLOSE', id: conv.id })} data-no-drag className={btn}>
+        <X size={16} />
+      </button>
+    </div>
+  )
+
+  return (
+    <FloatingWindow
+      id={`chat:${conv.id}`}
+      label={`Chat: ${conv.name}`}
+      rect={shown}
+      minW={MIN_W}
+      minH={minimized ? BAR_H : MIN_H}
+      resizable={!minimized}
+      onChange={(r) => save(minimized ? { ...base, x: r.x, y: r.y - (base.h - BAR_H) } : r)}
+      onReset={reset}
+      dataAttrs={{ 'data-chat-win': conv.id, ...(minimized ? { 'data-min': 'true' } : {}) }}
+      // Esc chỉ đóng khung đang có tiêu điểm; modal/menu mở trên cùng tự bắt Esc trước ở pha capture.
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.defaultPrevented) {
+          e.stopPropagation()
+          dispatch({ type: 'CLOSE', id: conv.id })
+        }
+      }}
+      className="overflow-hidden"
+    >
+      <div className={minimized ? 'flex min-h-0 flex-1 flex-col [&>div>*:not(:first-child)]:hidden' : 'flex min-h-0 flex-1 flex-col'}>
+        <ConversationView conv={conv} header={header} />
+      </div>
+    </FloatingWindow>
+  )
 }
 
 /**
- * R-119: các khung chat đóng dưới đáy như Facebook, tối đa 3 khung cạnh nhau (mới nhất bên phải),
- * hội thoại cũ hơn thu thành bong bóng ở mép phải. Khi panel 002 mở, mép phải của dock trùng mép trái
- * của panel nên không đè lên panel. Mobile: một sheet toàn màn, không dock.
+ * R-119: các cửa sổ chat nổi. Mặc định dưới–trái vùng nội dung (sau sidebar + 16px, đáy cách 16px), khung thứ 2, 3 xếp
+ * tiếp sang phải cách 12px; khung thứ 4 đẩy khung cũ nhất thành bong bóng avatar ở góc dưới–trái.
+ * Mobile: một sheet toàn màn.
  */
 export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispatch: (a: DockAction) => void; onExpand: (id: string) => void }) {
   const { conversations } = useStore()
   const mobile = useIsMobile()
-  const panelLeft = usePanelLeft()
   const navRight = useNavRight()
-  const [vw, setVw] = useState(window.innerWidth)
-  const [vh, setVh] = useState(window.innerHeight)
-  useEffect(() => {
-    const on = () => {
-      setVw(window.innerWidth)
-      setVh(window.innerHeight)
-    }
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
-  }, [])
-
   const byId = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations])
   const chats = dock.chats.filter((id) => byId.has(id))
-
-  const rightEdge = panelLeft ?? vw
-  const avail = rightEdge - navRight - EDGE * 2
-  const cap = mobile ? 1 : windowCapacity(avail, chats.length)
-  const { windows, bubbles } = splitDock(chats, cap)
+  const { windows, bubbles } = splitDock(chats, mobile ? 1 : 3)
   const anyOpen = windows.some((id) => !dock.min.includes(id))
 
-  // Toast tránh dock: dock sát mép phải màn hình thì nâng toast lên; panel mở thì dock đã lệch trái.
+  // Toast mobile tránh sheet chat; desktop toast nằm trên cửa sổ nổi nhờ z-index.
   useEffect(() => {
-    const atEdge = !mobile && panelLeft === null
-    document.body.dataset.float = chats.length === 0 ? '' : mobile ? (anyOpen ? 'open-m' : 'min-m') : atEdge ? (anyOpen ? 'open' : 'min') : ''
+    document.body.dataset.float = chats.length === 0 || !mobile ? '' : anyOpen ? 'open-m' : 'min-m'
     return () => {
       document.body.dataset.float = ''
     }
-  }, [chats.length, mobile, anyOpen, panelLeft])
+  }, [chats.length, mobile, anyOpen])
 
   if (chats.length === 0) return null
 
@@ -117,62 +164,18 @@ export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispat
     )
   }
 
-  const winH = Math.max(320, Math.min(455, vh - 270))
-  const btn = 'rounded p-1.5 text-slate-600 hover:bg-slate-200'
+  const left = navRight + EDGE
+  const slotLeft = left + (bubbles.length > 0 ? BUBBLE_COL : 0)
+  const shownBubbles = bubbles.length > 3 ? bubbles.slice(-2) : bubbles
 
   return (
-    <div data-chat-dock className="pointer-events-none fixed bottom-0 z-[47] flex items-end gap-2" style={{ right: vw - rightEdge + EDGE }}>
-      {windows.map((id) => {
-        const conv = byId.get(id)!
-        const min = dock.min.includes(id)
-        const header = (
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 bg-slate-50 px-2">
-            <button
-              type="button"
-              aria-label={min ? `Mở lại chat ${conv.name}` : `Chat ${conv.name}`}
-              onClick={() => min && dispatch({ type: 'RESTORE', id })}
-              className="flex min-w-0 flex-1 items-center gap-2 text-left"
-            >
-              <ConvAvatar conv={conv} size={30} />
-              <span className="truncate text-sm font-semibold">{conv.name}</span>
-              {conv.unread > 0 && <span data-unread-dot aria-label="Chưa đọc" className="h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-600" />}
-            </button>
-            <button type="button" aria-label={min ? 'Mở lại' : 'Thu nhỏ'} title="Thu nhỏ" onClick={() => dispatch({ type: min ? 'RESTORE' : 'MINIMISE', id })} className={btn}>
-              <Minus size={16} />
-            </button>
-            <button type="button" aria-label="Mở rộng" title="Mở rộng" onClick={() => onExpand(id)} className={btn}>
-              <Maximize2 size={16} />
-            </button>
-            <button type="button" aria-label="Đóng khung chat" title="Đóng" onClick={() => dispatch({ type: 'CLOSE', id })} className={btn}>
-              <X size={16} />
-            </button>
-          </div>
-        )
-        return (
-          <section
-            key={id}
-            data-chat-win={id}
-            data-min={min ? 'true' : undefined}
-            aria-label={`Chat: ${conv.name}`}
-            style={{ width: WINDOW_W, height: min ? 48 : winH }}
-            // Esc chỉ đóng khung đang có tiêu điểm; modal/menu mở trên cùng tự bắt Esc trước ở pha capture.
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && !e.defaultPrevented) {
-                e.stopPropagation()
-                dispatch({ type: 'CLOSE', id })
-              }
-            }}
-            className="pointer-events-auto flex flex-col overflow-hidden rounded-t-xl border border-b-0 border-slate-300 bg-white shadow-2xl"
-          >
-            <div className={min ? 'flex min-h-0 flex-1 flex-col [&>div>*:not(:first-child)]:hidden' : 'flex min-h-0 flex-1 flex-col'}>
-              <ConversationView conv={conv} header={header} />
-            </div>
-          </section>
-        )
-      })}
+    <>
+      {windows.map((id, i) => (
+        <ChatWindow key={id} conv={byId.get(id)!} slot={i} slotLeft={slotLeft} minimized={dock.min.includes(id)} dispatch={dispatch} onExpand={onExpand} />
+      ))}
       {bubbles.length > 0 && (
-        <div className="pointer-events-auto flex flex-col-reverse items-center gap-2 pb-2" style={{ width: BUBBLE_COL_W - WINDOW_GAP }}>
-          {(bubbles.length > 3 ? bubbles.slice(-2) : bubbles).map((id) => {
+        <div data-chat-bubbles className="fixed z-[44] flex flex-col-reverse items-center gap-2" style={{ left, bottom: EDGE }}>
+          {shownBubbles.map((id) => {
             const conv = byId.get(id)!
             return (
               <button key={id} type="button" data-chat-bubble={id} title={conv.name} aria-label={`Mở lại chat ${conv.name}`} onClick={() => dispatch({ type: 'RESTORE', id })} className="relative rounded-full shadow-lg ring-2 ring-white">
@@ -194,6 +197,6 @@ export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispat
           )}
         </div>
       )}
-    </div>
+    </>
   )
 }

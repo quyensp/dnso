@@ -33,12 +33,6 @@ body[data-panel="open"] .toast-stack {
 }
 
 /* R-119: toast nằm trên dock chat (dock sát mép phải) hoặc trên sheet chat mobile. */
-body[data-float="open"] .toast-stack {
-  bottom: 30rem;
-}
-body[data-float="min"] .toast-stack {
-  bottom: 4.5rem;
-}
 body[data-float="open-m"] .toast-stack {
   bottom: 9rem;
 }

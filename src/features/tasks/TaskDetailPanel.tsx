@@ -165,20 +165,20 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   }, [pendingDoc, tab])
 
   const toolbar = (
-    <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
+    <div data-drag-handle className="flex cursor-grab items-center gap-2 border-b border-slate-200 px-3 py-2 active:cursor-grabbing">
       {url.previous && (
-        <button type="button" onClick={url.goBack} className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-indigo-700 hover:underline">
+        <button type="button" data-no-drag onClick={url.goBack} className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-indigo-700 hover:underline">
           <ArrowLeft size={15} className="shrink-0" />
           <span className="truncate">Quay lại {url.previous}{prev ? ` · ${prev.name}` : ''}</span>
         </button>
       )}
       <span className="ml-auto flex shrink-0 gap-1">
         {!mobile && (
-          <button type="button" aria-label={expanded ? 'Thu nhỏ' : 'Mở rộng'} title={expanded ? 'Thu nhỏ' : 'Mở rộng'} onClick={() => setExpanded(!expanded)} className="rounded p-1.5 text-slate-600 hover:bg-slate-100">
+          <button type="button" data-no-drag aria-label={expanded ? 'Thu nhỏ' : 'Mở rộng'} title={expanded ? 'Thu nhỏ' : 'Mở rộng'} onClick={() => setExpanded(!expanded)} className="rounded p-1.5 text-slate-600 hover:bg-slate-100">
             {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
           </button>
         )}
-        <button type="button" aria-label="Đóng" onClick={url.closePanel} className="rounded p-1.5 text-slate-600 hover:bg-slate-100">
+        <button type="button" data-no-drag aria-label="Đóng" onClick={url.closePanel} className="rounded p-1.5 text-slate-600 hover:bg-slate-100">
           <X size={18} />
         </button>
       </span>

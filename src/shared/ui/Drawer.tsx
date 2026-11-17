@@ -1,61 +1,60 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { readSession, writeSession } from '../useSessionState'
 import { useIsMobile } from '../useMediaQuery'
+import { FloatingWindow, clampRect, useStoredRect, type Rect } from './FloatingWindow'
 
-const WIDTH_KEY = 'sp007.panel.width'
 const MIN_W = 480
-const KEEP_LEFT = 280
+const MIN_H = 360
+const MARGIN = 16
 
-interface Geometry {
-  left: number
-  top: number
-  /** Vùng nội dung (main) để tính giới hạn. */
-  contentLeft: number
-  contentWidth: number
-  /** Bề rộng mặc định theo cột Phụ trách (R-137). */
-  defaultWidth: number
+interface Layout {
+  /** Vùng nội dung (main). */
+  main: Rect
+  /** Hình học mặc định (R-137). */
+  def: Rect
+  /** Đáy thẻ số/thanh công cụ, để biết panel có che toolbar không. */
+  toolbarBottom: number
 }
 
-/** Đo bố cục hiện tại: mép trái cột Phụ trách, đáy nút hành động chính, vùng nội dung. */
-function measure(): Geometry {
-  const main = document.querySelector('main')?.getBoundingClientRect()
-  const contentLeft = main?.left ?? 0
-  const contentRight = main?.right ?? window.innerWidth
-  const contentWidth = contentRight - contentLeft
+/** Đo bố cục: mép trái cột Phụ trách, đáy nút hành động chính, vùng nội dung. */
+function measure(): Layout {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const m = document.querySelector('main')?.getBoundingClientRect()
+  const main: Rect = { x: m?.left ?? 0, y: m?.top ?? 0, w: m?.width ?? vw, h: m?.height ?? vh }
   const btn = document.querySelector('[data-primary-action]')?.getBoundingClientRect()
-  const top = btn ? Math.round(btn.bottom + 8) : Math.round((main?.top ?? 0) + 8)
+  const top = btn ? Math.round(btn.bottom + 8) : Math.round(main.y + 8)
   const owner = document.querySelector('[data-col-owner]')?.getBoundingClientRect()
-  // Danh sách: mép trái panel = mép trái cột Phụ trách. Bảng/Lịch/Gantt: chừa tối thiểu 360px bên trái.
-  const left = owner && owner.width > 0 ? owner.left : contentLeft + 360
-  const defaultWidth = Math.min(contentWidth - KEEP_LEFT, Math.max(MIN_W, Math.round(contentRight - left)))
-  return { left, top, contentLeft, contentWidth, defaultWidth }
+  // Danh sách: mép trái = mép trái cột Phụ trách. Bảng/Lịch/Gantt: chừa ≥ 360px bên trái.
+  let left = owner && owner.width > 0 ? owner.left : main.x + 360
+  left = Math.min(left, vw - MARGIN - MIN_W)
+  const def: Rect = { x: Math.round(left), y: top, w: Math.round(vw - MARGIN - left), h: Math.max(MIN_H, Math.round(vh - MARGIN - top)) }
+  const stats = document.querySelector('[data-view-stats]')?.getBoundingClientRect()
+  return { main, def, toolbarBottom: stats?.bottom ?? top }
 }
 
 /**
- * Panel overlay (R-15, R-137): anh em của danh sách, không bao giờ làm danh sách unmount.
- * Desktop: cố định bên phải vùng nội dung; mép trái mặc định trùng cột Phụ trách; đỉnh cách nút chính 8px, đáy chạm
- * đáy màn hình; kéo mép trái để co giãn (≥ 1024px), nhấp đúp về mặc định, độ rộng nhớ trong phiên.
- * Mobile: sheet gần toàn màn hình, bấm vùng tối để đóng.
+ * Panel 002 (R-137). Desktop: cửa sổ nổi kéo bằng thanh tiêu đề (`data-drag-handle`), co giãn 4 cạnh + 4 góc,
+ * nhấp đúp thanh tiêu đề về mặc định, nhớ trong phiên, không có lớp phủ nên danh sách phía sau vẫn bấm được.
+ * "Mở rộng" phóng hết vùng nội dung, bấm lại trả về. Mobile: sheet toàn màn, bấm vùng tối để đóng.
  */
 export function Drawer({
   expanded,
   onClose,
   children,
   label = 'Chi tiết công việc',
+  storeKey = 'sp007.win.panel',
 }: {
   expanded: boolean
   onClose: () => void
   children: ReactNode
   label?: string
+  storeKey?: string
 }) {
   const mobile = useIsMobile()
-  const [geo, setGeo] = useState<Geometry | null>(null)
-  const [userW, setUserW] = useState<number | null>(() => {
-    const v = Number(readSession(WIDTH_KEY))
-    return Number.isFinite(v) && v > 0 ? v : null
-  })
+  const [layout, setLayout] = useState<Layout | null>(null)
+  const [stored, saveRect, resetRect] = useStoredRect(storeKey)
   const [vw, setVw] = useState(window.innerWidth)
-  const dragging = useRef(false)
+  const fallback = useRef<Rect>({ x: 0, y: 0, w: 560, h: 600 })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -69,12 +68,12 @@ export function Drawer({
   useLayoutEffect(() => {
     if (mobile) return
     const read = () => {
-      const g = measure()
-      setGeo((p) => (p && p.left === g.left && p.top === g.top && p.contentLeft === g.contentLeft && p.contentWidth === g.contentWidth && p.defaultWidth === g.defaultWidth ? p : g))
+      const l = measure()
+      setLayout((p) => (p && JSON.stringify(p) === JSON.stringify(l) ? p : l))
       setVw(window.innerWidth)
     }
     read()
-    const id = window.setInterval(read, 200)
+    const id = window.setInterval(read, 250)
     window.addEventListener('resize', read)
     return () => {
       window.clearInterval(id)
@@ -82,34 +81,20 @@ export function Drawer({
     }
   }, [mobile])
 
-  const g = geo ?? { left: 0, top: 0, contentLeft: 0, contentWidth: vw, defaultWidth: 560 }
-  const maxW = Math.max(MIN_W, g.contentWidth - KEEP_LEFT)
-  const width = expanded ? g.contentWidth : Math.min(maxW, Math.max(MIN_W, userW ?? g.defaultWidth))
-  const canResize = !mobile && vw >= 1024 && !expanded
+  const def = layout?.def ?? fallback.current
+  const base = stored ? clampRect(stored, MIN_W, MIN_H) : def
+  const rect: Rect = expanded && layout ? { x: layout.main.x, y: def.y, w: layout.main.w, h: Math.max(MIN_H, window.innerHeight - def.y) } : base
 
-  // Toolbar/thẻ số chừa chỗ bên phải để không điều khiển nào bị panel che (R-137).
+  // Toolbar/thẻ số chừa chỗ bên phải khi panel che chúng (R-137): không điều khiển nào bị che mất.
+  const covers = !!layout && !expanded && rect.y < layout.toolbarBottom
   useEffect(() => {
     if (mobile) return
-    document.documentElement.style.setProperty('--panel-pad', `${Math.round(width)}px`)
+    const pad = expanded ? 0 : covers ? Math.max(0, vw - rect.x) : 0
+    document.documentElement.style.setProperty('--panel-pad', `${Math.round(pad)}px`)
     return () => {
       document.documentElement.style.removeProperty('--panel-pad')
     }
-  }, [mobile, width])
-
-  const startDrag = (e: React.MouseEvent) => {
-    e.preventDefault()
-    dragging.current = true
-    const clamp = (x: number) => Math.min(maxW, Math.max(MIN_W, window.innerWidth - x))
-    const onMove = (ev: MouseEvent) => setUserW(clamp(ev.clientX))
-    const onUp = (ev: MouseEvent) => {
-      dragging.current = false
-      document.removeEventListener('mousemove', onMove)
-      document.removeEventListener('mouseup', onUp)
-      writeSession(WIDTH_KEY, String(Math.round(clamp(ev.clientX))))
-    }
-    document.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseup', onUp)
-  }
+  }, [mobile, covers, rect.x, vw, expanded])
 
   if (mobile) {
     return (
@@ -126,28 +111,21 @@ export function Drawer({
   }
 
   return (
-    <aside
-      aria-label={label}
-      data-panel
-      style={{ top: g.top, width, right: 0, bottom: 0 }}
-      className="fixed z-30 flex flex-col border-l border-t border-slate-300 bg-white shadow-2xl"
+    <FloatingWindow
+      id={storeKey}
+      as="aside"
+      role={null}
+      label={label}
+      rect={rect}
+      minW={MIN_W}
+      minH={MIN_H}
+      resizable={!expanded}
+      onChange={(r) => saveRect(r)}
+      onReset={resetRect}
+      dataAttrs={{ 'data-panel': '' }}
+      className="overflow-hidden"
     >
-      {canResize && (
-        <div
-          data-panel-handle
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Kéo để đổi độ rộng panel"
-          title="Kéo để đổi độ rộng, nhấp đúp để về mặc định"
-          onMouseDown={startDrag}
-          onDoubleClick={() => {
-            setUserW(null)
-            writeSession(WIDTH_KEY, '')
-          }}
-          className="absolute -left-1 top-0 z-10 h-full w-2 cursor-col-resize hover:bg-indigo-300/60"
-        />
-      )}
       {children}
-    </aside>
+    </FloatingWindow>
   )
 }

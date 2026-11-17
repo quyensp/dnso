@@ -95,6 +95,12 @@ export function AppShell() {
     setBellOpen(false)
     setMsgOpen(false)
     dockDispatch({ type: 'CLEAR' })
+    // R-119/R-137: Reset đóng hết khung chat và đưa panel/khung chat về vị trí mặc định.
+    try {
+      Object.keys(sessionStorage).filter((k) => k.startsWith('sp007.win.')).forEach((k) => sessionStorage.removeItem(k))
+    } catch {
+      /* bỏ qua */
+    }
     navigate('/giao-viec', { replace: true })
     toast({ title: 'Đã khôi phục dữ liệu demo' })
   }, [dispatch, navigate, toast, clearToasts])
