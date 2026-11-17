@@ -4,6 +4,7 @@ import { baselineDependencies } from './dependencies'
 import { baselineDocs, baselineTaskDocs } from './docs'
 import { baselineConversations, baselineConvMessages } from './conversations'
 import { baselineMessages as messages } from './messages'
+import { validateLeaveFixtures } from './leaveRequests'
 import { baselineNotifications } from './notifications'
 import { people } from './people'
 import { baseUsername } from './usernames'
@@ -219,6 +220,9 @@ export function validateFixtures(): string[] {
     seenUser.add(p.username)
     if (!new RegExp(`^${baseUsername(p.name)}[0-9]*$`).test(p.username)) fail(15, `${p.id}.username=${p.username} không theo quy tắc (${baseUsername(p.name)})`)
   }
+  // 16. đơn từ nhân sự (R-145): bất biến riêng nằm cạnh fixture
+  ran.add(16)
+  errors.push(...validateLeaveFixtures())
   invariantsRun = ran.size
   return errors
 }

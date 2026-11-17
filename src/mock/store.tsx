@@ -3,6 +3,7 @@ import { baselineDependencies } from './dependencies'
 import { baselineDocs, baselineTaskDocs } from './docs'
 import { baselineConversations, baselineConvMessages } from './conversations'
 import { baselineMessages } from './messages'
+import { baselineLeaveRequests, type LeaveRequest, type LeaveStatus } from './leaveRequests'
 import { personById } from './directory'
 import { baselineTasks } from './tasks'
 import type { Conversation, DocRole, Dependency, Doc, Message, MessageAttachment, Task, TaskDoc } from './types'
@@ -18,6 +19,8 @@ export interface StoreState {
   docs: Doc[]
   messages: Message[]
   conversations: Conversation[]
+  /** Đơn từ nhân sự (R-145); RESET về baseline. */
+  leaveRequests: LeaveRequest[]
   /** Khoá thông báo đã đọc (R-114). */
   readNotifs: string[]
   /** Tin ghim theo việc hoặc hội thoại, tối đa 3 (R-124). */
@@ -55,6 +58,9 @@ export type StoreAction =
   | { type: 'ATTACH_DOC_TO_TASK'; taskId: string; docId: string }
   | { type: 'TOGGLE_ACK'; messageId: string; personId: string }
   | { type: 'ADD_SUBTASK_FROM_MESSAGE'; task: Task; messageId: string }
+  | { type: 'LEAVE_ADD'; request: LeaveRequest }
+  /** `ifStatus`: chỉ áp khi đơn còn đúng trạng thái đó (bước ghi công mô phỏng không đè lên Reset). */
+  | { type: 'LEAVE_UPDATE'; id: string; patch: Partial<LeaveRequest>; ifStatus?: LeaveStatus }
 
 const maxNum = (ids: string[]) => Math.max(0, ...ids.map((id) => Number(id.split('-')[1])))
 
@@ -66,6 +72,7 @@ export function createInitialState(): StoreState {
     docs: baselineDocs,
     messages: [...baselineMessages, ...baselineConvMessages],
     conversations: baselineConversations,
+    leaveRequests: baselineLeaveRequests,
     readNotifs: [],
     pins: {},
     nextTaskNum: maxNum(baselineTasks.map((t) => t.id)) + 1,
@@ -270,6 +277,13 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
         tasks: [...state.tasks, action.task],
         nextTaskNum: state.nextTaskNum + 1,
         messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, fromSubtaskId: action.task.id } : m)),
+      }
+    case 'LEAVE_ADD':
+      return { ...state, leaveRequests: [...state.leaveRequests, action.request] }
+    case 'LEAVE_UPDATE':
+      return {
+        ...state,
+        leaveRequests: state.leaveRequests.map((r) => (r.id !== action.id || (action.ifStatus && r.status !== action.ifStatus) ? r : { ...r, ...action.patch })),
       }
   }
 }
