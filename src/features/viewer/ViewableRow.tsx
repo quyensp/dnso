@@ -20,11 +20,3 @@ export function ViewableRow({ onView, onRemove, extra = [], className, children,
   )
 }
 
-/** Nút "Xem" nhỏ cạnh tên tệp. */
-export function ViewButton({ name, onView }: { name: string; onView: () => void }) {
-  return (
-    <button type="button" aria-label={`Xem ${name}`} title="Xem" onClick={onView} className="rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-indigo-700">
-      <Eye size={14} />
-    </button>
-  )
-}

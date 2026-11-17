@@ -1,6 +1,4 @@
 import type { Doc, DocRole, TaskDoc } from '../../mock/types'
-import { normalize } from '../../shared/format'
-import { units } from '../../mock/units'
 
 export type DocSort = 'time' | 'name'
 
@@ -33,42 +31,12 @@ export function cardsFor(taskDocs: TaskDoc[], docs: Doc[], taskId: string, role:
   )
 }
 
-const UNIT_PREFIX = new RegExp(`^(${units.map((u) => u.code.toLowerCase()).join('|')})_`)
-
 const splitExt = (name: string): { base: string; ext: string } => {
   const i = name.lastIndexOf('.')
   return i > 0 && name.length - i <= 6 ? { base: name.slice(0, i), ext: name.slice(i) } : { base: name, ext: '' }
 }
 
-/** Tên không dấu, nối bằng "_", bỏ hậu tố _vNN và tiền tố mã đơn vị. */
-export function slugName(raw: string): string {
-  const { base } = splitExt(raw.trim())
-  const ascii = normalize(base)
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .replace(/_v\d+$/, '')
-  const clean = ascii.replace(UNIT_PREFIX, '')
-  const s = clean || ascii
-  return s.charAt(0).toUpperCase() + s.slice(1)
-}
-
-const seriesKey = (name: string): string => slugName(name).toLowerCase()
-
-/** Phiên bản kế tiếp + series từ tên cuối cùng, chỉ so với tài liệu của chính việc này (R-108). */
-export function planVersion(taskDocsList: Doc[], finalName: string): { seriesId: string | null; version: number } {
-  const key = seriesKey(finalName)
-  const same = key ? taskDocsList.filter((d) => seriesKey(d.name) === key) : []
-  return { seriesId: same[0]?.seriesId ?? null, version: same.reduce((m, d) => Math.max(m, d.version), 0) + 1 }
-}
-
-/** R-108: tên chuẩn gợi ý `<MaDonVi>_<Ten_khong_dau>_v<NN>` từ tên gốc. */
-export function suggestStandardName(taskDocsList: Doc[], rawName: string, unitCode: string): string {
-  const slug = slugName(rawName)
-  if (!slug) return ''
-  const { ext } = splitExt(rawName.trim())
-  const { version } = planVersion(taskDocsList, rawName)
-  return `${unitCode}_${slug}_v${String(version).padStart(2, '0')}${ext || '.pdf'}`
-}
+/* R-108 cũ (tên `<MaDonVi>_<slug>_vNN`) đã thay bằng quy tắc v02 (R-150): `features/files/naming.ts`, `uploadPlan.ts`. */
 
 /** Loại tệp hiển thị theo đuôi tên (mặc định PDF). */
 export function kindFromName(name: string): string {

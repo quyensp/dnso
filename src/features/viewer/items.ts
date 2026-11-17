@@ -27,6 +27,7 @@ export function draftEntry(f: DraftFile & { fileKey?: string }): ViewerEntry {
     version: 1,
     seriesId: `draft:${f.key}`,
     fileKey: f.fileKey ?? (hasMemoryFile(key) ? key : undefined),
+    ...(f.originalName && f.originalName !== f.name ? { originalName: f.originalName } : {}),
   }
 }
 
@@ -44,5 +45,6 @@ export function leaveFileEntry(r: LeaveRequest, f: LeaveFile, i: number): Viewer
     version: 1,
     seriesId: `${r.id}#${i + 1}`,
     fileKey: f.fileKey,
+    ...(f.originalName ? { originalName: f.originalName } : {}),
   }
 }

@@ -88,6 +88,8 @@ export interface Doc {
   seriesId: string
   /** R-149: tệp thật người dùng tải lên (nội dung ở bộ nhớ + IndexedDB, không nằm trong state). */
   fileKey?: string
+  /** R-150: tên gốc lúc tải lên khi tên đã đổi theo quy tắc. */
+  originalName?: string
 }
 
 export interface TaskDoc {

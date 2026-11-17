@@ -12,6 +12,9 @@ export interface DraftFile {
   source: 'MAY' | 'KHO' | 'VIEC'
   docId?: string
   caption: string
+  /** R-150: tên gốc của tệp và tên đề xuất theo quy tắc (tên hiện tại là `name`). */
+  originalName?: string
+  ruleName?: string
 }
 
 export interface ComposerDraft {

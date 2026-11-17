@@ -20,6 +20,8 @@ import { draftEntry } from '../viewer/items'
 import { hasMemoryFile } from '../viewer/fileStore'
 import { useDocViewer } from '../viewer/ViewerContext'
 import { ViewableRow } from '../viewer/ViewableRow'
+import { RenamableFile } from '../files/RenamableFile'
+import { kindFromName } from '../tasks/docRules'
 import {
   DAY_PRESETS,
   GROUP_LABELS,
@@ -59,6 +61,8 @@ function defaultRange(type: LeaveType): { from: string; to: string } {
 
 interface FileRow extends LeaveFile {
   key: string
+  /** R-150: tên đề xuất theo quy tắc. */
+  ruleName?: string
 }
 
 /** Chọn công việc liên quan: danh sách có ô tìm, bỏ dấu. */
@@ -176,13 +180,13 @@ export function LeaveForm({ actorId, editing, onClose, onSent }: { actorId: stri
   const { openViewer } = useDocViewer()
   // R-149: xem tệp đính kèm trong form; tệp đã lưu của đơn (sửa nháp) mở bằng khoá tệp đã có.
   const viewRow = (key: string) =>
-    openViewer(files.map((x) => draftEntry({ key: x.key, name: x.name, sizeKb: x.sizeKb, kind: x.kind, source: 'MAY', caption: '', fileKey: x.fileKey })), files.findIndex((x) => x.key === key))
+    openViewer(files.map((x) => draftEntry({ key: x.key, name: x.name, sizeKb: x.sizeKb, kind: x.kind, source: 'MAY', caption: '', fileKey: x.fileKey, originalName: x.originalName })), files.findIndex((x) => x.key === key))
   const addFiles = (more: DraftFile[]) => {
     setOpen((o) => (o.includes('files') ? o : [...o, 'files']))
     setFiles((rows) => {
       const room = MAX_FILES - rows.length
       setOverLimit(more.length > room)
-      return [...rows, ...more.slice(0, Math.max(0, room)).map((f) => ({ key: f.key, name: f.name, sizeKb: f.sizeKb, kind: f.kind, fileKey: hasMemoryFile(f.key) ? f.key : undefined }))]
+      return [...rows, ...more.slice(0, Math.max(0, room)).map((f) => ({ key: f.key, name: f.name, sizeKb: f.sizeKb, kind: f.kind, fileKey: hasMemoryFile(f.key) ? f.key : undefined, originalName: f.originalName, ruleName: f.ruleName }))]
     })
   }
 
@@ -207,7 +211,7 @@ export function LeaveForm({ actorId, editing, onClose, onSent }: { actorId: stri
       reason: reason.trim(),
       group: proposal ? group || 'KHAC' : undefined,
       money: proposal && hasMoney(group || undefined) && money > 0 ? money : undefined,
-      files: files.map(({ name, sizeKb, kind, fileKey }) => ({ name, sizeKb, kind, ...(fileKey ? { fileKey } : {}) })),
+      files: files.map(({ name, sizeKb, kind, fileKey, originalName }) => ({ name, sizeKb, kind, ...(fileKey ? { fileKey } : {}), ...(originalName && originalName !== name ? { originalName } : {}) })),
       handoverId: handoverId || undefined,
       taskId: taskId || undefined,
       createdAt: init?.createdAt ?? DEMO_NOW,
@@ -420,9 +424,11 @@ export function LeaveForm({ actorId, editing, onClose, onSent }: { actorId: stri
             <FileDropZone legacyAttr={false} onFiles={addFiles} error={overLimit ? `Tối đa ${MAX_FILES} tệp; các tệp thừa đã bị bỏ qua.` : null} />
             <ul className="mt-2 space-y-1.5">
               {files.map((f) => (
-                <ViewableRow key={f.key} data-file-row={f.name} onView={() => viewRow(f.key)} onRemove={() => setFiles(files.filter((x) => x.key !== f.key))} className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs">
+                <ViewableRow key={f.key} data-file-row={f.name} onView={() => viewRow(f.key)} onRemove={() => setFiles(files.filter((x) => x.key !== f.key))} className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs">
                   <FileKindIcon kind={f.kind} />
-                  <button type="button" title={`Xem ${f.name}`} onClick={() => viewRow(f.key)} className="min-w-0 flex-1 truncate text-left font-medium hover:text-indigo-700 hover:underline">{f.name}</button>
+                  <RenamableFile name={f.name} originalName={f.originalName} ruleName={f.ruleName} onRename={(name) => setFiles(files.map((x) => (x.key === f.key ? { ...x, name, kind: kindFromName(name) } : x)))}>
+                    <button type="button" data-file-name title={`Xem ${f.name}`} onClick={() => viewRow(f.key)} className="block max-w-full truncate text-left font-medium hover:text-indigo-700 hover:underline">{f.name}</button>
+                  </RenamableFile>
                   <button type="button" aria-label={`Bỏ ${f.name}`} onClick={() => setFiles(files.filter((x) => x.key !== f.key))} className="rounded p-1 text-slate-500 hover:bg-slate-200">
                     <Trash2 size={14} />
                   </button>

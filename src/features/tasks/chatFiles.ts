@@ -2,6 +2,7 @@ import type { Doc } from '../../mock/types'
 import type { WarehouseFile } from '../../mock/warehouse'
 import { kindFromName } from './docRules'
 import { registerFile } from '../viewer/fileStore'
+import { suggestFileName } from '../files/naming'
 import type { DraftFile } from './useComposerDraft'
 
 let seq = 0
@@ -21,7 +22,9 @@ export function draftFromFile(file: { name: string; size: number; type?: string 
   const key = nextKey()
   // R-149: giữ nội dung tệp thật (bộ nhớ, rồi IndexedDB khi thành tài liệu) để xem lại được.
   if (typeof File !== 'undefined' && file instanceof File) registerFile(key, file)
-  return { key, name, sizeKb: kb(file.size), kind: kindFromName(name), source: 'MAY', caption: '' }
+  // R-150: tệp từ máy tự đổi tên theo quy tắc v02; tên gốc giữ lại để hiện và khôi phục.
+  const ruleName = suggestFileName(name)
+  return { key, name: ruleName, sizeKb: kb(file.size), kind: kindFromName(ruleName), source: 'MAY', caption: '', originalName: name, ruleName }
 }
 
 /** Ảnh dán: đổi tên chung thành Anh_chup_man_hinh_N.png. */

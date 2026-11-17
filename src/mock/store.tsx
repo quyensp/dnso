@@ -55,7 +55,7 @@ export type StoreAction =
   | { type: 'UPDATE_DEP'; id: string; patch: Partial<Dependency> }
   | { type: 'REMOVE_DEP'; id: string }
   | { type: 'SET_TASKDOCS'; taskDocs: TaskDoc[] }
-  | { type: 'UPLOAD_DOC'; taskId: string; name: string; caption: string; seriesId: string; version: number; sizeKb?: number; fileKey?: string }
+  | { type: 'UPLOAD_DOC'; taskId: string; name: string; caption: string; seriesId: string; version: number; sizeKb?: number; fileKey?: string; originalName?: string }
   | { type: 'REMOVE_TASK'; id: string }
   | { type: 'ENSURE_DM'; personId: string }
   | { type: 'TOGGLE_REACTION'; messageId: string; emoji: string; personId: string }
@@ -77,7 +77,7 @@ export type StoreAction =
   | { type: 'TOGGLE_PIN'; key: string; messageId: string }
   | { type: 'FORWARD_MESSAGE'; messageId: string; from: string; to: { taskId: string } | { convId: string } }
   | { type: 'SYSTEM_MESSAGE'; convId?: string; taskId?: string; text: string }
-  | { type: 'ADD_FILES_TO_TASK'; taskId: string; role: DocRole; files: { name: string; sizeKb: number; caption?: string; fileKey?: string }[] }
+  | { type: 'ADD_FILES_TO_TASK'; taskId: string; role: DocRole; files: { name: string; sizeKb: number; caption?: string; fileKey?: string; originalName?: string }[] }
   | { type: 'ATTACH_DOC_TO_TASK'; taskId: string; docId: string }
   | { type: 'TOGGLE_ACK'; messageId: string; personId: string }
   | { type: 'ADD_SUBTASK_FROM_MESSAGE'; task: Task; messageId: string }
@@ -128,6 +128,7 @@ interface DocOpt {
   version?: number
   sizeKb?: number
   fileKey?: string
+  originalName?: string
 }
 
 /** Thêm một Doc (chưa gắn vào việc nào). */
@@ -146,6 +147,7 @@ function addDoc(state: StoreState, opt: DocOpt = {}): { state: StoreState; docId
     version: opt.version ?? 1,
     seriesId: opt.seriesId || id,
     ...(opt.fileKey ? { fileKey: opt.fileKey } : {}),
+    ...(opt.originalName && opt.originalName !== name ? { originalName: opt.originalName } : {}),
   }
   return { state: { ...state, docs: [...state.docs, doc], nextDocNum: state.nextDocNum + 1, nextMinute: state.nextMinute + 1 }, docId: id }
 }
@@ -173,8 +175,8 @@ function attachFiles(state: StoreState, taskId: string | undefined, files: Draft
       continue
     }
     const r = taskId
-      ? withFakeDoc(cur, taskId, 'TRAO_DOI', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.source === 'MAY' ? f.key : undefined })
-      : addDoc(cur, { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.source === 'MAY' ? f.key : undefined })
+      ? withFakeDoc(cur, taskId, 'TRAO_DOI', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.source === 'MAY' ? f.key : undefined, originalName: f.originalName })
+      : addDoc(cur, { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.source === 'MAY' ? f.key : undefined, originalName: f.originalName })
     cur = r.state
     attachments.push({ docId: r.docId, caption: f.caption || undefined, uploading: true })
   }
@@ -262,7 +264,7 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
       return pushMessage(state, { convId: action.convId, taskId: action.taskId, text: action.text, system: true })
     case 'ADD_FILES_TO_TASK': {
       let cur = state
-      for (const f of action.files) cur = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.fileKey }, action.role).state
+      for (const f of action.files) cur = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.fileKey, originalName: f.originalName }, action.role).state
       return cur
     }
     case 'ATTACH_DOC_TO_TASK':

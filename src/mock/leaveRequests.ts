@@ -14,6 +14,8 @@ export interface LeaveFile {
   kind: string
   /** R-149: tệp thật đã tải lên. */
   fileKey?: string
+  /** R-150: tên gốc lúc tải lên. */
+  originalName?: string
 }
 
 export interface LeaveRequest {

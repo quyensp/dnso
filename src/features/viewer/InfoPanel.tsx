@@ -36,6 +36,7 @@ export function InfoPanel({ doc, real, onPickVersion, onOpenUse, onClose }: { do
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
         <dl data-info-props>
           <Row label="Tên">{doc.name}</Row>
+          {doc.originalName && doc.originalName !== doc.name && <Row label="Tên gốc"><span data-original-name>{doc.originalName}</span></Row>}
           <Row label="Loại">{KIND_LABELS[viewKind(doc.kind)]} ({doc.kind})</Row>
           <Row label="Kích thước">{formatSize(doc.sizeKb)}</Row>
           <Row label="Người tải lên"><PersonName id={doc.uploaderId} variant="chip" size={20} /></Row>

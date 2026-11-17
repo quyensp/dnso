@@ -8,17 +8,17 @@ import { addMinutes, formatDateTime, fromInputValue, isBefore, toInputValue } fr
 import { Button } from '../../shared/ui/Button'
 import { DateTimeField } from '../../shared/ui/DateTimeField'
 import { Modal } from '../../shared/ui/Modal'
-import { personById, unitById } from '../../mock/directory'
 import { AttachMenu } from './components/AttachMenu'
 import { FileDropZone } from './components/FileDropZone'
 import { FileKindIcon } from './components/AttachStrip'
 import { draftFromFile, draftFromPasted, dragHasFiles } from './chatFiles'
-import { suggestStandardName } from './docRules'
+import { kindFromName } from './docRules'
+import { RenamableFile } from '../files/RenamableFile'
 import type { DraftFile } from './useComposerDraft'
 import { draftEntry } from '../viewer/items'
 import { hasMemoryFile } from '../viewer/fileStore'
 import { useDocViewer } from '../viewer/ViewerContext'
-import { ViewableRow, ViewButton } from '../viewer/ViewableRow'
+import { ViewableRow } from '../viewer/ViewableRow'
 import { DependencyAdder, type NewRelation } from './components/DependencyAdder'
 import { PeopleMultiPicker, PeoplePicker } from './components/PeoplePicker'
 import { leaveDueWarning } from '../hr/leaveRules'
@@ -63,6 +63,9 @@ interface FileRow {
   kind: string
   caption: string
   role: 'DAU_VAO' | 'THAM_KHAO' | 'DANG_LAM'
+  /** R-150 */
+  originalName?: string
+  ruleName?: string
 }
 
 const DEFAULT_START = toInputValue(DEMO_NOW)
@@ -105,7 +108,6 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
   const [overLimit, setOverLimit] = useState(false)
   const [dropOver, setDropOver] = useState(false)
   const dropDepth = useRef(0)
-  const unitCode = unitById.get(personById.get(ME)?.unitId ?? '')?.code ?? 'KH'
 
   const leaveWarning = (dueIso: string) => leaveDueWarning(leaveRequests, ownerId, dueIso)
   const nameError = validateTaskName(name)
@@ -126,7 +128,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
 
   const { openViewer } = useDocViewer()
   // R-149: xem tệp đính kèm ngay trong form (←/→ qua các tệp của form).
-  const viewRow = (key: string) => openViewer(fileRows.map((x) => draftEntry({ key: x.key, name: x.name, sizeKb: x.sizeKb, kind: x.kind, source: 'MAY', caption: x.caption })), fileRows.findIndex((x) => x.key === key))
+  const viewRow = (key: string) => openViewer(fileRows.map((x) => draftEntry({ key: x.key, name: x.name, sizeKb: x.sizeKb, kind: x.kind, source: 'MAY', caption: x.caption, originalName: x.originalName })), fileRows.findIndex((x) => x.key === key))
 
   /** R-128: thêm tệp từ hộp chọn R-125, tên chuẩn gợi ý, vai trò mặc định Đầu vào, tối đa 10. */
   const addFiles = (more: DraftFile[]) => {
@@ -136,7 +138,9 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
       setOverLimit(more.length > room)
       const taken = more.slice(0, Math.max(0, room)).map((f) => ({
         key: f.key,
-        name: suggestStandardName([], f.name, unitCode) || f.name,
+        name: f.name,
+        originalName: f.originalName,
+        ruleName: f.ruleName,
         sizeKb: f.sizeKb,
         kind: f.kind,
         caption: f.caption,
@@ -184,7 +188,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
     }
     // R-128: tệp đính kèm thành tài liệu của việc mới với vai trò đã chọn (source = việc).
     for (const role of ['DAU_VAO', 'THAM_KHAO', 'DANG_LAM'] as const) {
-      const files = fileRows.filter((f) => f.role === role).map((f) => ({ name: f.name.trim() || 'Tai_lieu.pdf', sizeKb: f.sizeKb, caption: f.caption.trim() || undefined, fileKey: hasMemoryFile(f.key) ? f.key : undefined }))
+      const files = fileRows.filter((f) => f.role === role).map((f) => ({ name: f.name.trim() || 'Tai_lieu.pdf', sizeKb: f.sizeKb, caption: f.caption.trim() || undefined, fileKey: hasMemoryFile(f.key) ? f.key : undefined, originalName: f.originalName }))
       if (files.length) dispatch({ type: 'ADD_FILES_TO_TASK', taskId: task.id, role, files })
     }
     onCreated(task, rels)
@@ -339,13 +343,9 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
               {fileRows.map((f) => (
                 <ViewableRow key={f.key} data-file-row={f.name} onView={() => viewRow(f.key)} onRemove={() => setFileRows(fileRows.filter((x) => x.key !== f.key))} className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs">
                   <FileKindIcon kind={f.kind} />
-                  <ViewButton name={f.name} onView={() => viewRow(f.key)} />
-                  <input
-                    aria-label="Tên chuẩn"
-                    value={f.name}
-                    onChange={(e) => setFileRows(fileRows.map((x) => (x.key === f.key ? { ...x, name: e.target.value } : x)))}
-                    className="h-8 min-w-0 flex-1 basis-40 rounded border border-slate-300 bg-white px-1.5 text-xs"
-                  />
+                  <RenamableFile name={f.name} originalName={f.originalName} ruleName={f.ruleName} onRename={(name) => setFileRows(fileRows.map((x) => (x.key === f.key ? { ...x, name, kind: kindFromName(name) } : x)))}>
+                    <button type="button" data-file-name title={`Xem ${f.name}`} onClick={() => viewRow(f.key)} className="block max-w-full truncate text-left font-medium text-slate-800 hover:text-indigo-700 hover:underline">{f.name}</button>
+                  </RenamableFile>
                   <input
                     aria-label={`Chú thích cho ${f.name}`}
                     placeholder="Chú thích"
