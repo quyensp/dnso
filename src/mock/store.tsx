@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useReducer, type Dispatch, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatch, type ReactNode } from 'react'
 import { baselineDependencies } from './dependencies'
 import { baselineDocs, baselineTaskDocs } from './docs'
 import { baselineConversations, baselineConvMessages } from './conversations'
@@ -6,7 +6,9 @@ import { baselineMessages } from './messages'
 import { personById } from './directory'
 import { baselineTasks } from './tasks'
 import type { Conversation, DocRole, Dependency, Doc, Message, MessageAttachment, Task, TaskDoc } from './types'
-import { DEMO_NOW, ME } from './demoToday'
+import { DEFAULT_ME, DEMO_NOW, setMe } from './demoToday'
+import { isPersona } from '../features/roles/roles'
+import { readSession, writeSession } from '../shared/useSessionState'
 import { kindFromName } from '../features/tasks/docRules'
 import type { DraftFile } from '../features/tasks/useComposerDraft'
 import { fakeDocName, messageAt } from '../features/tasks/rules'
@@ -32,12 +34,17 @@ export interface StoreState {
   nextDepNum: number
   nextDocNum: number
   nextMsgNum: number
+  /** Người dùng hiện tại (R-134): đổi bằng "Xem với vai trò", lưu trong phiên, Reset về P-01. */
+  meId: string
+  /** Số tin chưa đọc theo người xem: personId -> convId -> số (R-134). */
+  unreadBy: Record<string, Record<string, number>>
   /** Bộ đếm phút của tin mới: giờ tin = DEMO_NOW + số phút (R-80, R-27). */
   nextMinute: number
 }
 
 export type StoreAction =
   | { type: 'RESET' }
+  | { type: 'SET_ME'; personId: string }
   | { type: 'ADD_TASK'; task: Task }
   | { type: 'UPDATE_TASK'; id: string; patch: Partial<Task> }
   | { type: 'ADD_DEP'; dep: Omit<Dependency, 'id' | 'since'> }
@@ -73,8 +80,17 @@ export type StoreAction =
 
 const maxNum = (ids: string[]) => Math.max(0, ...ids.map((id) => Number(id.split('-')[1])))
 
+/** Chưa đọc ban đầu của ba vai demo (P-01 lấy từ `unread` của hội thoại). */
+const baselineUnread = (): Record<string, Record<string, number>> => ({
+  'P-01': Object.fromEntries(baselineConversations.map((c) => [c.id, c.unread])),
+  'P-02': { 'C-01': 1, 'C-05': 1 },
+  'P-05': { 'C-01': 1, 'C-09': 1 },
+})
+
 export function createInitialState(): StoreState {
   return {
+    meId: DEFAULT_ME,
+    unreadBy: baselineUnread(),
     tasks: baselineTasks,
     dependencies: baselineDependencies,
     taskDocs: baselineTaskDocs,
@@ -115,8 +131,8 @@ function addDoc(state: StoreState, opt: DocOpt = {}): { state: StoreState; docId
     caption: opt.caption || 'Tệp giả do bản demo tạo',
     kind: opt.name ? kindFromName(name) : 'PDF',
     sizeKb: opt.sizeKb ?? 120 + state.nextDocNum * 7,
-    uploaderId: ME,
-    unitId: personById.get(ME)?.unitId ?? 'NCPT_DMST',
+    uploaderId: state.meId,
+    unitId: personById.get(state.meId)?.unitId ?? 'NCPT_DMST',
     uploadedAt: messageAt(state.nextMinute),
     version: opt.version ?? 1,
     seriesId: opt.seriesId || id,
@@ -157,7 +173,7 @@ function attachFiles(state: StoreState, taskId: string | undefined, files: Draft
 
 const pushMessage = (state: StoreState, m: Partial<Message> & { text: string }): StoreState => ({
   ...state,
-  messages: [...state.messages, { mentionIds: [], ackIds: [], authorId: ME, ...m, id: idOf('M', state.nextMsgNum), at: messageAt(state.nextMinute) }],
+  messages: [...state.messages, { mentionIds: [], ackIds: [], authorId: state.meId, ...m, id: idOf('M', state.nextMsgNum), at: messageAt(state.nextMinute) }],
   nextMsgNum: state.nextMsgNum + 1,
   nextMinute: state.nextMinute + 1,
 })
@@ -166,6 +182,8 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
   switch (action.type) {
     case 'RESET':
       return createInitialState()
+    case 'SET_ME':
+      return isPersona(action.personId) ? { ...state, meId: action.personId } : state
     case 'ADD_TASK':
       return { ...state, tasks: [...state.tasks, action.task], nextTaskNum: state.nextTaskNum + 1 }
     case 'UPDATE_TASK':
@@ -284,7 +302,7 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
     case 'FIRE_REMINDERS':
       return { ...state, firedReminders: [...state.firedReminders, ...state.reminders.map((r) => r.messageId)], reminders: [] }
     case 'SET_CONV_UNREAD':
-      return { ...state, conversations: state.conversations.map((c) => (c.id === action.convId ? { ...c, unread: action.unread } : c)) }
+      return { ...state, unreadBy: { ...state.unreadBy, [state.meId]: { ...state.unreadBy[state.meId], [action.convId]: action.unread } } }
     case 'TOGGLE_PIN_CONV': {
       const cur = state.conversations.find((c) => c.id === action.convId)
       if (!cur) return state
@@ -307,10 +325,10 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
     }
     case 'ENSURE_DM': {
       const id = `C-${action.personId}`
-      if (state.conversations.some((c) => c.id === id || (c.kind === 'RIENG' && c.memberIds.includes(action.personId)))) return state
+      if (state.conversations.some((c) => c.id === id || (c.kind === 'RIENG' && c.memberIds.includes(action.personId) && c.memberIds.includes(state.meId)))) return state
       const p = personById.get(action.personId)
       if (!p) return state
-      return { ...state, conversations: [...state.conversations, { id, kind: 'RIENG', name: p.name, memberIds: [ME, action.personId], pinned: false, unread: 0 }] }
+      return { ...state, conversations: [...state.conversations, { id, kind: 'RIENG', name: p.name, memberIds: [state.meId, action.personId], pinned: false, unread: 0 }] }
     }
     case 'MARK_VIEWED':
       return {
@@ -323,7 +341,7 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
         nextMinute: state.tasks.some((t) => t.id === action.taskId && !t.viewedBy.some((v) => v.personId === action.personId)) ? state.nextMinute + 1 : state.nextMinute,
       }
     case 'OPEN_CONV':
-      return { ...state, conversations: state.conversations.map((c) => (c.id === action.convId ? { ...c, unread: 0 } : c)) }
+      return { ...state, unreadBy: { ...state.unreadBy, [state.meId]: { ...state.unreadBy[state.meId], [action.convId]: 0 } } }
     case 'LINK_MESSAGE_TASK':
       return { ...state, messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, fromSubtaskId: action.taskId } : m)) }
     case 'MARK_NOTIFS_READ':
@@ -350,8 +368,30 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
 const StateCtx = createContext<StoreState | null>(null)
 const DispatchCtx = createContext<Dispatch<StoreAction> | null>(null)
 
+export const ME_SESSION_KEY = 'sp007.me'
+
+/** R-134: hội thoại thấy được với người đang xem (là thành viên); tin riêng đặt tên theo người kia; chưa đọc theo người xem. */
+function conversationsFor(state: StoreState): Conversation[] {
+  return state.conversations
+    .filter((c) => c.memberIds.includes(state.meId))
+    .map((c) => {
+      const other = c.kind === 'RIENG' ? c.memberIds.find((m) => m !== state.meId) : undefined
+      return { ...c, name: other ? (personById.get(other)?.name ?? c.name) : c.name, unread: state.unreadBy[state.meId]?.[c.id] ?? 0 }
+    })
+}
+
+function initState(): StoreState {
+  const s = createInitialState()
+  const saved = readSession(ME_SESSION_KEY)
+  return isPersona(saved) ? { ...s, meId: saved } : s
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, createInitialState)
+  const [raw, dispatch] = useReducer(reducer, undefined, initState)
+  // Gán người dùng hiện tại ngay trong lúc render để mọi con đọc `ME` thấy đúng người ở cùng lượt vẽ.
+  setMe(raw.meId)
+  useEffect(() => writeSession(ME_SESSION_KEY, raw.meId), [raw.meId])
+  const state = useMemo(() => ({ ...raw, conversations: conversationsFor(raw) }), [raw])
   return (
     <StateCtx.Provider value={state}>
       <DispatchCtx.Provider value={dispatch}>{children}</DispatchCtx.Provider>

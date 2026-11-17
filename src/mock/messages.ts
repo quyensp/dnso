@@ -20,4 +20,5 @@ export const baselineMessages: Message[] = [
   msg({ id: 'M-11', taskId: 'T-007', authorId: 'P-04', at: '2026-11-17T16:10:00+07:00', text: '@Lê Khắc Quyền nhóm công nghệ dự kiến chốt RC1 trước 24/11, hồ sơ sẽ đủ sau đó.', mentionIds: ['P-01'] }),
   msg({ id: 'M-12', taskId: 'T-007', authorId: 'P-05', at: '2026-11-18T09:20:00+07:00', text: 'Đã đối chiếu xong thành phần hồ sơ đợt 2.', ackIds: ['P-01', 'P-02'] }),
   msg({ id: 'M-13', taskId: 'T-007', authorId: 'P-02', at: '2026-11-19T10:05:00+07:00', text: 'Giữ hạn 25/11, có vướng thì báo sớm.' }),
+  msg({ id: 'M-14', taskId: 'T-004', authorId: 'P-01', at: '2026-11-19T17:30:00+07:00', text: '@Đinh Đức Vũ rà lại danh sách khách mời trước khi chốt mốc, Nguyễn Ngọc Thành đang chờ để gửi thư mời.', mentionIds: ['P-05'] }),
 ]

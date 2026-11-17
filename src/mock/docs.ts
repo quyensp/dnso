@@ -18,6 +18,7 @@ export const baselineDocs: Doc[] = [
   { id: 'F-15', name: 'Du_toan_kinh_phi.xlsx', caption: 'Dự toán kinh phí chương trình', kind: 'XLSX', sizeKb: 77, uploaderId: 'P-01', unitId: 'NCPT_DMST', uploadedAt: '2026-11-14T09:00:00+07:00', version: 1, seriesId: 'S-F-15' },
   { id: 'F-16', name: 'Bao_cao_khao_sat_v02.docx', caption: 'Bổ sung số liệu theo vùng', kind: 'DOCX', sizeKb: 171, uploaderId: 'P-05', unitId: 'NCPT_DMST', uploadedAt: '2026-11-14T10:00:00+07:00', version: 2, seriesId: 'S-01' },
   { id: 'F-17', name: 'Bao_cao_khao_sat_v03.docx', caption: 'Bản nháp sau góp ý', kind: 'DOCX', sizeKb: 183, uploaderId: 'P-06', unitId: 'CN_CDS', uploadedAt: '2026-11-16T15:30:00+07:00', version: 3, seriesId: 'S-01' },
+  { id: 'F-18', name: 'Bien_ban_dat_hoi_truong.pdf', caption: 'Biên bản xác nhận đặt hội trường và thiết bị', kind: 'PDF', sizeKb: 310, uploaderId: 'P-08', unitId: 'NCPT_DMST', uploadedAt: '2026-11-19T16:00:00+07:00', version: 1, seriesId: 'S-F-18' },
 ]
 
 export const baselineTaskDocs: TaskDoc[] = [
@@ -33,7 +34,8 @@ export const baselineTaskDocs: TaskDoc[] = [
   { taskId: 'T-007', docId: 'F-07', role: 'DAU_VAO', primary: false, source: 'VIEC' },
   { taskId: 'T-007', docId: 'F-08', role: 'DANG_LAM', primary: false, source: 'VIEC' },
   { taskId: 'T-004', docId: 'F-10', role: 'KET_QUA', primary: false, source: 'VIEC' },
-  { taskId: 'T-006', docId: 'F-11', role: 'KET_QUA', primary: false, source: 'VIEC' },
+  { taskId: 'T-006', docId: 'F-11', role: 'KET_QUA', primary: true, source: 'VIEC' },
+  { taskId: 'T-012', docId: 'F-18', role: 'KET_QUA', primary: true, source: 'VIEC' },
   { taskId: 'T-009', docId: 'F-12', role: 'DAU_VAO', primary: false, source: 'VIEC' },
   { taskId: 'T-002', docId: 'F-13', role: 'KET_QUA', primary: false, source: 'VIEC' },
   { taskId: 'T-001', docId: 'F-14', role: 'THAM_KHAO', primary: false, source: 'VIEC' },

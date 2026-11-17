@@ -26,7 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
 ]
 
 /** R-115: lối vào con của phân hệ Quản lý công việc. */
-export type TaskSubKey = 'danh-sach' | 'bang' | 'lich' | 'gantt' | 'cho-duyet' | 'qua-han'
+export type TaskSubKey = 'danh-sach' | 'bang' | 'lich' | 'gantt' | 'cho-duyet' | 'qua-han' | 'phong-toi'
 
 export const TASK_SUBS: { key: TaskSubKey; label: string; search: string; counted: boolean }[] = [
   { key: 'danh-sach', label: 'Danh sách công việc', search: '', counted: false },
@@ -37,6 +37,10 @@ export const TASK_SUBS: { key: TaskSubKey; label: string; search: string; counte
   { key: 'qua-han', label: 'Quá hạn', search: '?loc=flag:overdue', counted: true },
 ]
 
+/** R-136: Trưởng phòng thấy "Phòng tôi" thay cho "Quá hạn" (vẫn 6 lối vào). */
+export const subsForRole = (role: 'LANH_DAO' | 'TRUONG_PHONG' | 'CHUYEN_VIEN') =>
+  role === 'TRUONG_PHONG' ? TASK_SUBS.map((s) => (s.key === 'qua-han' ? { key: 'phong-toi' as const, label: 'Phòng tôi', search: '?loc=scope:unit', counted: true } : s)) : TASK_SUBS
+
 /** Lối vào con đang hoạt động theo URL hiện tại. */
 export function activeTaskSub(search: string): TaskSubKey | null {
   const p = new URLSearchParams(search)
@@ -46,5 +50,6 @@ export function activeTaskSub(search: string): TaskSubKey | null {
   const loc = p.get('loc') ?? ''
   if (loc === 'scope:approve') return 'cho-duyet'
   if (loc === 'flag:overdue') return 'qua-han'
+  if (loc === 'scope:unit') return 'phong-toi'
   return 'danh-sach'
 }

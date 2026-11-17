@@ -207,9 +207,18 @@ export function validateFixtures(): string[] {
   }
   for (const u of units) if (u.id !== u.code) fail(14, `đơn vị ${u.id} phải có id = mã chuẩn`)
   for (const d of baselineDocs) if (!units.some((u) => u.id === d.unitId)) fail(14, `${d.id}.unitId ngoài danh mục`)
-  const approverP02 = baselineTasks.filter((t) => t.approverId === 'P-02').length
-  if (approverP02 < 3) fail(14, `người duyệt mặc định P-02 phải duyệt ≥ 3 việc (hiện ${approverP02})`)
+  const pendingP02 = baselineTasks.filter((t) => t.status === 'CHO_DUYET' && t.approverId === 'P-02').length
+  if (pendingP02 < 3) fail(14, `người duyệt mặc định P-02 phải có ≥ 3 việc đang chờ duyệt (hiện ${pendingP02})`)
   if (baselineTasks.filter((t) => t.ownerId === 'P-05').length < 3) fail(14, 'chuyên viên demo P-05 phải là phụ trách ≥ 3 việc')
+  // R-136: mỗi khối Tổng quan theo vai trò có nội dung
+  const byIdF = new Map(baselineTasks.map((t) => [t.id, t]))
+  const p05Blocks = baselineDependencies.some((d) => (d.type === 'CHAN_CUNG' || d.type === 'MOC') && byIdF.get(d.blockerId)?.ownerId === 'P-05' && byIdF.get(d.waitingId)?.ownerId !== 'P-05' && byIdF.get(d.waitingId)?.status !== 'HOAN_THANH')
+  if (!p05Blocks) fail(14, 'P-05 phải đang chặn ít nhất một việc của người khác (khối "Ai đang chờ tôi")')
+  const p05Waits = baselineDependencies.some((d) => (d.type === 'CHAN_CUNG' || d.type === 'MOC') && byIdF.get(d.waitingId)?.ownerId === 'P-05')
+  if (!p05Waits) fail(14, 'P-05 phải đang chờ người khác (khối "Tôi đang chờ ai")')
+  const pendingAccept = baselineTasks.filter((t) => t.status === 'HOAN_THANH' && t.outputAcceptance === 'CHUA' && baselineTaskDocs.some((td) => td.taskId === t.id && td.primary)).length
+  if (pendingAccept < 2) fail(14, `khối "Kết quả chờ nghiệm thu" cần ≥ 2 việc (hiện ${pendingAccept})`)
+  if (!messages.some((m) => m.mentionIds.includes('P-05') && m.authorId !== 'P-05')) fail(14, 'P-05 phải có ít nhất một tin nhắc tên (khối "Nhắc tôi")')
 
   // 15. username (R-139): duy nhất, đúng quy tắc tên + chữ đầu họ và tên đệm
   ran.add(15)

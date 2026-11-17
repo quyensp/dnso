@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, MessageSquare, PanelLeftClose, PanelLeftOpen, RotateCcw, Search } from 'lucide-react'
+import { Bell, ChevronDown, ChevronRight, MessageSquare, PanelLeftClose, PanelLeftOpen, RotateCcw, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { OPEN_BELL_EVENT } from '../features/home/HomePage'
@@ -24,7 +24,8 @@ import { useClearToasts, useToast } from '../shared/ui/Toast'
 import { useIsMobile } from '../shared/useMediaQuery'
 import { readSession } from '../shared/useSessionState'
 import { DEMO_NOW_LABEL } from '../shared/format'
-import { NAV_ITEMS, TASK_SUBS, activeTaskSub, type NavItem } from './nav'
+import { NAV_ITEMS, activeTaskSub, subsForRole, type NavItem } from './nav'
+import { myRole, PERSONA_IDS, ROLE_LABELS, roleOf } from '../features/roles/roles'
 import { ServerErrorOverlay } from './ServerErrorOverlay'
 
 const SIDEBAR_KEY = 'sp007.sidebar.collapsed'
@@ -64,6 +65,7 @@ const lastTasksTarget = () => `/giao-viec${readSession(LAST_VIEW_KEY) ?? ''}`
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [resetOpen, setResetOpen] = useState(false)
+  const [rolesOpen, setRolesOpen] = useState(false)
   const [serverDown, setServerDown] = useState(false)
   const [bellOpen, setBellOpen] = useState(false)
   const [msgOpen, setMsgOpen] = useState(false)
@@ -80,6 +82,14 @@ export function AppShell() {
   const clearToasts = useClearToasts()
   const me = personById.get(ME)!
   const counts = useMemo(() => pinnedCounts(makeCtx(tasks, dependencies)), [tasks, dependencies])
+
+  /** R-134: đổi người dùng hiện tại; cây giao diện mount lại (App.tsx), về /tong-quan, toast tên vai. */
+  const switchPersona = (id: string) => {
+    const p = personById.get(id)
+    dispatch({ type: 'SET_ME', personId: id })
+    navigate('/tong-quan', { replace: true })
+    toast({ title: `Đang xem với vai trò ${ROLE_LABELS[roleOf(id)]}`, detail: p?.name })
+  }
   const inTasks = pathname.startsWith('/giao-viec')
   const activeSub = inTasks ? activeTaskSub(search) : null
 
@@ -291,6 +301,26 @@ export function AppShell() {
                 <ul>
                   <li data-sim-date className="px-2 py-1.5 text-xs font-medium text-slate-500">Ngày mô phỏng: {DEMO_NOW_LABEL}</li>
                   <li>
+                    <button type="button" data-role-menu aria-expanded={rolesOpen} onClick={() => setRolesOpen((o) => !o)} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100">
+                      Xem với vai trò <ChevronRight size={14} className={rolesOpen ? 'rotate-90' : ''} />
+                    </button>
+                    {rolesOpen && (
+                      <ul className="mb-1 ml-2 border-l border-slate-200 pl-1">
+                        {PERSONA_IDS.map((id) => {
+                          const p = personById.get(id)!
+                          return (
+                            <li key={id}>
+                              <button type="button" data-persona={id} aria-pressed={id === ME} onClick={() => { close(); switchPersona(id) }} className={`w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 ${id === ME ? 'font-semibold text-indigo-700' : ''}`}>
+                                {ROLE_LABELS[roleOf(id)]} · {p.name}
+                                <span className="block text-xs font-normal text-slate-500">{p.titleShort}</span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                  <li>
                     <button
                       type="button"
                       data-fire-reminders
@@ -346,8 +376,8 @@ export function AppShell() {
                 </NavLink>
                 {isTasks && !collapsed && (
                   <ul aria-label="Quản lý công việc" className="mb-1 ml-5 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2">
-                    {TASK_SUBS.map((s) => {
-                      const count = s.key === 'cho-duyet' ? counts.approve : s.key === 'qua-han' ? counts.overdue : null
+                    {subsForRole(myRole()).map((s) => {
+                      const count = s.key === 'cho-duyet' ? counts.approve : s.key === 'qua-han' ? counts.overdue : s.key === 'phong-toi' ? counts.unit : null
                       return (
                         <li key={s.key}>
                           <NavLink

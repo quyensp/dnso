@@ -1,7 +1,7 @@
 import { DEMO_NOW, ME } from '../../mock/demoToday'
 import { projects } from '../../mock/projects'
 import { people } from '../../mock/people'
-import type { Dependency, Message, StatusCode, Task } from '../../mock/types'
+import type { Dependency, Message, StatusCode, Task, TaskDoc } from '../../mock/types'
 import { isBefore, normalize } from '../../shared/format'
 import { searchPeople } from '../people/search'
 import { blockedByOf, blockingOutOf, isClosed, toTaskMap, type TaskMap } from './rules'
@@ -17,6 +17,8 @@ export interface Filters {
   owner?: string
   /** Lọc theo mã đơn vị của người phụ trách (Tiến độ theo phòng R-135). */
   unit?: string
+  /** Việc Hoàn thành có Output chính, nghiệm thu "Chưa" (Kết quả chờ nghiệm thu, R-135). */
+  accept?: boolean
 }
 
 export const EMPTY_FILTERS: Filters = { scope: 'all', statuses: [], flags: [] }
@@ -47,6 +49,7 @@ export function parseLoc(loc: string | null): Filters {
     const [k, v] = token.split(':')
     if (k === 'owner' && v) f.owner = v
     if (k === 'unit' && v) f.unit = v
+    if (k === 'acc' && v === 'cho') f.accept = true
     if (k === 'scope' && SCOPES.includes(v as Scope)) f.scope = v as Scope
     else if (k === 'st' && STATUSES.includes(v as StatusCode) && !f.statuses.includes(v as StatusCode)) f.statuses.push(v as StatusCode)
     else if (k === 'flag' && FLAGS.includes(v as Flag) && !f.flags.includes(v as Flag)) f.flags.push(v as Flag)
@@ -61,10 +64,11 @@ export function serializeLoc(f: Filters): string {
   for (const fl of f.flags) tokens.push(`flag:${fl}`)
   if (f.owner) tokens.push(`owner:${f.owner}`)
   if (f.unit) tokens.push(`unit:${f.unit}`)
+  if (f.accept) tokens.push('acc:cho')
   return tokens.join(',')
 }
 
-export const countFilters = (f: Filters): number => (f.scope !== 'all' ? 1 : 0) + f.statuses.length + f.flags.length + (f.owner ? 1 : 0) + (f.unit ? 1 : 0)
+export const countFilters = (f: Filters): number => (f.scope !== 'all' ? 1 : 0) + f.statuses.length + f.flags.length + (f.owner ? 1 : 0) + (f.unit ? 1 : 0) + (f.accept ? 1 : 0)
 
 /** R-25 */
 export const isOverdue = (t: Task): boolean => !isClosed(t.status) && isBefore(t.due, DEMO_NOW)
@@ -73,9 +77,15 @@ export interface DataCtx {
   tasks: Task[]
   deps: Dependency[]
   byId: TaskMap
+  /** Quan hệ việc–tài liệu, cần cho bộ lọc "chờ nghiệm thu". */
+  taskDocs: TaskDoc[]
 }
 
-export const makeCtx = (tasks: Task[], deps: Dependency[]): DataCtx => ({ tasks, deps, byId: toTaskMap(tasks) })
+export const makeCtx = (tasks: Task[], deps: Dependency[], taskDocs: TaskDoc[] = []): DataCtx => ({ tasks, deps, byId: toTaskMap(tasks), taskDocs })
+
+/** R-135: Hoàn thành, có Output chính, nghiệm thu "Chưa". */
+export const isPendingAcceptance = (t: Task, taskDocs: TaskDoc[]): boolean =>
+  t.status === 'HOAN_THANH' && t.outputAcceptance === 'CHUA' && taskDocs.some((td) => td.taskId === t.id && td.primary)
 
 const personUnit = (id: string): string | undefined => people.find((p) => p.id === id)?.unitId
 
@@ -115,6 +125,7 @@ export function matchesFilters(t: Task, f: Filters, q: string, ctx: DataCtx): bo
   if (!matchesScope(t, f.scope)) return false
   if (f.owner && t.ownerId !== f.owner) return false
   if (f.unit && personUnit(t.ownerId) !== f.unit) return false
+  if (f.accept && !isPendingAcceptance(t, ctx.taskDocs)) return false
   if (f.statuses.length && !f.statuses.includes(t.status)) return false
   if (f.flags.length) {
     const flags = taskFlags(t, ctx)
@@ -127,6 +138,8 @@ export function pinnedCounts(ctx: DataCtx) {
   return {
     overdue: ctx.tasks.filter((t) => !t.parentId && isOverdue(t)).length,
     approve: ctx.tasks.filter((t) => !t.parentId && matchesScope(t, 'approve')).length,
+    own: ctx.tasks.filter((t) => !t.parentId && matchesScope(t, 'own') && !isClosed(t.status)).length,
+    unit: ctx.tasks.filter((t) => !t.parentId && matchesScope(t, 'unit')).length,
     blocked: ctx.tasks.filter((t) => !t.parentId && taskFlags(t, ctx).blocked).length,
   }
 }

@@ -1,9 +1,10 @@
-import { ChevronDown, Eye, Filter, Hourglass, Search, ShieldCheck, X } from 'lucide-react'
+import { ChevronDown, Eye, Filter, Hourglass, Search, ShieldCheck, UserCheck, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { personById } from '../../../mock/directory'
 import type { StatusCode } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
 import { Popover } from '../../../shared/ui/Popover'
+import { myRole } from '../../roles/roles'
 import { STATUS_LABELS, STATUS_ORDER } from '../labels'
 import { FLAG_LABELS, SCOPE_LABELS, countFilters, type Flag, type Scope, type Filters } from '../selectors'
 import type { StatCard } from '../viewStats'
@@ -24,7 +25,7 @@ export const EXTRA_COLUMN_LABELS: Record<ExtraColumn, string> = {
 
 interface Props {
   url: TaskUrlState
-  pinned: { approve: number; blocked: number }
+  pinned: { approve: number; blocked: number; own: number }
   extra: ExtraColumn[]
   onExtraChange: (cols: ExtraColumn[]) => void
 }
@@ -56,6 +57,8 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
   const n = countFilters(filters)
   const approveOn = filters.scope === 'approve'
   const blockedOn = filters.flags.includes('blocked')
+  const role = myRole()
+  const ownOn = filters.scope === 'own'
 
   const pin = (on: boolean, label: string, count: number, icon: React.ReactNode, onClick: () => void) => (
     <button
@@ -83,7 +86,10 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
           className="h-8 w-full rounded-md border border-slate-300 pl-8 pr-2 text-sm"
         />
       </div>
-      {pin(approveOn, 'Chờ tôi duyệt', pinned.approve, <ShieldCheck size={15} />, () => url.setFilters({ ...filters, scope: approveOn ? 'all' : 'approve' }))}
+      {/* R-136: ghim mặc định theo vai trò. Lãnh đạo, Trưởng phòng: Chờ tôi duyệt · Bị chặn; Chuyên viên: Tôi phụ trách · Bị chặn */}
+      {role === 'CHUYEN_VIEN'
+        ? pin(ownOn, 'Tôi phụ trách', pinned.own, <UserCheck size={15} />, () => url.setFilters({ ...filters, scope: ownOn ? 'all' : 'own' }))
+        : pin(approveOn, 'Chờ tôi duyệt', pinned.approve, <ShieldCheck size={15} />, () => url.setFilters({ ...filters, scope: approveOn ? 'all' : 'approve' }))}
       {pin(blockedOn, 'Bị chặn', pinned.blocked, <Hourglass size={15} />, () => url.setFilters({ ...filters, flags: toggle<Flag>(filters.flags, 'blocked') }))}
       <Popover
         width={300}
@@ -97,7 +103,7 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
           <div className="space-y-3 text-sm">
             <fieldset>
               <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Phạm vi</legend>
-              {(Object.keys(SCOPE_LABELS) as Scope[]).map((s) => (
+              {(Object.keys(SCOPE_LABELS) as Scope[]).filter((s) => s !== 'unit' || role !== 'CHUYEN_VIEN').map((s) => (
                 <label key={s} className="flex items-center gap-2 py-0.5">
                   <input type="radio" name="scope" checked={filters.scope === s} onChange={() => url.setFilters({ ...filters, scope: s })} />
                   {SCOPE_LABELS[s]}
@@ -212,6 +218,7 @@ export function activeChips(url: TaskUrlState): { key: string; label: string; re
   for (const f of filters.flags) chips.push({ key: `fl-${f}`, label: FLAG_LABELS[f], remove: () => url.setFilters({ ...filters, flags: filters.flags.filter((x) => x !== f) }) })
   if (filters.owner) chips.push({ key: 'owner', label: `Phụ trách: ${personById.get(filters.owner)?.name ?? filters.owner}`, remove: () => url.setFilters({ ...filters, owner: undefined }) })
   if (filters.unit) chips.push({ key: 'unit', label: `Phòng: ${filters.unit}`, remove: () => url.setFilters({ ...filters, unit: undefined }) })
+  if (filters.accept) chips.push({ key: 'acc', label: 'Kết quả chờ nghiệm thu', remove: () => url.setFilters({ ...filters, accept: undefined }) })
   if (url.q.trim()) chips.push({ key: 'q', label: `Tìm: "${url.q.trim()}"`, remove: () => url.setQuery('') })
   return chips
 }

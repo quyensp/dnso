@@ -27,7 +27,7 @@ export const LAST_VIEW_KEY = 'sp007.tasks.last'
 
 /** SCR-P-TASK-001. Danh sách luôn mounted; panel là overlay anh em (R-15). */
 export function TaskListPage() {
-  const { tasks, dependencies } = useStore()
+  const { tasks, dependencies, taskDocs } = useStore()
   const url = useTaskUrlState()
   const toast = useToast()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -37,7 +37,7 @@ export function TaskListPage() {
   const [highlightId, setHighlightId] = useState<string | null>(null)
   const [scrolled, setScrolled] = useState(false)
 
-  const ctx = useMemo(() => makeCtx(tasks, dependencies), [tasks, dependencies])
+  const ctx = useMemo(() => makeCtx(tasks, dependencies, taskDocs), [tasks, dependencies, taskDocs])
   const list = useMemo(() => buildList(ctx, url.filters, url.q, url.nhom), [ctx, url.filters, url.q, url.nhom])
   const ganttGrouped = useMemo(() => ganttGroups(list.matched, url.gom), [list.matched, url.gom])
   const cards = useMemo(() => statCards(url.xem, ctx, url.filters, url.q, ganttGrouped.length), [url.xem, ctx, url.filters, url.q, ganttGrouped.length])
@@ -65,7 +65,7 @@ export function TaskListPage() {
       since: DEMO_NOW,
       checkpointSatisfied: r.type === 'MOC' ? false : undefined,
     }))
-    const nextCtx = makeCtx([...tasks, task], [...dependencies, ...nextDeps])
+    const nextCtx = makeCtx([...tasks, task], [...dependencies, ...nextDeps], taskDocs)
     const visible = matchesFilters(task, url.filters, url.q, nextCtx)
     toast({
       title: `Đã giao việc ${task.id}`,

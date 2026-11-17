@@ -183,6 +183,8 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
 
   const parent = task.parentId ? taskById.get(task.parentId) : undefined
   const project = task.projectId ? projectById.get(task.projectId) : undefined
+  /** R-136: người làm (không phải người giao/duyệt) thấy Đầu vào trước Kết quả; lãnh đạo và người giao thấy Kết quả ngay dưới dải thuộc tính. */
+  const inputFirst = task.ownerId === ME && task.assignerId !== ME && task.approverId !== ME
 
   return (
     <Drawer expanded={expanded} onClose={url.closePanel}>
@@ -257,12 +259,13 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
             </div>
           )}
           <TaskPropertyBar task={task} />
-          <div key={task.id} className="space-y-4 px-4 py-4">
+          <div key={task.id} data-panel-order={inputFirst ? 'dau-vao-truoc' : 'ket-qua-truoc'} className="space-y-4 px-4 py-4">
             <ApproveBlock task={task} />
+            {inputFirst && <TaskDocs task={task} onlyRole="DAU_VAO" />}
             <TaskResult task={task} />
             <DependencyPanel task={task} url={url} />
             <ChecklistSection task={task} url={url} />
-            <TaskDocs task={task} />
+            <TaskDocs task={task} exceptRole={inputFirst ? 'DAU_VAO' : undefined} />
             <Description task={task} />
           </div>
         </div>

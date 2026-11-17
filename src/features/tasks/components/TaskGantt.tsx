@@ -167,7 +167,7 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
               const w = Math.max(px * 0.8, (end - start + 1) * px)
               return (
                 <div key={r.key} data-gantt-row={t.id} className="absolute inset-x-0 flex border-b border-slate-100" style={{ top, height: ROW_H }}>
-                  <div className="sticky left-0 z-10 flex shrink-0 flex-col justify-center overflow-hidden border-r border-slate-200 bg-white px-2" style={{ width: leftW }}>
+                  <div data-gantt-label={t.id} {...tm.hostProps(t.id)} className="sticky left-0 z-10 flex shrink-0 flex-col justify-center overflow-hidden border-r border-slate-200 bg-white px-2" style={{ width: leftW }}>
                     {mobile ? (
                       <button type="button" onClick={() => url.openTask(t.id)} className="text-left text-xs font-semibold text-indigo-700">{t.id}</button>
                     ) : (
