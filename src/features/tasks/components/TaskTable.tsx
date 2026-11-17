@@ -140,14 +140,15 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
 
   const widths = [...CORE_WIDTHS, ...cols.map((c) => EXTRA_WIDTHS[c])]
   const total = widths.reduce((a, b) => a + b, 0)
-  const colSpan = widths.length
+  const colSpan = widths.length + 1
 
   return (
-    <table className="table-fixed border-collapse text-sm" style={{ width: total, minWidth: '100%' }}>
+    <table className="table-fixed border-collapse text-sm" style={{ width: '100%', minWidth: total }}>
       <colgroup>
         {widths.map((w, i) => (
           <col key={i} style={{ width: w }} />
         ))}
+        <col />
       </colgroup>
       <thead>
         <tr>
@@ -156,6 +157,7 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
               {h}
             </th>
           ))}
+          <th className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100" />
         </tr>
       </thead>
       <tbody>
@@ -196,6 +198,7 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
                       {c === 'assigner' && personName(t.assignerId)}
                     </td>
                   ))}
+                  <td />
                 </tr>
               )
             })}

@@ -8,7 +8,7 @@ import { useDispatch } from '../mock/store'
 import { Avatar } from '../shared/ui/Avatar'
 import { Button } from '../shared/ui/Button'
 import { Modal } from '../shared/ui/Modal'
-import { useToast } from '../shared/ui/Toast'
+import { useClearToasts, useToast } from '../shared/ui/Toast'
 import { DemoBanner } from './DemoBanner'
 import { NAV_ITEMS, type NavItem } from './nav'
 
@@ -46,6 +46,7 @@ export function AppShell() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const toast = useToast()
+  const clearToasts = useClearToasts()
   const me = personById.get(ME)!
 
   const toggle = () => {
@@ -58,10 +59,11 @@ export function AppShell() {
   /** R-31 */
   const doReset = useCallback(() => {
     dispatch({ type: 'RESET' })
+    clearToasts()
     setResetOpen(false)
     navigate('/giao-viec', { replace: true })
     toast({ title: 'Đã khôi phục dữ liệu demo' })
-  }, [dispatch, navigate, toast])
+  }, [dispatch, navigate, toast, clearToasts])
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">

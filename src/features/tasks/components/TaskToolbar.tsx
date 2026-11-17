@@ -28,11 +28,12 @@ interface Props {
   extra: ExtraColumn[]
   onExtraChange: (cols: ExtraColumn[]) => void
   matchCount: number
+  matchRoots: number
 }
 
 const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
-export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount }: Props) {
+export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount, matchRoots }: Props) {
   const { filters, setQuery } = url
   const [text, setText] = useState(url.q)
 
@@ -187,7 +188,11 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount }: P
         </div>
       )}
       <p className="mt-2 text-xs text-slate-500" aria-live="polite">
-        {matchCount} việc khớp
+        {matchCount === matchRoots
+          ? `${matchCount} việc khớp`
+          : n > 0 || url.q.trim()
+            ? `${matchRoots} việc khớp (${matchCount} kể cả việc nhỏ)`
+            : `${matchRoots} việc (${matchCount} kể cả việc nhỏ)`}
       </p>
     </div>
   )

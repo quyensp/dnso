@@ -158,8 +158,9 @@ export function buildList(ctx: DataCtx, f: Filters, q: string, mode: GroupMode) 
     }
   }
   const matchCount = matches.size
+  const matchRoots = ctx.tasks.filter((t) => !t.parentId && matches.has(t.id)).length
   if (mode === 'khong') {
-    return { groups: [{ id: 'all', title: '', rows: roots }] as Group[], matchCount, active }
+    return { groups: [{ id: 'all', title: '', rows: roots }] as Group[], matchCount, matchRoots, active }
   }
   const groups: Group[] = projects.map((p) => ({
     id: p.id,
@@ -172,7 +173,7 @@ export function buildList(ctx: DataCtx, f: Filters, q: string, mode: GroupMode) 
     title: 'Không thuộc dự án',
     rows: roots.filter((r) => !r.task.projectId),
   })
-  return { groups: groups.filter((g) => g.rows.length > 0 || !active), matchCount, active }
+  return { groups: groups.filter((g) => g.rows.length > 0 || !active), matchCount, matchRoots, active }
 }
 
 /** R-07: ô Phụ thuộc trong danh sách. */

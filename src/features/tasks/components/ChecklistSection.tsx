@@ -51,9 +51,9 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
       {!empty && (
         <p className="text-xs text-slate-500">
           Checklist là bước nhỏ không có người phụ trách riêng. Việc nhỏ có người phụ trách, hạn và trạng thái riêng.
-          {isSub && ' Việc nhỏ kế thừa người xem từ việc mẹ.'}
         </p>
       )}
+      {isSub && <p className="text-xs text-slate-500">Việc nhỏ kế thừa người xem từ việc mẹ.</p>}
 
       {task.checklist.length > 0 && (
         <ul className="space-y-1">

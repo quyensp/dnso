@@ -97,11 +97,15 @@ export function TaskPropertyBar({ task }: { task: Task }) {
   const { tasks } = useStore()
   const dispatch = useDispatch()
   const progress = progressOf(task, tasks)
-  const others = [
+  const roles: { role: string; id: string }[] = [
     { role: 'Người giao', id: task.assignerId },
     ...(task.approverId ? [{ role: 'Người duyệt', id: task.approverId }] : []),
     ...task.followerIds.map((id) => ({ role: 'Theo dõi', id })),
   ]
+  const others = [...new Set(roles.map((r) => r.id))].map((id) => ({
+    id,
+    roles: roles.filter((r) => r.id === id).map((r) => r.role).join(', '),
+  }))
 
   return (
     <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur">
@@ -128,7 +132,7 @@ export function TaskPropertyBar({ task }: { task: Task }) {
       )}
       <span className="ml-auto flex items-center -space-x-1.5">
         {others.map((o) => (
-          <span key={`${o.role}-${o.id}`} title={`${o.role}: ${personName(o.id)}`} className="rounded-full ring-2 ring-white">
+          <span key={o.id} title={`${o.roles}: ${personName(o.id)}`} className="rounded-full ring-2 ring-white">
             <Avatar name={personById.get(o.id)?.name ?? o.id} id={o.id} size={24} />
           </span>
         ))}

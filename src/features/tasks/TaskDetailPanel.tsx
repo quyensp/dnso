@@ -7,6 +7,7 @@ import type { Task } from '../../mock/types'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { Button } from '../../shared/ui/Button'
 import { Drawer } from '../../shared/ui/Drawer'
+import { useToast } from '../../shared/ui/Toast'
 import { ChecklistSection } from './components/ChecklistSection'
 import { DependencyPanel } from './components/DependencyPanel'
 import { TaskDiscussion } from './components/TaskDiscussion'
@@ -17,6 +18,7 @@ import type { TaskUrlState } from './useTaskUrlState'
 
 function ApproveBlock({ task }: { task: Task }) {
   const dispatch = useDispatch()
+  const toast = useToast()
   const [note, setNote] = useState('')
   if (task.status !== 'CHO_DUYET') return null
   if (task.approverId !== ME) {
@@ -30,7 +32,14 @@ function ApproveBlock({ task }: { task: Task }) {
         <Button variant="primary" size="sm" onClick={() => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { status: 'HOAN_THANH' } })}>
           <CheckCircle2 size={14} /> Duyệt
         </Button>
-        <Button size="sm" onClick={() => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { status: 'DANG_LAM' } })}>
+        <Button
+          size="sm"
+          onClick={() => {
+            dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { status: 'DANG_LAM' } })
+            toast({ title: `Đã trả lại ${task.id}`, detail: note.trim() ? `Ghi chú: ${note.trim()}` : undefined })
+            setNote('')
+          }}
+        >
           <Undo2 size={14} /> Trả lại
         </Button>
       </div>

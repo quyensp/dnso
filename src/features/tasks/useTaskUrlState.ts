@@ -1,16 +1,18 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { parseLoc, serializeLoc, type Filters, type GroupMode } from './selectors'
 
 export const TASKS_PATH = '/giao-viec'
+
+const currentStack = (): string[] =>
+  ((window.history.state as { usr?: { stack?: string[] } } | null)?.usr?.stack) ?? []
 
 type Patch = Partial<{ q: string; loc: string; nhom: GroupMode; viec: string | null }>
 
 /** R-10…R-16: đọc/ghi q, loc, nhom, viec và giữ stack "việc trước" trong bộ nhớ. */
 export function useTaskUrlState() {
   const navigate = useNavigate()
-  const { search } = useLocation()
-  const [rawStack, setStack] = useState<string[]>([])
+  const { search, state } = useLocation()
 
   const params = useMemo(() => new URLSearchParams(search), [search])
   const q = params.get('q') ?? ''
@@ -19,19 +21,20 @@ export function useTaskUrlState() {
   const viec = params.get('viec')
   const filters = useMemo(() => parseLoc(loc), [loc])
 
-  // R-12: panel đóng thì stack coi như rỗng (closePanel và mở từ danh sách cũng xoá hẳn).
-  const stack = viec ? rawStack : []
+  // R-12: stack "việc trước" nằm trong history.state của từng mục lịch sử, nên Back/Forward của
+  // trình duyệt luôn khôi phục đúng stack; Reset điều hướng không kèm state nên xoá sạch.
+  const stack: string[] = viec ? ((state as { stack?: string[] } | null)?.stack ?? []) : []
 
   /** Đọc URL hiện tại tại thời điểm gọi để callback cũ (toast) không ghi đè lọc mới. */
   const go = useCallback(
-    (patch: Patch, replace: boolean) => {
+    (patch: Patch, replace: boolean, nextStack?: string[]) => {
       const next = new URLSearchParams(window.location.search)
       for (const [k, v] of Object.entries(patch)) {
         if (v === null || v === '' || (k === 'nhom' && v === 'du-an')) next.delete(k)
         else next.set(k, v)
       }
       const s = next.toString()
-      navigate(`${TASKS_PATH}${s ? `?${s}` : ''}`, { replace })
+      navigate(`${TASKS_PATH}${s ? `?${s}` : ''}`, { replace, state: { stack: nextStack ?? currentStack() } })
     },
     [navigate],
   )
@@ -45,27 +48,22 @@ export function useTaskUrlState() {
   const openTask = useCallback(
     (id: string, related = false) => {
       const current = new URLSearchParams(window.location.search).get('viec')
-      if (related && current && current !== id) setStack((s) => [...s, current])
-      else if (!related) setStack([])
-      go({ viec: id }, false)
+      const next = related && current && current !== id ? [...currentStack(), current] : related ? currentStack() : []
+      go({ viec: id }, false, next)
     },
     [go],
   )
 
   /** R-14: push URL bỏ viec, không dùng history.back(). */
   const closePanel = useCallback(() => {
-    setStack([])
-    go({ viec: null }, false)
+    go({ viec: null }, false, [])
   }, [go])
 
   const goBack = useCallback(() => {
     const prev = stack[stack.length - 1]
     if (!prev) return
-    setStack((s) => s.slice(0, -1))
-    go({ viec: prev }, false)
+    go({ viec: prev }, false, stack.slice(0, -1))
   }, [go, stack])
-
-  const clearStack = useCallback(() => setStack([]), [])
 
   return {
     q,
@@ -82,7 +80,6 @@ export function useTaskUrlState() {
     openTask,
     closePanel,
     goBack,
-    clearStack,
   }
 }
 

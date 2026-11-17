@@ -12,6 +12,7 @@ interface ToastItem extends ToastInput {
 }
 
 const ToastCtx = createContext<(t: ToastInput) => void>(() => {})
+const ClearCtx = createContext<() => void>(() => {})
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
@@ -29,9 +30,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(() => show, [show])
+  const clear = useCallback(() => setItems([]), [])
 
   return (
     <ToastCtx.Provider value={value}>
+      <ClearCtx.Provider value={clear}>
       {children}
       <div aria-live="polite" className="pointer-events-none fixed bottom-20 right-4 z-[60] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 md:bottom-4">
         {items.map((t) => (
@@ -58,8 +61,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           </div>
         ))}
       </div>
+      </ClearCtx.Provider>
     </ToastCtx.Provider>
   )
 }
 
 export const useToast = () => useContext(ToastCtx)
+export const useClearToasts = () => useContext(ClearCtx)

@@ -13,6 +13,8 @@ npm run lint       # oxlint
 npx tsc --noEmit
 ```
 
+Ô chọn ngày giờ dùng control gốc của trình duyệt nên định dạng hiển thị theo ngôn ngữ của trình duyệt; dữ liệu và nhãn trong app luôn theo dd/mm/yyyy.
+
 Ngày mô phỏng cố định `DEMO_NOW = 20/11/2026 09:00 (+07)` trong `src/mock/demoToday.ts`. Người dùng demo là `P-01` (Lê Thanh Hà). Nút "Reset demo" khôi phục dữ liệu và bộ đếm ID.
 
 Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.

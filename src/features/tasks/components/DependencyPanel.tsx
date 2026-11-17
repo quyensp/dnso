@@ -10,7 +10,7 @@ import {
   impactOf,
   isClosed,
   isSatisfied,
-  isBlockingType,
+  isActiveBlocking,
   sinceText,
   toTaskMap,
   validateRelation,
@@ -28,7 +28,7 @@ function RelationRow({ dep, task, url }: { dep: Dependency; task: Task; url: Tas
   const other = byId.get(otherId)
   const { text, tone } = asWaiting ? describeForWaiting(dep, byId) : describeForBlocker(dep, byId)
   const sat = isSatisfied(dep, byId)
-  const showSince = isBlockingType(dep.type) && !sat
+  const showSince = isActiveBlocking(dep, byId) && !isClosed(byId.get(dep.waitingId)?.status ?? 'MOI')
   const blockerTask = byId.get(dep.blockerId)
 
   const [confirming, setConfirming] = useState(false)

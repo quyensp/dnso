@@ -1,10 +1,10 @@
 import { ArrowRightLeft } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { DepType, Task } from '../../../mock/types'
 import { normalize } from '../../../shared/format'
 import { Button } from '../../../shared/ui/Button'
 import { DEP_LABELS, DEP_MEANING, DEP_ORDER } from '../labels'
-import { validateRelation, type RelationLike } from '../rules'
+import { describeRelationSentence, validateRelation, type RelationLike } from '../rules'
 
 export interface NewRelation {
   blockerId: string
@@ -13,9 +13,24 @@ export interface NewRelation {
   checkpointLabel?: string
 }
 
+const DIRECTION_LABEL: Record<DepType, string | null> = {
+  MOC: 'Việc này chặn việc được chọn',
+  CHAN_CUNG: 'Việc này chặn việc được chọn',
+  HAU_KIEM: 'Việc này hậu kiểm việc được chọn',
+  SONG_SONG: null,
+}
+
+const DEFAULT_PREVIEW: Record<DepType, string> = {
+  CHAN_CUNG: 'Mặc định: việc này đang chờ việc được chọn',
+  MOC: 'Mặc định: việc này đang chờ một mốc của việc được chọn',
+  SONG_SONG: 'Việc này chạy song song với việc được chọn',
+  HAU_KIEM: 'Việc này sẽ được hậu kiểm bởi việc được chọn',
+}
+
 /**
  * R-08 / R-09: thêm quan hệ. Dùng chung cho DependencyPanel và NewTaskModal.
  * Không có thao tác nào tự tạo quan hệ: phải chọn việc, loại, (nhãn mốc) rồi bấm Thêm.
+ * `lockDirection`: việc hiện tại luôn là bên chờ (việc mới tạo, R-72).
  */
 export function DependencyAdder({
   selfId,
@@ -23,13 +38,16 @@ export function DependencyAdder({
   relations,
   onAdd,
   onCancel,
+  lockDirection = false,
 }: {
   selfId: string
   tasks: Task[]
   relations: RelationLike[]
   onAdd: (rel: NewRelation) => void
   onCancel?: () => void
+  lockDirection?: boolean
 }) {
+  const uid = useId()
   const [query, setQuery] = useState('')
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [selfBlocks, setSelfBlocks] = useState(false)
@@ -42,8 +60,10 @@ export function DependencyAdder({
     .slice(0, 6)
   const chosen = tasks.find((t) => t.id === chosenId)
 
-  const blockerId = chosenId ? (selfBlocks ? selfId : chosenId) : ''
-  const waitingId = chosenId ? (selfBlocks ? chosenId : selfId) : ''
+  const directionLabel = DIRECTION_LABEL[type]
+  const flipped = !lockDirection && selfBlocks && directionLabel !== null
+  const blockerId = chosenId ? (flipped ? selfId : chosenId) : ''
+  const waitingId = chosenId ? (flipped ? chosenId : selfId) : ''
   const error = chosenId ? validateRelation(relations, blockerId, waitingId, type) : null
   const needLabel = type === 'MOC' && !label.trim()
   const canAdd = !!chosenId && !error && !needLabel
@@ -56,7 +76,7 @@ export function DependencyAdder({
   return (
     <div className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 text-sm">
       <div>
-        <label className="mb-1 block text-xs font-semibold text-slate-600" htmlFor="dep-search">1. Chọn việc</label>
+        <label className="mb-1 block text-xs font-semibold text-slate-600" htmlFor={`${uid}-search`}>1. Chọn việc</label>
         {chosen ? (
           <div className="flex items-center justify-between rounded-md border border-slate-300 bg-white px-2 py-1.5">
             <span className="truncate"><strong>{chosen.id}</strong> · {chosen.name}</span>
@@ -65,7 +85,7 @@ export function DependencyAdder({
         ) : (
           <>
             <input
-              id="dep-search"
+              id={`${uid}-search`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm theo tên hoặc mã việc"
@@ -84,37 +104,36 @@ export function DependencyAdder({
             </ul>
           </>
         )}
+        {error && <p role="alert" className="mt-1 rounded bg-red-50 px-2 py-1 text-xs font-medium text-red-700">{error}</p>}
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-slate-600" htmlFor="dep-type">2. Chọn loại</label>
-        <select id="dep-type" value={type} onChange={(e) => setType(e.target.value as DepType)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2">
+        <label className="mb-1 block text-xs font-semibold text-slate-600" htmlFor={`${uid}-type`}>2. Chọn loại</label>
+        <select id={`${uid}-type`} value={type} onChange={(e) => setType(e.target.value as DepType)} className="h-9 w-full rounded-md border border-slate-300 bg-white px-2">
           {DEP_ORDER.map((d) => (
             <option key={d} value={d}>{DEP_LABELS[d]}{d === 'MOC' ? ' (Gợi ý)' : ''}</option>
           ))}
         </select>
-        <p className="mt-1 text-xs text-slate-500">{DEP_MEANING[type]} (A là việc được chờ, B là việc chờ).</p>
+        <p className="mt-1 text-xs text-slate-500">{DEP_MEANING[type]}.</p>
       </div>
 
       {type === 'MOC' && (
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-600" htmlFor="dep-label">3. Nhãn mốc (bắt buộc)</label>
-          <input id="dep-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ví dụ: Duyệt bản nháp" className="h-9 w-full rounded-md border border-slate-300 bg-white px-2" />
+          <label className="mb-1 block text-xs font-semibold text-slate-600" htmlFor={`${uid}-label`}>3. Nhãn mốc (bắt buộc)</label>
+          <input id={`${uid}-label`} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ví dụ: Duyệt bản nháp" className="h-9 w-full rounded-md border border-slate-300 bg-white px-2" />
         </div>
       )}
 
-      <label className="flex items-center gap-2 text-slate-700">
-        <input type="checkbox" checked={selfBlocks} onChange={(e) => setSelfBlocks(e.target.checked)} />
-        Việc này <strong>chặn</strong> việc được chọn
-      </label>
+      {!lockDirection && directionLabel && (
+        <label className="flex items-center gap-2 text-slate-700">
+          <input type="checkbox" checked={selfBlocks} onChange={(e) => setSelfBlocks(e.target.checked)} />
+          {directionLabel}
+        </label>
+      )}
       <p className="flex items-center gap-1.5 text-xs text-slate-600">
         <ArrowRightLeft size={13} />
-        {chosenId
-          ? <>{waitingId} <strong>chờ</strong> {blockerId}</>
-          : <>Mặc định: việc này <strong>chờ</strong> việc được chọn</>}
+        {chosenId ? describeRelationSentence(type, waitingId, blockerId, label) : DEFAULT_PREVIEW[type]}
       </p>
-
-      {error && <p role="alert" className="rounded bg-red-50 px-2 py-1 text-xs font-medium text-red-700">{error}</p>}
 
       <div className="flex justify-end gap-2">
         {onCancel && <Button size="sm" onClick={onCancel}>Huỷ</Button>}

@@ -9,8 +9,8 @@ import { Button } from '../../shared/ui/Button'
 import { Modal } from '../../shared/ui/Modal'
 import { DependencyAdder, type NewRelation } from './components/DependencyAdder'
 import { PeopleMultiPicker, PeoplePicker } from './components/PeoplePicker'
-import { DEP_LABELS, PRIORITY_LABELS, PRIORITY_ORDER } from './labels'
-import { formatTaskId, validateTaskName } from './rules'
+import { PRIORITY_LABELS, PRIORITY_ORDER } from './labels'
+import { describeRelationSentence, formatTaskId, validateTaskName } from './rules'
 
 type Group = 'desc' | 'project' | 'output' | 'people' | 'checklist' | 'deps'
 
@@ -231,7 +231,7 @@ export function NewTaskModal({ onClose, onCreated }: { onClose: () => void; onCr
                 {rels.map((r, i) => (
                   <li key={i} className="flex items-center gap-2 rounded bg-slate-50 px-2 py-1 text-sm">
                     <span className="flex-1">
-                      {r.waitingId} chờ {r.blockerId} · {DEP_LABELS[r.type]}{r.checkpointLabel ? ` · '${r.checkpointLabel}'` : ''}
+                      {describeRelationSentence(r.type, r.waitingId, r.blockerId, r.checkpointLabel)}
                     </span>
                     <button type="button" aria-label="Bỏ phụ thuộc" onClick={() => setRels(rels.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-600"><Trash2 size={14} /></button>
                   </li>
@@ -241,6 +241,7 @@ export function NewTaskModal({ onClose, onCreated }: { onClose: () => void; onCr
             <DependencyAdder
               key={adderKey}
               selfId={newId}
+              lockDirection
               tasks={tasks}
               relations={[...dependencies, ...rels]}
               onAdd={(r) => {

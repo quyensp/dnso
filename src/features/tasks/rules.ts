@@ -83,15 +83,17 @@ export function describeForWaiting(dep: Dependency, byId: TaskMap): { text: stri
   const a = dep.blockerId
   if (needsReview(dep, byId)) return { text: 'Việc chặn đã huỷ: cần xem lại', tone: 'warn' }
   const sat = isSatisfied(dep, byId)
+  const bClosed = isClosed(byId.get(dep.waitingId)?.status ?? 'MOI')
+  const waitTone: RelationTone = bClosed ? 'info' : 'block'
   switch (dep.type) {
     case 'CHAN_CUNG':
       return sat
         ? { text: `${a} đã xong, hết chờ`, tone: 'ok' }
-        : { text: `Đang chờ ${a}`, tone: 'block' }
+        : { text: `Đang chờ ${a}`, tone: waitTone }
     case 'MOC':
       return sat
         ? { text: `Đã đạt mốc '${dep.checkpointLabel}' của ${a}`, tone: 'ok' }
-        : { text: `Đang chờ mốc '${dep.checkpointLabel}' của ${a}`, tone: 'block' }
+        : { text: `Đang chờ mốc '${dep.checkpointLabel}' của ${a}`, tone: waitTone }
     case 'SONG_SONG':
       return { text: `Chạy song song với ${a}`, tone: 'info' }
     case 'HAU_KIEM':
@@ -107,17 +109,38 @@ export function describeForBlocker(dep: Dependency, byId: TaskMap): { text: stri
   const b = dep.waitingId
   if (needsReview(dep, byId)) return { text: 'Việc chặn đã huỷ: cần xem lại', tone: 'warn' }
   const sat = isSatisfied(dep, byId)
+  const bClosed = isClosed(byId.get(b)?.status ?? 'MOI')
+  const blockTone: RelationTone = bClosed ? 'info' : 'block'
   switch (dep.type) {
     case 'CHAN_CUNG':
-      return sat ? { text: `Đã hết chặn ${b}`, tone: 'ok' } : { text: `Đang chặn ${b}`, tone: 'block' }
+      return sat ? { text: `Đã hết chặn ${b}`, tone: 'ok' } : { text: `Đang chặn ${b}`, tone: blockTone }
     case 'MOC':
       return sat
         ? { text: `Đã đạt mốc '${dep.checkpointLabel}' cho ${b}`, tone: 'ok' }
-        : { text: `${b} chờ mốc '${dep.checkpointLabel}'`, tone: 'block' }
+        : { text: `${b} chờ mốc '${dep.checkpointLabel}'`, tone: blockTone }
     case 'SONG_SONG':
       return { text: `Chạy song song với ${b}`, tone: 'info' }
     case 'HAU_KIEM':
       return { text: `Hậu kiểm ${b}`, tone: 'info' }
+  }
+}
+
+/** Câu mô tả quan hệ theo từng loại (bảng 4.1), dùng cho bản xem trước khi thêm. */
+export function describeRelationSentence(
+  type: DepType,
+  waitingId: string,
+  blockerId: string,
+  label?: string,
+): string {
+  switch (type) {
+    case 'CHAN_CUNG':
+      return `${waitingId}: Đang chờ ${blockerId}`
+    case 'MOC':
+      return `${waitingId}: Đang chờ mốc '${label?.trim() || '…'}' của ${blockerId}`
+    case 'SONG_SONG':
+      return `${waitingId}: Chạy song song với ${blockerId}`
+    case 'HAU_KIEM':
+      return `${waitingId}: Sẽ được hậu kiểm bởi ${blockerId}`
   }
 }
 

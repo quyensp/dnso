@@ -21,6 +21,7 @@ export function TaskListPage() {
   const url = useTaskUrlState()
   const toast = useToast()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const highlightTimer = useRef<number | null>(null)
   const [extra, setExtra] = useState<ExtraColumn[]>([])
   const [newOpen, setNewOpen] = useState(false)
   const [highlightId, setHighlightId] = useState<string | null>(null)
@@ -51,7 +52,8 @@ export function TaskListPage() {
     })
     if (visible) {
       setHighlightId(task.id)
-      window.setTimeout(() => setHighlightId(null), 3000)
+      if (highlightTimer.current) window.clearTimeout(highlightTimer.current)
+      highlightTimer.current = window.setTimeout(() => setHighlightId(null), 3000)
     }
   }
 
@@ -89,11 +91,13 @@ export function TaskListPage() {
           )}
         </Popover>
       </div>
-      <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} matchCount={list.matchCount} />
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
-        <TaskTable groups={list.groups} ctx={ctx} extra={extra} url={url} active={list.active} highlightId={highlightId} />
+      <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} matchCount={list.matchCount} matchRoots={list.matchRoots} />
+      <div className="relative min-h-0 flex-1">
+        <div ref={scrollRef} className="h-full overflow-auto pb-24">
+          <TaskTable groups={list.groups} ctx={ctx} extra={extra} url={url} active={list.active} highlightId={highlightId} />
+        </div>
+        {url.viec && <TaskDetailPanel url={url} />}
       </div>
-      {url.viec && <TaskDetailPanel url={url} />}
       {newOpen && <NewTaskModal onClose={() => setNewOpen(false)} onCreated={onCreated} />}
     </div>
   )
