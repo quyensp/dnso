@@ -11,7 +11,8 @@ import {
   type Flag,
   type Scope,
 } from '../selectors'
-import type { TaskUrlState } from '../useTaskUrlState'
+import type { GanttGroup, TaskUrlState } from '../useTaskUrlState'
+import { GANTT_GROUP_LABELS } from './TaskGantt'
 
 export type ExtraColumn = 'code' | 'unit' | 'progress' | 'assigner'
 
@@ -152,13 +153,22 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange, matchCount, mat
             <div className="space-y-3 text-sm">
               <fieldset>
                 <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Kiểu xem</legend>
-                <label className="flex items-center gap-2 py-0.5">
-                  <input type="radio" name="xem" checked={url.xem === null} onChange={() => url.setView(null)} /> Danh sách
-                </label>
-                <label className="flex items-center gap-2 py-0.5">
-                  <input type="radio" name="xem" checked={url.xem === 'lich'} onChange={() => url.setView('lich')} /> Lịch
-                </label>
+                {([[null, 'Danh sách'], ['bang', 'Bảng'], ['lich', 'Lịch'], ['gantt', 'Gantt']] as const).map(([v, label]) => (
+                  <label key={label} className="flex items-center gap-2 py-0.5">
+                    <input type="radio" name="xem" checked={url.xem === v} onChange={() => url.setView(v)} /> {label}
+                  </label>
+                ))}
               </fieldset>
+              {url.xem === 'gantt' && (
+                <fieldset>
+                  <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Nhóm Gantt theo</legend>
+                  {(Object.keys(GANTT_GROUP_LABELS) as GanttGroup[]).map((g) => (
+                    <label key={g} className="flex items-center gap-2 py-0.5">
+                      <input type="radio" name="gom" checked={url.gom === g} onChange={() => url.setGantt(g)} /> {GANTT_GROUP_LABELS[g]}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
               <fieldset>
                 <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Nhóm theo</legend>
                 <label className="flex items-center gap-2 py-0.5">

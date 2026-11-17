@@ -1,31 +1,26 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { DEMO_NOW } from '../../../mock/demoToday'
-import type { StatusCode, Task } from '../../../mock/types'
-import { dayNumber, dayParts } from '../../../shared/format'
+import type { Task } from '../../../mock/types'
+import { personName } from '../../../mock/directory'
+import { dayNumber, dayParts, formatDate } from '../../../shared/format'
 import { Button } from '../../../shared/ui/Button'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { useIsMobile } from '../../../shared/useMediaQuery'
-import { STATUS_LABELS } from '../labels'
+import { BAR_TONE, STATUS_LABELS } from '../labels'
 import { dayLabel, monthDayEvents, monthGrid, shiftMonth, weekBars } from '../calendar'
-import { isOverdue } from '../selectors'
+import { isOverdue, type DataCtx } from '../selectors'
+import { TaskFacts } from './TaskFacts'
 import type { TaskUrlState } from '../useTaskUrlState'
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 
-const BAR_TONE: Record<StatusCode, string> = {
-  MOI: 'bg-slate-200 text-slate-800',
-  DANG_LAM: 'bg-blue-200 text-blue-900',
-  CHO_DUYET: 'bg-amber-200 text-amber-900',
-  HOAN_THANH: 'bg-emerald-200 text-emerald-900',
-  DA_HUY: 'bg-slate-100 text-slate-500 line-through',
-}
 
 const today = dayNumber(DEMO_NOW)
 const todayParts = dayParts(today)
 
 /** R-103: Lịch tháng; thanh từ ngày bắt đầu tới hạn, cắt theo tuần. Mobile: danh sách theo ngày. */
-export function TaskCalendar({ tasks, url }: { tasks: Task[]; url: TaskUrlState }) {
+export function TaskCalendar({ tasks, ctx, url }: { tasks: Task[]; ctx: DataCtx; url: TaskUrlState }) {
   const mobile = useIsMobile()
   const [cur, setCur] = useState({ year: todayParts.y, month: todayParts.m })
   const grid = monthGrid(cur.year, cur.month)
@@ -55,10 +50,12 @@ export function TaskCalendar({ tasks, url }: { tasks: Task[]; url: TaskUrlState 
               <ul>
                 {events.map((e) => (
                   <li key={e.task.id + e.kind}>
-                    <button type="button" onClick={() => url.openTask(e.task.id)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50">
-                      <span className="w-14 shrink-0 text-xs font-medium text-slate-500">{e.kind === 'start' ? 'Bắt đầu' : 'Hạn'}</span>
-                      <span className="min-w-0 flex-1 truncate">{e.task.id} · {e.task.name}</span>
-                      <span className={`rounded px-1.5 py-0.5 text-xs ${BAR_TONE[e.task.status]} ${isOverdue(e.task) ? 'ring-1 ring-red-500' : ''}`}>{STATUS_LABELS[e.task.status]}</span>
+                    <button type="button" onClick={() => url.openTask(e.task.id)} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
+                      <span className="flex items-center gap-2">
+                        <span className="w-14 shrink-0 text-xs font-medium text-slate-500">{e.kind === 'start' ? 'Bắt đầu' : 'Hạn'}</span>
+                        <span className="min-w-0 flex-1 truncate">{e.task.id} · {e.task.name}</span>
+                      </span>
+                      <span className="mt-1 block pl-16"><TaskFacts task={e.task} ctx={ctx} /></span>
                     </button>
                   </li>
                 ))}
@@ -106,7 +103,7 @@ export function TaskCalendar({ tasks, url }: { tasks: Task[]; url: TaskUrlState 
                     key={b.task.id}
                     type="button"
                     data-bar={b.task.id}
-                    title={`${b.task.id} · ${b.task.name}`}
+                    title={`${b.task.id} · ${b.task.name} — ${personName(b.task.ownerId)}, hạn ${formatDate(b.task.due)}, ${STATUS_LABELS[b.task.status]}`}
                     onClick={() => url.openTask(b.task.id)}
                     style={{ gridColumn: `${b.from + 1} / ${b.to + 2}`, gridRow: b.lane + 1 }}
                     className={`pointer-events-auto mx-0.5 truncate px-1.5 text-left text-xs font-medium ${BAR_TONE[b.task.status]} ${b.contLeft ? 'rounded-l-none' : 'rounded-l'} ${b.contRight ? 'rounded-r-none' : 'rounded-r'} ${isOverdue(b.task) ? 'border border-red-500' : ''}`}

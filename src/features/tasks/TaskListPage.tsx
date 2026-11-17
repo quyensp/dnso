@@ -8,7 +8,11 @@ import { Button } from '../../shared/ui/Button'
 import { Popover } from '../../shared/ui/Popover'
 import { useToast } from '../../shared/ui/Toast'
 import type { NewRelation } from './components/DependencyAdder'
+import { TaskBoard } from './components/TaskBoard'
 import { TaskCalendar } from './components/TaskCalendar'
+import { TaskGantt, ganttGroups } from './components/TaskGantt'
+import { ViewStats } from './components/ViewStats'
+import { statCards } from './viewStats'
 import { TaskTable } from './components/TaskTable'
 import { TaskToolbar, type ExtraColumn } from './components/TaskToolbar'
 import { DISABLED_TIP } from './labels'
@@ -16,6 +20,8 @@ import { NewTaskModal } from './NewTaskModal'
 import { buildList, makeCtx, matchesFilters, pinnedCounts } from './selectors'
 import { TaskDetailPanel } from './TaskDetailPanel'
 import { useTaskUrlState } from './useTaskUrlState'
+
+const VIEW_TITLES = { 'danh-sach': 'Danh sách công việc', bang: 'Bảng công việc', lich: 'Lịch công việc', gantt: 'Sơ đồ Gantt' } as const
 
 export const LAST_VIEW_KEY = 'sp007.tasks.last'
 
@@ -32,6 +38,8 @@ export function TaskListPage() {
 
   const ctx = useMemo(() => makeCtx(tasks, dependencies), [tasks, dependencies])
   const list = useMemo(() => buildList(ctx, url.filters, url.q, url.nhom), [ctx, url.filters, url.q, url.nhom])
+  const ganttGrouped = useMemo(() => ganttGroups(list.matched, url.gom), [list.matched, url.gom])
+  const cards = useMemo(() => statCards(url.xem, ctx, url.filters, url.q, ganttGrouped.length), [url.xem, ctx, url.filters, url.q, ganttGrouped.length])
   const pinned = useMemo(() => pinnedCounts(ctx), [ctx])
 
   // R-115: nhớ kiểu xem + lọc dùng gần nhất trong phiên (không kèm việc đang mở). Layout effect để ghi xong trước khi người dùng kịp bấm đi chỗ khác.
@@ -78,7 +86,7 @@ export function TaskListPage() {
   return (
     <div className="relative flex h-full flex-col bg-slate-50">
       <div className="flex shrink-0 items-center gap-2 bg-white px-3 pb-1 pt-3 md:px-5">
-        <h1 className="mr-auto text-xl font-bold">{url.xem === 'lich' ? 'Lịch công việc' : 'Danh sách công việc'}</h1>
+        <h1 className="mr-auto min-w-0 truncate text-lg font-bold md:text-xl">{VIEW_TITLES[url.xem ?? 'danh-sach']}</h1>
         <Button variant="primary" onClick={() => setNewOpen(true)}>
           <Plus size={16} /> Giao việc
         </Button>
@@ -105,10 +113,15 @@ export function TaskListPage() {
         </Popover>
       </div>
       <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} matchCount={list.matchCount} matchRoots={list.matchRoots} />
+      <ViewStats cards={cards} onApply={url.setFilters} />
       <div className="relative min-h-0 flex-1">
         <div ref={scrollRef} className="h-full overflow-auto pb-24">
           {url.xem === 'lich' ? (
-            <TaskCalendar tasks={list.matched} url={url} />
+            <TaskCalendar tasks={list.matched} ctx={ctx} url={url} />
+          ) : url.xem === 'bang' ? (
+            <TaskBoard tasks={list.matched} ctx={ctx} url={url} />
+          ) : url.xem === 'gantt' ? (
+            <TaskGantt tasks={list.matched} ctx={ctx} url={url} groups={ganttGrouped} />
           ) : (
             <TaskTable groups={list.groups} ctx={ctx} extra={extra} url={url} active={list.active} highlightId={highlightId} />
           )}

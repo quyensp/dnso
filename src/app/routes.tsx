@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { HomePage } from '../features/home/HomePage'
 import { MessagesPage } from '../features/messages/MessagesPage'
 import { TaskListPage } from '../features/tasks/TaskListPage'
 import { AppShell } from './AppShell'
@@ -14,7 +15,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route path="/" element={<Navigate to="/giao-viec" replace />} />
+        <Route path="/" element={<Navigate to="/tong-quan" replace />} />
+        <Route path="/tong-quan" element={<HomePage />} />
         <Route path="/giao-viec" element={<TaskListPage />} />
         <Route path="/nhan-tin" element={<MessagesPage />} />
         <Route path="/chua-co" element={<PlaceholderPage />} />

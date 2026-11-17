@@ -1,4 +1,4 @@
-import { BarChart3, CheckSquare, FileText, Home, MessageSquare, Users, type LucideIcon } from 'lucide-react'
+import { BarChart3, CheckSquare, FileText, LayoutDashboard, MessageSquare, Users, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   key: string
@@ -14,7 +14,8 @@ export interface NavItem {
 const placeholder = (key: string) => `/chua-co?muc=${key}`
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: 'trang-chu', label: 'Trang chủ', to: placeholder('trang-chu'), icon: Home, mobile: true },
+  // R-123: Tổng quan là mục đầu, không còn placeholder.
+  { key: 'tong-quan', label: 'Tổng quan', to: '/tong-quan', icon: LayoutDashboard, mobile: true },
   { key: 'nhan-su', label: 'Nhân sự', to: placeholder('nhan-su'), icon: Users, mobile: true },
   { key: 'van-ban', label: 'Văn bản', to: placeholder('van-ban'), icon: FileText, mobile: true },
   { key: 'bao-cao', label: 'Báo cáo', to: placeholder('bao-cao'), icon: BarChart3, mobile: false },
@@ -25,11 +26,13 @@ export const NAV_ITEMS: NavItem[] = [
 ]
 
 /** R-115: lối vào con của phân hệ Quản lý công việc. */
-export type TaskSubKey = 'danh-sach' | 'lich' | 'cho-duyet' | 'qua-han'
+export type TaskSubKey = 'danh-sach' | 'bang' | 'lich' | 'gantt' | 'cho-duyet' | 'qua-han'
 
 export const TASK_SUBS: { key: TaskSubKey; label: string; search: string; counted: boolean }[] = [
   { key: 'danh-sach', label: 'Danh sách công việc', search: '', counted: false },
+  { key: 'bang', label: 'Bảng công việc', search: '?xem=bang', counted: false },
   { key: 'lich', label: 'Lịch công việc', search: '?xem=lich', counted: false },
+  { key: 'gantt', label: 'Sơ đồ Gantt', search: '?xem=gantt', counted: false },
   { key: 'cho-duyet', label: 'Chờ tôi duyệt', search: '?loc=scope:approve', counted: true },
   { key: 'qua-han', label: 'Quá hạn', search: '?loc=flag:overdue', counted: true },
 ]
@@ -38,6 +41,8 @@ export const TASK_SUBS: { key: TaskSubKey; label: string; search: string; counte
 export function activeTaskSub(search: string): TaskSubKey {
   const p = new URLSearchParams(search)
   if (p.get('xem') === 'lich') return 'lich'
+  if (p.get('xem') === 'bang') return 'bang'
+  if (p.get('xem') === 'gantt') return 'gantt'
   const loc = p.get('loc') ?? ''
   if (loc === 'scope:approve') return 'cho-duyet'
   if (loc === 'flag:overdue') return 'qua-han'

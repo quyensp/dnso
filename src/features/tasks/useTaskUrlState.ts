@@ -2,12 +2,15 @@ import { useCallback, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { parseLoc, serializeLoc, type Filters, type GroupMode } from './selectors'
 
+export type ViewMode = 'bang' | 'lich' | 'gantt'
+export type GanttGroup = 'nguoi' | 'don-vi' | 'du-an'
+
 export const TASKS_PATH = '/giao-viec'
 
 const currentStack = (): string[] =>
   ((window.history.state as { usr?: { stack?: string[] } } | null)?.usr?.stack) ?? []
 
-type Patch = Partial<{ q: string; loc: string; nhom: GroupMode; viec: string | null; tab: string | null; xem: string | null }>
+type Patch = Partial<{ q: string; loc: string; nhom: GroupMode; viec: string | null; tab: string | null; xem: string | null; gom: string | null }>
 
 /** R-10…R-16: đọc/ghi q, loc, nhom, viec và giữ stack "việc trước" trong bộ nhớ. */
 export function useTaskUrlState() {
@@ -19,8 +22,12 @@ export function useTaskUrlState() {
   const loc = params.get('loc') ?? ''
   const nhom: GroupMode = params.get('nhom') === 'khong' ? 'khong' : 'du-an'
   const viec = params.get('viec')
-  /** Kiểu xem (R-103): 'lich' hoặc vắng = Danh sách. */
-  const xem: 'lich' | null = params.get('xem') === 'lich' ? 'lich' : null
+  /** Kiểu xem (R-103, R-120): bang | lich | gantt, vắng = Danh sách. */
+  const xemRaw = params.get('xem')
+  const xem: ViewMode | null = xemRaw === 'bang' || xemRaw === 'lich' || xemRaw === 'gantt' ? xemRaw : null
+  /** Nhóm của Gantt (R-122): nguoi | don-vi | du-an. */
+  const gomRaw = params.get('gom')
+  const gom: GanttGroup = gomRaw === 'don-vi' || gomRaw === 'du-an' ? gomRaw : 'nguoi'
   /** Tab đang chọn của panel (SCR-P-TASK-002): chỉ có giá trị 'trao-doi', vắng = Chi tiết. */
   const tab: 'trao-doi' | null = viec && params.get('tab') === 'trao-doi' ? 'trao-doi' : null
   const filters = useMemo(() => parseLoc(loc), [loc])
@@ -47,7 +54,8 @@ export function useTaskUrlState() {
   const setFilters = useCallback((f: Filters) => go({ loc: serializeLoc(f) }, true), [go])
   /** Đổi tab bằng replace, không thêm mục lịch sử. */
   const setTab = useCallback((t: 'trao-doi' | null) => go({ tab: t }, true), [go])
-  const setView = useCallback((v: 'lich' | null) => go({ xem: v }, true), [go])
+  const setView = useCallback((v: ViewMode | null) => go({ xem: v }, true), [go])
+  const setGantt = useCallback((g: GanttGroup) => go({ gom: g === 'nguoi' ? null : g }, true), [go])
   const setGroup = useCallback((m: GroupMode) => go({ nhom: m }, true), [go])
   const clearAll = useCallback(() => go({ q: "", loc: "" }, true), [go])
 
@@ -81,6 +89,8 @@ export function useTaskUrlState() {
     setTab,
     xem,
     setView,
+    gom,
+    setGantt,
     filters,
     stack,
     previous: stack[stack.length - 1] ?? null,

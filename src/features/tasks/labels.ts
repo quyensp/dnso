@@ -67,3 +67,12 @@ export const ACCEPTANCE_LABELS: Record<Acceptance, string> = {
 }
 
 export const DISABLED_TIP = 'Chưa có trong bản demo'
+
+/** Màu thanh/thẻ theo trạng thái (Lịch, Gantt). */
+export const BAR_TONE: Record<StatusCode, string> = {
+  MOI: 'bg-slate-200 text-slate-800',
+  DANG_LAM: 'bg-blue-200 text-blue-900',
+  CHO_DUYET: 'bg-amber-200 text-amber-900',
+  HOAN_THANH: 'bg-emerald-200 text-emerald-900',
+  DA_HUY: 'bg-slate-100 text-slate-500 line-through',
+}

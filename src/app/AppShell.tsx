@@ -1,6 +1,7 @@
 import { Bell, ChevronDown, MessageSquare, PanelLeftClose, PanelLeftOpen, RotateCcw, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { OPEN_BELL_EVENT } from '../features/home/HomePage'
 import { ChatDock } from '../features/messages/ChatDock'
 import { EMPTY_DOCK, dockReducer } from '../features/messages/dockState'
 import { MessagePopover, useUnreadMessageCount } from '../features/messages/MessagePopover'
@@ -46,7 +47,9 @@ function useIsActive() {
   return (item: NavItem) =>
     item.key === 'giao-viec'
       ? pathname.startsWith('/giao-viec')
-      : item.key === 'nhan-tin'
+      : item.key === 'tong-quan'
+        ? pathname.startsWith('/tong-quan')
+        : item.key === 'nhan-tin'
         ? pathname.startsWith('/nhan-tin')
         : pathname === '/chua-co' && new URLSearchParams(search).get('muc') === item.key
 }
@@ -107,6 +110,16 @@ export function AppShell() {
       navigate(`/nhan-tin?hoi-thoai=${g.convId}`)
     }
   }
+
+  // R-123: thẻ "Nhắc tôi chưa đọc" ở Tổng quan mở panel Thông báo.
+  useEffect(() => {
+    const open = () => {
+      setMsgOpen(false)
+      setBellOpen(true)
+    }
+    window.addEventListener(OPEN_BELL_EVENT, open)
+    return () => window.removeEventListener(OPEN_BELL_EVENT, open)
+  }, [])
 
   // R-100: lớp phủ lỗi che cả thanh trên, nên không để panel thông báo mở phía sau.
   useEffect(() => {
