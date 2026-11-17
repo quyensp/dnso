@@ -1,9 +1,9 @@
 import { ChevronDown, ChevronRight, SearchX } from 'lucide-react'
 import { useState } from 'react'
-import { personName, unitNameOfPerson } from '../../../mock/directory'
+import { unitNameOfPerson } from '../../../mock/directory'
 import type { Task } from '../../../mock/types'
 import { formatDate } from '../../../shared/format'
-import { Avatar } from '../../../shared/ui/Avatar'
+import { PersonName } from '../../people/PersonName'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
 import { EmptyState } from '../../../shared/ui/EmptyState'
@@ -118,7 +118,7 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
                     className={`cursor-pointer rounded-lg border border-slate-200 bg-white p-3 ${child ? 'ml-4' : ''} ${row.muted ? 'opacity-60' : ''} ${highlightId === t.id ? 'row-flash' : ''}`}
                   >
                     <p className="text-sm font-semibold">{t.name}</p>
-                    <p className="text-xs text-slate-500">{t.id} · {personName(t.ownerId)} · Hạn {formatDate(t.due)}</p>
+                    <p className="flex flex-wrap items-center gap-x-1 text-xs text-slate-500">{t.id} · <PersonName id={t.ownerId} variant="inline" interactive={false} /> · Hạn {formatDate(t.due)}</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABELS[t.status]}</Badge>
                       <Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge>
@@ -181,10 +181,7 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
                     {toggleBtn(row)}
                   </td>
                   <td className="px-3 py-2">
-                    <span className="flex items-center gap-2">
-                      <Avatar name={personName(t.ownerId)} id={t.ownerId} size={24} />
-                      <span className="truncate">{personName(t.ownerId)}</span>
-                    </span>
+                    <PersonName id={t.ownerId} variant="row" size={26} />
                   </td>
                   <td className="px-3 py-2"><DueCell task={t} /></td>
                   <td className="px-3 py-2"><Badge tone={STATUS_TONE[t.status]}>{STATUS_LABELS[t.status]}</Badge></td>
@@ -195,7 +192,7 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
                       {c === 'code' && t.id}
                       {c === 'unit' && unitNameOfPerson(t.ownerId)}
                       {c === 'progress' && <ProgressCell task={t} ctx={ctx} />}
-                      {c === 'assigner' && personName(t.assignerId)}
+                      {c === 'assigner' && <PersonName id={t.assignerId} variant="chip" size={20} />}
                     </td>
                   ))}
                   <td />

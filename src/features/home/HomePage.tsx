@@ -6,6 +6,7 @@ import { baselineNotifications } from '../../mock/notifications'
 import { useStore } from '../../mock/store'
 import { daysSince, formatDate, formatShortDateTime } from '../../shared/format'
 import { Badge } from '../../shared/ui/Badge'
+import { PersonName } from '../people/PersonName'
 import { buildNotifications } from '../notifications/notifications'
 import { PRIORITY_LABELS, PRIORITY_TONE, STATUS_LABELS, STATUS_ORDER, STATUS_TONE, BAR_TONE } from '../tasks/labels'
 import { firstLine, impactOf, isClosed, progressOf, toTaskMap } from '../tasks/rules'
@@ -67,9 +68,10 @@ export function HomePage() {
         id: m.id,
         taskId: m.taskId!,
         at: m.at,
-        text: `${personName(m.authorId)} đã nhắn trong ${m.taskId} · ${byId.get(m.taskId!)?.name ?? ''}: “${firstLine(m.text)}”`,
+        actorId: m.authorId,
+        text: `đã nhắn trong ${m.taskId} · ${byId.get(m.taskId!)?.name ?? ''}: “${firstLine(m.text)}”`,
       }))
-    const fromStatus = baselineNotifications.map((n) => ({ id: n.id, taskId: n.taskId!, at: n.at, text: n.text }))
+    const fromStatus = baselineNotifications.map((n) => ({ id: n.id, taskId: n.taskId!, at: n.at, actorId: n.actorId, text: n.text }))
     return [...fromMsgs, ...fromStatus].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 6)
   }, [tasks, messages, byId])
 
@@ -174,7 +176,7 @@ export function HomePage() {
               <li key={a.id}>
                 <button type="button" onClick={() => open(a.taskId)} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
                   <span className="mr-2 text-xs text-slate-400">{formatShortDateTime(a.at)}</span>
-                  {a.text}
+                  {a.actorId && <PersonName id={a.actorId} variant="inline" interactive={false} />}{' '}{a.text}
                 </button>
               </li>
             ))}

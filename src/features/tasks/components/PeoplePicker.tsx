@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { personById, unitById } from '../../../mock/directory'
 import { people } from '../../../mock/people'
 import { units } from '../../../mock/units'
-import { normalize } from '../../../shared/format'
+import { PersonName } from '../../people/PersonName'
+import { searchPeople } from '../../people/search'
 import { Avatar } from '../../../shared/ui/Avatar'
 import { Popover } from '../../../shared/ui/Popover'
 
@@ -11,9 +12,9 @@ import { Popover } from '../../../shared/ui/Popover'
 function PeopleList({ selected, onPick }: { selected: string[]; onPick: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [unit, setUnit] = useState<string | null>(null)
-  const nq = normalize(q.trim())
-  const list = people.filter(
-    (p) => (!unit || p.unitId === unit) && (!nq || normalize(p.name).includes(nq) || normalize(p.staffCode).includes(nq)),
+  const list = searchPeople(
+    people.filter((p) => !unit || p.unitId === unit),
+    q,
   )
   return (
     <div>
@@ -21,7 +22,7 @@ function PeopleList({ selected, onPick }: { selected: string[]; onPick: (id: str
         autoFocus
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Tìm theo tên hoặc mã NV"
+        placeholder="Tìm theo tên, username, chữ viết tắt hoặc mã phòng"
         className="mb-2 h-9 w-full rounded-md border border-slate-300 px-2 text-sm"
       />
       <div className="mb-2 flex flex-wrap gap-1">
@@ -45,13 +46,7 @@ function PeopleList({ selected, onPick }: { selected: string[]; onPick: (id: str
         {list.map((p) => (
           <li key={p.id}>
             <button type="button" onClick={() => onPick(p.id)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-slate-100">
-              <Avatar name={p.name} id={p.id} size={28} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{p.name}</span>
-                <span className="block truncate text-xs text-slate-500">
-                  {unitById.get(p.unitId)?.name} · {p.staffCode}
-                </span>
-              </span>
+              <span className="min-w-0 flex-1"><PersonName id={p.id} variant="picker" size={28} interactive={false} /></span>
               {selected.includes(p.id) && <Check size={16} className="text-indigo-600" />}
             </button>
           </li>
@@ -83,7 +78,7 @@ export function PeoplePicker({
           className={`inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50 ${className}`}
         >
           {person ? <Avatar name={person.name} id={person.id} size={22} /> : null}
-          <span className="truncate">{person?.name ?? 'Chọn người'}</span>
+          <span className="truncate" title={person ? unitById.get(person.unitId)?.name : undefined}>{person?.name ?? 'Chọn người'}</span>
           <ChevronDown size={14} className="text-slate-400" />
         </button>
       )}
@@ -106,8 +101,7 @@ export function PeopleMultiPicker({ value, onChange }: { value: string[]; onChan
     <div className="flex flex-wrap items-center gap-1.5">
       {value.map((id) => (
         <span key={id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-0.5 pl-1 pr-2 text-xs">
-          <Avatar name={personById.get(id)?.name ?? id} id={id} size={18} />
-          {personById.get(id)?.name}
+          <PersonName id={id} variant="chip" size={18} />
           <button type="button" aria-label="Bỏ người này" onClick={() => onChange(value.filter((x) => x !== id))}>
             <X size={12} />
           </button>

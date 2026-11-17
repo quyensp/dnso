@@ -4,6 +4,7 @@ import { useDispatch, useStore } from '../../mock/store'
 import { formatShortDateTime } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { useIsMobile } from '../../shared/useMediaQuery'
+import { PersonName } from '../people/PersonName'
 import { buildNotifications, groupNotifications, type NotifGroup } from './notifications'
 
 type Filter = 'tat-ca' | 'chua-doc'
@@ -77,7 +78,7 @@ export function NotificationPanel({ onClose, onOpen }: { onClose: () => void; on
                     {titleOf(g)}
                     {g.items.length > 1 && <span className="ml-2 rounded bg-slate-200 px-1.5 text-xs font-semibold text-slate-700">{g.items.length} cập nhật</span>}
                   </span>
-                  <span className="block truncate text-sm text-slate-600">{g.items[0].text}</span>
+                  <span className="block truncate text-sm text-slate-600">{g.items[0].actorId && <><PersonName id={g.items[0].actorId} variant="inline" interactive={false} />{' '}</>}{g.items[0].text}</span>
                   <span className="block text-xs text-slate-400">{formatShortDateTime(g.at)}</span>
                 </span>
               </button>

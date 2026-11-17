@@ -2,6 +2,8 @@ import { Bell, ChevronDown, MessageSquare, PanelLeftClose, PanelLeftOpen, Rotate
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { OPEN_BELL_EVENT } from '../features/home/HomePage'
+import { clearAvatarImages } from '../mock/avatarStore'
+import { OPEN_CHAT_EVENT, PersonName } from '../features/people/PersonName'
 import { ChatDock } from '../features/messages/ChatDock'
 import { EMPTY_DOCK, dockReducer } from '../features/messages/dockState'
 import { MessagePopover, useUnreadMessageCount } from '../features/messages/MessagePopover'
@@ -11,7 +13,7 @@ import { DISABLED_TIP } from '../features/tasks/labels'
 import { makeCtx, pinnedCounts } from '../features/tasks/selectors'
 import { LAST_VIEW_KEY } from '../features/tasks/TaskListPage'
 import { ME } from '../mock/demoToday'
-import { personById, unitNameOfPerson } from '../mock/directory'
+import { personById } from '../mock/directory'
 import { useDispatch, useStore } from '../mock/store'
 import { Avatar } from '../shared/ui/Avatar'
 import { Button } from '../shared/ui/Button'
@@ -20,7 +22,7 @@ import { Popover } from '../shared/ui/Popover'
 import { useClearToasts, useToast } from '../shared/ui/Toast'
 import { useIsMobile } from '../shared/useMediaQuery'
 import { readSession } from '../shared/useSessionState'
-import { DemoBanner } from './DemoBanner'
+import { DEMO_NOW_LABEL } from '../shared/format'
 import { NAV_ITEMS, TASK_SUBS, activeTaskSub, type NavItem } from './nav'
 import { ServerErrorOverlay } from './ServerErrorOverlay'
 
@@ -95,6 +97,7 @@ export function AppShell() {
     setBellOpen(false)
     setMsgOpen(false)
     dockDispatch({ type: 'CLEAR' })
+    clearAvatarImages()
     // R-119/R-137: Reset đóng hết khung chat và đưa panel/khung chat về vị trí mặc định.
     try {
       Object.keys(sessionStorage).filter((k) => k.startsWith('sp007.win.')).forEach((k) => sessionStorage.removeItem(k))
@@ -125,6 +128,29 @@ export function AppShell() {
     dockDispatch({ type: 'MINIMISE', id: dock.chats[dock.chats.length - 1] })
   }, [mobile, msgOpen, bellOpen, dock.chats])
 
+  // R-139: "Nhắn tin" từ thẻ người mở khung chat nổi với người đó (tạo hội thoại 1-1 nếu chưa có).
+  const { conversations } = useStore()
+  useEffect(() => {
+    const onChat = (e: Event) => {
+      const personId = (e as CustomEvent<{ personId: string }>).detail.personId
+      const existing = conversations.find((c) => c.kind === 'RIENG' && c.memberIds.includes(personId))
+      const id = existing?.id ?? `C-${personId}`
+      if (!existing) dispatch({ type: 'ENSURE_DM', personId })
+      if (dock.chats.length === 0 && !document.querySelector('aside[data-panel]')) {
+        try {
+          sessionStorage.removeItem(`sp007.win.chat.${id}`)
+        } catch {
+          /* bỏ qua */
+        }
+      }
+      dispatch({ type: 'OPEN_CONV', convId: id })
+      dockDispatch({ type: 'OPEN', id })
+      setMsgOpen(false)
+    }
+    window.addEventListener(OPEN_CHAT_EVENT, onChat)
+    return () => window.removeEventListener(OPEN_CHAT_EVENT, onChat)
+  }, [conversations, dispatch, dock.chats])
+
   // R-123: thẻ "Nhắc tôi chưa đọc" ở Tổng quan mở panel Thông báo.
   useEffect(() => {
     const open = () => {
@@ -141,7 +167,18 @@ export function AppShell() {
   }, [serverDown])
 
   /** R-119: mở một hội thoại thành khung chat nổi, không rời trang đang làm. */
+  const forgetChatRect = (id: string) => {
+    // Không cửa sổ nổi nào đang hiện: chat mới luôn mở ở dưới–phải, bỏ vị trí đã kéo trước đó.
+    if (dock.chats.length === 0 && !document.querySelector('aside[data-panel]')) {
+      try {
+        sessionStorage.removeItem(`sp007.win.chat.${id}`)
+      } catch {
+        /* bỏ qua */
+      }
+    }
+  }
   const openChat = (id: string) => {
+    forgetChatRect(id)
     dispatch({ type: 'OPEN_CONV', convId: id })
     dockDispatch({ type: 'OPEN', id })
     setMsgOpen(false)
@@ -249,6 +286,7 @@ export function AppShell() {
             >
               {(close) => (
                 <ul>
+                  <li data-sim-date className="px-2 py-1.5 text-xs font-medium text-slate-500">Ngày mô phỏng: {DEMO_NOW_LABEL}</li>
                   <li>
                     <button
                       type="button"
@@ -266,18 +304,13 @@ export function AppShell() {
             </Popover>
           </span>
           <div className="hidden items-center gap-2 md:flex">
-            <Avatar name={me.name} id={me.id} size={32} />
-            <div className="leading-tight">
-              <p className="text-sm font-medium">{me.name}</p>
-              <p className="text-xs text-slate-500">{unitNameOfPerson(me.id)}</p>
-            </div>
+            <PersonName id={me.id} variant="row" size={32} />
           </div>
           <span className="md:hidden">
             <Avatar name={me.name} id={me.id} size={32} />
           </span>
         </div>
       </header>
-      <DemoBanner />
       <div className="flex min-h-0 flex-1">
         <nav aria-label="Điều hướng chính" className={`hidden shrink-0 flex-col gap-1 overflow-y-auto border-r border-slate-200 bg-white p-2 md:flex ${collapsed ? 'w-16' : 'w-60'}`}>
           {NAV_ITEMS.map((item) => {

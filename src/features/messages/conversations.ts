@@ -2,6 +2,9 @@ import type { Conversation, Message } from '../../mock/types'
 import { dayNumber, formatShortDate, normalize } from '../../shared/format'
 import { DEMO_NOW } from '../../mock/demoToday'
 import { messagesOfConv } from '../tasks/selectors'
+import { personScore } from '../people/search'
+import { personById } from '../../mock/directory'
+import { ME } from '../../mock/demoToday'
 
 export type ConvFilter = 'tat-ca' | 'nhom' | 'rieng'
 
@@ -25,7 +28,13 @@ export function conversationRows(convs: Conversation[], messages: Message[], fil
       return { conv, last: list[list.length - 1] }
     })
     .filter(({ conv }) => filter === 'tat-ca' || (filter === 'nhom' ? conv.kind === 'NHOM' : conv.kind === 'RIENG'))
-    .filter(({ conv, last }) => !n || normalize(conv.name).includes(n) || normalize(last?.text ?? '').includes(n))
+    .filter(({ conv, last }) => {
+      if (!n) return true
+      if (normalize(conv.name).includes(n) || normalize(last?.text ?? '').includes(n)) return true
+      // R-139: tin riêng khớp theo người (username, chữ viết tắt, mã đơn vị, email)
+      const other = conv.kind === 'RIENG' ? personById.get(conv.memberIds.find((m) => m !== ME) ?? '') : undefined
+      return !!other && personScore(other, q) > 0
+    })
   const time = (r: ConvRow) => (r.last ? Date.parse(r.last.at) : 0)
   return rows.sort((a, b) => Number(b.conv.pinned) - Number(a.conv.pinned) || time(b) - time(a))
 }

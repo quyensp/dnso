@@ -1,6 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
-/** Popover tối giản: bấm ngoài hoặc Esc để đóng. `children` nhận hàm đóng. */
+/**
+ * Popover tối giản: bấm ngoài hoặc Esc để đóng. `children` nhận hàm đóng.
+ * Hộp nổi được portal ra body và định vị `fixed` theo nút, nên không bị cắt bởi thanh công cụ cuộn ngang
+ * và luôn nằm gọn trong màn hình.
+ */
 export function Popover({
   trigger,
   children,
@@ -15,23 +20,29 @@ export function Popover({
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const [dx, setDx] = useState(0)
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
 
-  // Giữ popover trong màn hình khi nút nằm sát mép (mobile, thanh công cụ xuống dòng).
+  const place = () => {
+    const r = ref.current?.getBoundingClientRect()
+    if (!r) return
+    const w = Math.min(width, window.innerWidth - 16)
+    let left = align === 'right' ? r.right - w : r.left
+    left = Math.max(8, Math.min(left, window.innerWidth - w - 8))
+    setPos((p) => (p && p.left === left && p.top === r.bottom + 4 ? p : { left, top: r.bottom + 4 }))
+  }
+
   useLayoutEffect(() => {
-    if (!open || !panel.current) return
-    const r = panel.current.getBoundingClientRect()
-    const shift = Math.max(0, 8 - (r.left - dx)) - Math.max(0, r.right - dx - (window.innerWidth - 8))
-    if (Math.abs(shift - dx) > 0.5) setDx(shift)
-  })
-  useEffect(() => {
-    if (!open) setDx(0)
+    if (open) place()
+    else setPos(null)
+    // eslint-disable-next-line
   }, [open])
 
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('[data-dt-popup]')) setOpen(false)
+      const t = e.target as HTMLElement
+      if (ref.current?.contains(t) || panel.current?.contains(t) || t.closest?.('[data-dt-popup]')) return
+      setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('[data-dt-popup]')) {
@@ -39,28 +50,33 @@ export function Popover({
         setOpen(false)
       }
     }
+    window.addEventListener('resize', place)
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey, true)
     return () => {
+      window.removeEventListener('resize', place)
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey, true)
     }
+    // eslint-disable-next-line
   }, [open])
 
   return (
     <div ref={ref} className="relative inline-block">
       {trigger({ open, toggle: () => setOpen((o) => !o) })}
-      {open && (
-        <div
-          ref={panel}
-          style={{ width, transform: dx ? `translateX(${dx}px)` : undefined }}
-          className={`absolute top-full z-40 mt-1 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-3 shadow-lg ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
-        >
-          {children(() => setOpen(false))}
-        </div>
-      )}
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={panel}
+            data-popover-panel
+            style={{ width: Math.min(width, window.innerWidth - 16), left: pos.left, top: pos.top }}
+            className="fixed z-[70] rounded-lg border border-slate-200 bg-white p-3 shadow-lg"
+          >
+            {children(() => setOpen(false))}
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useIsMobile } from '../useMediaQuery'
 import { FloatingWindow, clampRect, useStoredRect, type Rect } from './FloatingWindow'
+import { isPaired, markDetached, pairedRects, setPanelBase, useWindowLayout } from './windowLayout'
 
 const MIN_W = 480
 const MIN_H = 360
@@ -83,7 +84,18 @@ export function Drawer({
 
   const def = layout?.def ?? fallback.current
   const base = stored ? clampRect(stored, MIN_W, MIN_H) : def
-  const rect: Rect = expanded && layout ? { x: layout.main.x, y: def.y, w: layout.main.w, h: Math.max(MIN_H, window.innerHeight - def.y) } : base
+  const base0 = base
+  const lay = useWindowLayout()
+  const paired = !expanded && isPaired(lay)
+  const rect: Rect = paired ? pairedRects(base0, vw, MIN_W).panel : expanded && layout ? { x: layout.main.x, y: def.y, w: layout.main.w, h: Math.max(MIN_H, window.innerHeight - def.y) } : base
+
+  // Công bố hình học gốc của panel để khung chat ghép cặp tính vị trí.
+  useEffect(() => {
+    if (mobile) return
+    setPanelBase(base0)
+    // eslint-disable-next-line
+  }, [mobile, base0.x, base0.y, base0.w, base0.h])
+  useEffect(() => () => setPanelBase(null), [])
 
   // Toolbar/thẻ số chừa chỗ bên phải khi panel che chúng (R-137): không điều khiển nào bị che mất.
   const covers = !!layout && !expanded && rect.y < layout.toolbarBottom
@@ -120,7 +132,10 @@ export function Drawer({
       minW={MIN_W}
       minH={MIN_H}
       resizable={!expanded}
-      onChange={(r) => saveRect(r)}
+      onChange={(r) => {
+        if (paired) markDetached()
+        saveRect(r)
+      }}
       onReset={resetRect}
       dataAttrs={{ 'data-panel': '' }}
       className="overflow-hidden"

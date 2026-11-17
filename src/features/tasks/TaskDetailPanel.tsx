@@ -1,11 +1,12 @@
 import { ArrowLeft, CheckCircle2, Maximize2, Minimize2, Plus, Undo2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ME } from '../../mock/demoToday'
-import { personName, projectById } from '../../mock/directory'
+import { projectById } from '../../mock/directory'
 import { useDispatch, useLookups, useStore } from '../../mock/store'
 import type { DocRole, Task } from '../../mock/types'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { Button } from '../../shared/ui/Button'
+import { PersonName } from '../people/PersonName'
 import { Drawer } from '../../shared/ui/Drawer'
 import { useToast } from '../../shared/ui/Toast'
 import { ChecklistSection } from './components/ChecklistSection'
@@ -25,7 +26,7 @@ function ApproveBlock({ task }: { task: Task }) {
   const [note, setNote] = useState('')
   if (task.status !== 'CHO_DUYET') return null
   if (task.approverId !== ME) {
-    return <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Chờ {personName(task.approverId)} duyệt</p>
+    return <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Chờ <PersonName id={task.approverId ?? ''} variant="approver" /> duyệt</p>
   }
   return (
     <section aria-label="Duyệt" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">

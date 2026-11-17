@@ -12,6 +12,7 @@ import { ChatDropArea } from '../tasks/components/ChatDropArea'
 import { ChatScopeProvider } from '../tasks/components/ChatScope'
 import { MessageComposer } from '../tasks/components/MessageComposer'
 import { MessageList } from '../tasks/components/MessageList'
+import { PersonName } from '../people/PersonName'
 import { FileViewer } from '../tasks/components/FileViewer'
 import { NewTaskModal } from '../tasks/NewTaskModal'
 import { messagesOfConv } from '../tasks/selectors'
@@ -26,6 +27,7 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
   const draft = drafts.get(conv.id)
   const [sentTick, setSentTick] = useState(0)
   const [creating, setCreating] = useState<Message | null>(null)
+  const otherId = conv.kind === 'RIENG' ? conv.memberIds.find((m) => m !== ME) : undefined
   const [viewId, setViewId] = useState<string | null>(null)
   const { docs } = useStore()
   const convFiles = messagesOfConv(messages, conv.id).flatMap((m) => (m.attachments ?? (m.docId ? [{ docId: m.docId }] : [])).map((a) => docs.find((d) => d.id === a.docId)!).filter(Boolean))
@@ -42,10 +44,16 @@ export function ConversationView({ conv, onBack, actions, header }: { conv: Conv
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-semibold">{conv.name}</h2>
-          <p className="flex items-center gap-1 text-xs text-slate-500">
-            <Users size={12} /> {conv.kind === 'NHOM' ? `${conv.memberIds.length} thành viên` : 'Tin riêng'}
-          </p>
+          {conv.kind === 'RIENG' && otherId ? (
+            <PersonName id={otherId} variant="header" size={32} />
+          ) : (
+            <>
+              <h2 className="truncate text-base font-semibold">{conv.name}</h2>
+              <p className="flex items-center gap-1 text-xs text-slate-500">
+                <Users size={12} /> {`${conv.memberIds.length} thành viên`}
+              </p>
+            </>
+          )}
         </div>
         {actions}
       </div>

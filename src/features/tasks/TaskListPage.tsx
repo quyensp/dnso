@@ -11,10 +11,9 @@ import type { NewRelation } from './components/DependencyAdder'
 import { TaskBoard } from './components/TaskBoard'
 import { TaskCalendar } from './components/TaskCalendar'
 import { TaskGantt, ganttGroups } from './components/TaskGantt'
-import { ViewStats } from './components/ViewStats'
 import { statCards } from './viewStats'
 import { TaskTable } from './components/TaskTable'
-import { TaskToolbar, type ExtraColumn } from './components/TaskToolbar'
+import { TaskToolbar, ViewSummary, type ExtraColumn } from './components/TaskToolbar'
 import { DISABLED_TIP } from './labels'
 import { NewTaskModal } from './NewTaskModal'
 import { buildList, makeCtx, matchesFilters, pinnedCounts } from './selectors'
@@ -35,6 +34,7 @@ export function TaskListPage() {
   const [extra, setExtra] = useState<ExtraColumn[]>([])
   const [newOpen, setNewOpen] = useState(false)
   const [highlightId, setHighlightId] = useState<string | null>(null)
+  const [scrolled, setScrolled] = useState(false)
 
   const ctx = useMemo(() => makeCtx(tasks, dependencies), [tasks, dependencies])
   const list = useMemo(() => buildList(ctx, url.filters, url.q, url.nhom), [ctx, url.filters, url.q, url.nhom])
@@ -85,37 +85,44 @@ export function TaskListPage() {
 
   return (
     <div className="relative flex h-full flex-col bg-slate-50">
-      <div className="flex shrink-0 items-center gap-2 bg-white px-3 pb-1 pt-3 md:px-5">
-        <h1 className="mr-auto min-w-0 truncate text-lg font-bold md:text-xl">{VIEW_TITLES[url.xem ?? 'danh-sach']}</h1>
-        <Button variant="primary" data-primary-action onClick={() => setNewOpen(true)}>
-          <Plus size={16} /> Giao việc
-        </Button>
-        <Popover
-          align="right"
-          width={220}
-          trigger={({ toggle }) => (
-            <Button aria-label="Thêm" onClick={toggle}>
-              <MoreHorizontal size={16} /> Thêm
+      {/* R-120a: một khối tiêu đề + hàng công cụ + dòng tóm tắt; cuộn danh sách thì tiêu đề gập lại, chỉ còn hàng công cụ */}
+      <div data-view-header className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 md:px-5">
+        <div className="flex flex-wrap items-center gap-2 min-[1280px]:flex-nowrap">
+          {!scrolled && <h1 className="mr-1 w-48 shrink-0 truncate text-lg font-bold">{VIEW_TITLES[url.xem ?? 'danh-sach']}</h1>}
+          <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} />
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            <Button variant="primary" className="h-8" data-primary-action onClick={() => setNewOpen(true)}>
+              <Plus size={16} /> Giao việc
             </Button>
-          )}
-        >
-          {() => (
-            <ul>
-              {['Nhập từ Excel', 'Kết nối trợ lý AI'].map((x) => (
-                <li key={x}>
-                  <button type="button" disabled title={DISABLED_TIP} className="w-full cursor-not-allowed rounded px-2 py-1.5 text-left text-sm text-slate-400">
-                    {x}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Popover>
+            <Popover
+              align="right"
+              width={220}
+              trigger={({ toggle }) => (
+                <Button aria-label="Thêm" className="h-8" onClick={toggle}>
+                  <MoreHorizontal size={16} /> Thêm
+                </Button>
+              )}
+            >
+              {() => (
+                <ul>
+                  {['Nhập từ Excel', 'Kết nối trợ lý AI'].map((x) => (
+                    <li key={x}>
+                      <button type="button" disabled title={DISABLED_TIP} className="w-full cursor-not-allowed rounded px-2 py-1.5 text-left text-sm text-slate-400">
+                        {x}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Popover>
+          </span>
+        </div>
+        <div className="mt-2 md:[padding-right:var(--panel-pad,0px)]">
+          <ViewSummary url={url} cards={cards} total={list.matchRoots} onApply={url.setFilters} />
+        </div>
       </div>
-      <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} matchCount={list.matchCount} matchRoots={list.matchRoots} />
-      <ViewStats cards={cards} onApply={url.setFilters} />
       <div className="relative min-h-0 flex-1">
-        <div ref={scrollRef} className="h-full overflow-auto pb-24">
+        <div ref={scrollRef} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)} className="h-full overflow-auto pb-24">
           {url.xem === 'lich' ? (
             <TaskCalendar tasks={list.matched} ctx={ctx} url={url} />
           ) : url.xem === 'bang' ? (

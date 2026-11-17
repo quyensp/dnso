@@ -1,10 +1,11 @@
 import { CalendarClock, CalendarCheck, ChevronDown, Flag, Users } from 'lucide-react'
 import { useState } from 'react'
-import { personById, personName } from '../../../mock/directory'
+import { personById } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { Priority, StatusCode, Task } from '../../../mock/types'
 import { formatDateTime, formatShortDateTime, fromInputValue, isBefore, toInputValue } from '../../../shared/format'
 import { Avatar } from '../../../shared/ui/Avatar'
+import { PersonName } from '../../people/PersonName'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
 import { DateTimeField } from '../../../shared/ui/DateTimeField'
@@ -127,10 +128,9 @@ function RelatedPeople({ task }: { task: Task }) {
         <ul aria-label="Người liên quan" className="space-y-2">
           {others.map((o) => (
             <li key={o.id} className="flex items-center gap-2 text-sm">
-              <Avatar name={personById.get(o.id)?.name ?? o.id} id={o.id} size={26} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{personName(o.id)}</span>
-                <span className="block text-xs text-slate-500">{o.roles}</span>
+                <PersonName id={o.id} variant="row" size={26} />
+                <span className="block pl-9 text-xs text-slate-500">{o.roles}</span>
               </span>
               <span className={o.viewedAt ? "text-xs text-emerald-700" : "text-xs text-slate-400"}>
                 {o.viewedAt ? "Đã xem " + formatShortDateTime(o.viewedAt) : "Chưa xem"}

@@ -1,10 +1,10 @@
 import { Pin, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useStore } from '../../../mock/store'
-import { personName } from '../../../mock/directory'
 import type { Message } from '../../../mock/types'
 import { showsHeader } from '../rules'
 import { firstLine } from '../rules'
+import { PersonName } from '../../people/PersonName'
 import { useChatScope } from './ChatScope'
 import { MessageItem, type CreateAction } from './MessageItem'
 
@@ -61,7 +61,7 @@ export function MessageList({
             <li key={p.id} className="flex items-center gap-1.5 text-xs">
               <Pin size={12} className="shrink-0 text-indigo-600" />
               <button type="button" data-pin-item={p.id} onClick={() => jump(p.id)} className="min-w-0 flex-1 truncate text-left hover:underline">
-                <strong>{personName(p.authorId)}</strong>: {firstLine(p.text) || docs.find((d) => d.id === (p.attachments?.[0]?.docId ?? p.docId))?.name || 'Tệp đính kèm'}
+                <PersonName id={p.authorId} variant="inline" interactive={false} />: {firstLine(p.text) || docs.find((d) => d.id === (p.attachments?.[0]?.docId ?? p.docId))?.name || 'Tệp đính kèm'}
               </button>
               <button type="button" aria-label="Bỏ ghim" onClick={() => dispatch({ type: 'TOGGLE_PIN', key: scope.key, messageId: p.id })} className="rounded p-0.5 text-slate-500 hover:bg-slate-200"><X size={12} /></button>
             </li>

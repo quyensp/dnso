@@ -1,5 +1,4 @@
 import { DEMO_NOW, ME } from '../../mock/demoToday'
-import { personName } from '../../mock/directory'
 import { baselineNotifications } from '../../mock/notifications'
 import type { Message, NotificationItem, Task } from '../../mock/types'
 import { formatDate } from '../../shared/format'
@@ -31,7 +30,8 @@ export function buildNotifications(tasks: Task[], messages: Message[]): Notifica
       kind: mine ? 'NHAC' : 'TIN_MOI',
       taskId: m.taskId,
       convId: m.convId,
-      text: `${personName(m.authorId)}${mine ? ' nhắc bạn' : ''}: ${firstLine(m.text)}`,
+      actorId: m.authorId,
+      text: `${mine ? 'nhắc bạn' : 'nhắn'}: ${firstLine(m.text)}`,
       at: m.at,
       urgent: mine,
     })

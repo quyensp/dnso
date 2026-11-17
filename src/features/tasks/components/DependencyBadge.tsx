@@ -2,6 +2,8 @@ import { DEP_LABELS, DEP_MEANING } from '../labels'
 import type { DepType } from '../../../mock/types'
 import { Badge } from '../../../shared/ui/Badge'
 import type { RelationTone } from '../rules'
+import type { DepLine } from '../selectors'
+import { PersonName } from '../../people/PersonName'
 
 const TONES: Record<RelationTone, string> = {
   block: 'bg-red-100 text-red-800',
@@ -16,13 +18,13 @@ export function DepTypeBadge({ type }: { type: DepType }) {
 }
 
 /** Ô Phụ thuộc trong danh sách (R-07): một hoặc hai dòng ngắn. */
-export function DependencyBadge({ lines }: { lines: string[] }) {
+export function DependencyBadge({ lines }: { lines: DepLine[] }) {
   if (lines.length === 0) return null
   return (
     <div className="flex flex-col items-start gap-1">
       {lines.map((l) => (
-        <Badge key={l} tone={l.startsWith('⏳') ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-800'} className="max-w-full">
-          <span className="truncate">{l}</span>
+        <Badge key={l.text + (l.ownerId ?? '')} tone={l.text.startsWith('⏳') ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-800'} className="max-w-full">
+          <span className="truncate">{l.text}{l.ownerId && <PersonName id={l.ownerId} variant="inline" interactive={false} />}</span>
         </Badge>
       ))}
     </div>

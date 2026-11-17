@@ -55,7 +55,7 @@ export function TaskCalendar({ tasks, ctx, url }: { tasks: Task[]; ctx: DataCtx;
                         <span className="w-14 shrink-0 text-xs font-medium text-slate-500">{e.kind === 'start' ? 'Bắt đầu' : 'Hạn'}</span>
                         <span className="min-w-0 flex-1 truncate">{e.task.id} · {e.task.name}</span>
                       </span>
-                      <span className="mt-1 block pl-16"><TaskFacts task={e.task} ctx={ctx} /></span>
+                      <span className="mt-1 block pl-16"><TaskFacts task={e.task} ctx={ctx} interactive={false} /></span>
                     </button>
                   </li>
                 ))}

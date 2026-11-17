@@ -7,12 +7,12 @@ import { useDispatch, useStore } from '../../../mock/store'
 import type { Doc, DocRole, Message, MessageAttachment } from '../../../mock/types'
 import { copyText } from '../../../shared/clipboard'
 import { formatDateTime, formatSize } from '../../../shared/format'
-import { Avatar } from '../../../shared/ui/Avatar'
 import { useContextMenu } from '../../../shared/ui/ContextMenu'
 import { useToast } from '../../../shared/ui/Toast'
 import { ROLE_LABELS } from '../labels'
 import { applyDocRole, firstLine, splitMentions } from '../rules'
 import { FileKindIcon } from './AttachStrip'
+import { PersonName } from '../../people/PersonName'
 import { useChatScope } from './ChatScope'
 import { AttachToTaskDialog, ForwardDialog } from './TargetDialogs'
 
@@ -177,11 +177,11 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
         mentionsMe ? 'border-l-4 border-amber-400 bg-amber-50/60' : 'border-l-4 border-transparent'
       } ${highlighted ? 'bg-yellow-100 ring-2 ring-yellow-300' : ''}`}
     >
-      {showHeader ? <Avatar name={personName(m.authorId)} id={m.authorId} size={28} /> : <span className="w-7 shrink-0" />}
+      {showHeader ? <PersonName id={m.authorId} variant="avatar" size={32} /> : <span className="w-8 shrink-0" />}
       <div className="min-w-0 flex-1">
         {showHeader && (
           <p className="text-xs text-slate-500">
-            <strong className="text-slate-800">{personName(m.authorId)}</strong> · {formatDateTime(m.at)}
+            <PersonName id={m.authorId} variant="inline" showAvatar={false} className="text-slate-800" /> · {formatDateTime(m.at)}
             {mentionsMe && <span className="ml-2 rounded bg-amber-200 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">Nhắc bạn</span>}
             {pinnedHere && <Pin size={11} className="ml-2 inline text-indigo-600" aria-label="Đã ghim" />}
           </p>
@@ -197,7 +197,7 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
               onClick={() => onJump(original.id)}
               className="mb-1 block w-full rounded border-l-4 border-indigo-300 bg-slate-100 px-2 py-1 text-left text-xs text-slate-600 hover:bg-slate-200"
             >
-              <strong className="text-slate-800">{personName(original.authorId)}</strong>
+              <PersonName id={original.authorId} variant="inline" interactive={false} className="text-slate-800" />
               <span data-reply-preview className="block truncate">{replyPreview}</span>
             </button>
           ) : (

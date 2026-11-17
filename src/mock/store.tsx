@@ -41,6 +41,7 @@ export type StoreAction =
   | { type: 'SET_TASKDOCS'; taskDocs: TaskDoc[] }
   | { type: 'UPLOAD_DOC'; taskId: string; name: string; caption: string; seriesId: string; version: number; sizeKb?: number }
   | { type: 'REMOVE_TASK'; id: string }
+  | { type: 'ENSURE_DM'; personId: string }
   | { type: 'MARK_VIEWED'; taskId: string; personId: string }
   | { type: 'OPEN_CONV'; convId: string }
   | { type: 'LINK_MESSAGE_TASK'; messageId: string; taskId: string }
@@ -231,6 +232,13 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
           .filter((m) => m.taskId !== action.id)
           .map((m) => (m.fromSubtaskId === action.id ? { ...m, fromSubtaskId: undefined } : m)),
       }
+    case 'ENSURE_DM': {
+      const id = `C-${action.personId}`
+      if (state.conversations.some((c) => c.id === id || (c.kind === 'RIENG' && c.memberIds.includes(action.personId)))) return state
+      const p = personById.get(action.personId)
+      if (!p) return state
+      return { ...state, conversations: [...state.conversations, { id, kind: 'RIENG', name: p.name, memberIds: [ME, action.personId], pinned: false, unread: 0 }] }
+    }
     case 'MARK_VIEWED':
       return {
         ...state,

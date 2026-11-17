@@ -1,4 +1,4 @@
-import { Avatar } from '../../../shared/ui/Avatar'
+import { PersonName } from '../../people/PersonName'
 import type { MentionCandidate } from '../selectors'
 
 /** R-83: danh sách @ nổi phía trên ô soạn. Phím điều khiển do MessageComposer xử lý. */
@@ -30,9 +30,7 @@ export function MentionPicker({
             onMouseEnter={() => onHover(i)}
             className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${i === index ? 'bg-indigo-50' : ''}`}
           >
-            <Avatar name={c.name} id={c.id} size={22} />
-            <span className="font-medium">{c.name}</span>
-            <span className="truncate text-xs text-slate-500">{c.title}</span>
+            <PersonName id={c.id} variant="picker" size={26} interactive={false} />
           </button>
         </li>
       ))}

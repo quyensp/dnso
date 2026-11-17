@@ -6,6 +6,7 @@ import { baselineConversations, baselineConvMessages } from './conversations'
 import { baselineMessages as messages } from './messages'
 import { baselineNotifications } from './notifications'
 import { people } from './people'
+import { baseUsername } from './usernames'
 import { projects } from './projects'
 import { baselineTasks } from './tasks'
 import { units } from './units'
@@ -210,6 +211,14 @@ export function validateFixtures(): string[] {
   if (approverP02 < 3) fail(14, `người duyệt mặc định P-02 phải duyệt ≥ 3 việc (hiện ${approverP02})`)
   if (baselineTasks.filter((t) => t.ownerId === 'P-05').length < 3) fail(14, 'chuyên viên demo P-05 phải là phụ trách ≥ 3 việc')
 
+  // 15. username (R-139): duy nhất, đúng quy tắc tên + chữ đầu họ và tên đệm
+  ran.add(15)
+  const seenUser = new Set<string>()
+  for (const p of people) {
+    if (seenUser.has(p.username)) fail(15, `username trùng ${p.username}`)
+    seenUser.add(p.username)
+    if (!new RegExp(`^${baseUsername(p.name)}[0-9]*$`).test(p.username)) fail(15, `${p.id}.username=${p.username} không theo quy tắc (${baseUsername(p.name)})`)
+  }
   invariantsRun = ran.size
   return errors
 }

@@ -9,6 +9,7 @@ import { activeMention, firstLine, insertMention } from '../rules'
 import { mentionCandidates, type MentionCandidate } from '../selectors'
 import type { ComposerDraft, DraftFile } from '../useComposerDraft'
 import { AttachMenu } from './AttachMenu'
+import { PersonName } from '../../people/PersonName'
 import { AttachStrip } from './AttachStrip'
 import { MentionPicker } from './MentionPicker'
 
@@ -123,7 +124,7 @@ export function MessageComposer({
       {replyTo && (
         <div className="mb-2 flex items-start gap-2 rounded border-l-4 border-indigo-400 bg-slate-50 px-2 py-1 text-xs">
           <p className="min-w-0 flex-1 truncate text-slate-600" data-reply-frame>
-            Trả lời <strong className="text-slate-800">{personName(replyTo.authorId)}</strong>: {quote ? <em>“{quote}”</em> : firstLine(replyTo.text) || 'Tệp đính kèm'}
+            Trả lời <PersonName id={replyTo.authorId} variant="inline" interactive={false} className="text-slate-800" />: {quote ? <em>“{quote}”</em> : firstLine(replyTo.text) || 'Tệp đính kèm'}
           </p>
           <button type="button" aria-label="Bỏ trả lời" onClick={() => onDraft({ replyTo: null, quote: null })} className="rounded p-0.5 text-slate-500 hover:bg-slate-200">
             <X size={14} />

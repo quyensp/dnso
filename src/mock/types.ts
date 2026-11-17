@@ -17,6 +17,10 @@ export interface Person {
   title: string
   unitId: string
   staffCode: string
+  /** R-139: tên đăng nhập sinh theo quy tắc, duy nhất, cố định. */
+  username: string
+  /** R-139: chức danh ngắn để hiển thị (title là bản đầy đủ). */
+  titleShort: string
 }
 
 export interface Project {
@@ -138,6 +142,8 @@ export interface NotificationItem {
   /** Việc hoặc hội thoại để mở khi bấm. */
   taskId?: string
   convId?: string
+  /** Người thực hiện (hiện bằng PersonName, R-139). */
+  actorId?: string
   text: string
   at: string
   urgent: boolean

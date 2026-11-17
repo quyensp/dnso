@@ -1,10 +1,10 @@
 import { Pencil, Plus, Star } from 'lucide-react'
 import { useState } from 'react'
 import { ME } from '../../../mock/demoToday'
-import { personName } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { Acceptance, Task } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
+import { PersonName } from '../../people/PersonName'
 import { ACCEPTANCE_LABELS } from '../labels'
 
 const ORDER: Acceptance[] = ['CHUA', 'DAT', 'KHONG_DAT']
@@ -70,7 +70,7 @@ export function TaskResult({ task }: { task: Task }) {
         ) : (
           <p className="mt-0.5 text-sm">
             {ACCEPTANCE_LABELS[task.outputAcceptance]}
-            <span className="text-slate-500"> · người duyệt: {personName(task.approverId)}</span>
+            <span className="text-slate-500"> · người duyệt: <PersonName id={task.approverId ?? ''} variant="approver" /></span>
           </p>
         )}
       </div>
