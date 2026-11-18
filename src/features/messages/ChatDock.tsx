@@ -6,7 +6,7 @@ import { useStore } from '../../mock/store'
 import type { Conversation } from '../../mock/types'
 import { Avatar } from '../../shared/ui/Avatar'
 import { FloatingWindow, clampRect, useStoredRect, type Rect } from '../../shared/ui/FloatingWindow'
-import { BUBBLE_SLOT, isPaired, markDetached, pairedRects, setBubbleCount, setChatCount, useWindowLayout } from '../../shared/ui/windowLayout'
+import { LAUNCHER_EDGE, LAUNCHER_SIZE, RIGHT_RESERVE, isPaired, markDetached, pairedRects, setBubbleCount, setChatCount, useWindowLayout } from '../../shared/ui/windowLayout'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { splitDock, type DockAction, type DockState } from './dockState'
 import { ConversationView } from './ConversationView'
@@ -16,7 +16,7 @@ const WIN_W = 328
 const WIN_H = 455
 const GAP = 12
 const EDGE = 16
-const BUBBLE_COL = 56
+const BUBBLE = 44
 const MIN_W = 300
 const MIN_H = 360
 const BAR_H = 48
@@ -35,7 +35,6 @@ function ConvAvatar({ conv, size }: { conv: Conversation; size: number }) {
 function ChatWindow({
   conv,
   slot,
-  rightOffset,
   forced,
   minimized,
   dispatch,
@@ -43,8 +42,6 @@ function ChatWindow({
 }: {
   conv: Conversation
   slot: number
-  /** Khoảng chừa bên phải cho cột bong bóng. */
-  rightOffset: number
   /** Hình học khi ghép cặp với panel việc (chat luôn bên phải panel). */
   forced: Rect | null
   minimized: boolean
@@ -54,8 +51,8 @@ function ChatWindow({
   const [stored, save, reset] = useStoredRect(`sp007.win.chat.${conv.id}`)
   const vh = window.innerHeight
   const h = Math.min(WIN_H, vh - 80)
-  // Mặc định dưới–phải; khung mới xếp sang TRÁI khung cũ (cách 12px).
-  const def: Rect = { x: window.innerWidth - EDGE - WIN_W - rightOffset - slot * (WIN_W + GAP), y: vh - EDGE - h, w: WIN_W, h }
+  // Mặc định dưới–phải, sát trái cột nút chat nổi (YK-045); khung mới xếp sang TRÁI khung cũ (cách 12px).
+  const def: Rect = { x: window.innerWidth - RIGHT_RESERVE - WIN_W - slot * (WIN_W + GAP), y: vh - EDGE - h, w: WIN_W, h }
   const base = forced ?? (stored ? clampRect(stored, MIN_W, MIN_H) : def)
   // Thu nhỏ tại chỗ: giữ đáy cửa sổ, chỉ còn thanh tiêu đề 48px.
   const shown: Rect = minimized ? clampRect({ x: base.x, y: base.y + base.h - BAR_H, w: base.w, h: BAR_H }, MIN_W, BAR_H) : base
@@ -124,10 +121,10 @@ function ChatWindow({
 
 /**
  * R-119: các cửa sổ chat nổi. Mặc định dưới–phải (phải, đáy cách 16px), khung thứ 2, 3 xếp
- * tiếp sang trái cách 12px; khung thứ 4 đẩy khung cũ nhất thành bong bóng avatar ở góc dưới–phải. Khi panel việc mở, chat ghép cặp bên phải panel.
+ * tiếp sang trái cách 12px; khung thứ 4 đẩy khung cũ nhất thành bong bóng avatar trong cột nút chat nổi (YK-045). Khi panel việc mở, chat ghép cặp bên phải panel.
  * Mobile: một sheet toàn màn.
  */
-export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispatch: (a: DockAction) => void; onExpand: (id: string) => void }) {
+export function ChatDock({ dock, dispatch, onExpand, launcherShown }: { dock: DockState; dispatch: (a: DockAction) => void; onExpand: (id: string) => void; launcherShown: boolean }) {
   const { conversations } = useStore()
   const mobile = useIsMobile()
   const lay = useWindowLayout()
@@ -170,18 +167,19 @@ export function ChatDock({ dock, dispatch, onExpand }: { dock: DockState; dispat
     )
   }
 
-  const rightOffset = bubbles.length > 0 ? BUBBLE_COL : 0
   const pair = paired && lay.panelBase ? pairedRects(lay.panelBase, window.innerWidth).chat : null
-  // Ghép cặp: bong bóng xếp thành cột bên TRÁI khung chat (chỗ đã chừa giữa panel và chat), không che ô soạn của cửa sổ nào.
-  const bubbleStyle: React.CSSProperties = pair
-    ? { left: pair.x - BUBBLE_SLOT, bottom: window.innerHeight - pair.y - pair.h }
-    : { right: EDGE, bottom: EDGE }
+  // YK-045: bong bóng luôn xếp trong cột nút chat nổi, ngay trên nút (kiểu Messenger), cả khi ghép cặp;
+  // nút ẩn (trang Nhắn tin) thì bong bóng xuống sát đáy.
+  const bubbleStyle: React.CSSProperties = {
+    right: LAUNCHER_EDGE + (LAUNCHER_SIZE - BUBBLE) / 2,
+    bottom: launcherShown ? LAUNCHER_EDGE + LAUNCHER_SIZE + GAP : EDGE,
+  }
   const shownBubbles = bubbles.length > 3 ? bubbles.slice(-2) : bubbles
 
   return (
     <>
       {windows.map((id, i) => (
-        <ChatWindow key={id} conv={byId.get(id)!} slot={i} rightOffset={rightOffset} forced={i === windows.length - 1 ? pair : null} minimized={dock.min.includes(id)} dispatch={dispatch} onExpand={onExpand} />
+        <ChatWindow key={id} conv={byId.get(id)!} slot={i} forced={i === windows.length - 1 ? pair : null} minimized={dock.min.includes(id)} dispatch={dispatch} onExpand={onExpand} />
       ))}
       {bubbles.length > 0 && (
         <div data-chat-bubbles className="fixed z-[44] flex flex-col-reverse items-center gap-2" style={bubbleStyle}>

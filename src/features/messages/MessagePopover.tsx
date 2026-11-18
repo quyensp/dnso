@@ -19,10 +19,13 @@ export function MessagePopover({
   onClose,
   onPick,
   onOpenPage,
+  placement = 'below',
 }: {
   onClose: () => void
   onPick: (c: Conversation) => void
   onOpenPage: () => void
+  /** 'above': neo phía trên nút chat nổi góc dưới–phải (YK-045). */
+  placement?: 'below' | 'above'
 }) {
   const { conversations, messages } = useStore()
   const mobile = useIsMobile()
@@ -34,7 +37,7 @@ export function MessagePopover({
     const onDown = (e: MouseEvent) => {
       const el = ref.current
       const t = e.target as HTMLElement
-      if (el && !el.contains(t) && !t.closest?.('[data-msg-btn]')) onClose()
+      if (el && !el.contains(t) && !t.closest?.('[data-msg-btn], [data-chat-launcher]')) onClose()
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"], [role="menu"]')) {
@@ -58,7 +61,9 @@ export function MessagePopover({
       className={
         mobile
           ? 'fixed inset-x-0 bottom-0 top-24 z-[46] flex flex-col rounded-t-xl border border-slate-200 bg-white shadow-2xl'
-          : 'absolute right-0 top-full z-[46] mt-1 flex max-h-[70vh] w-[380px] flex-col rounded-lg border border-slate-200 bg-white shadow-xl'
+          : placement === 'above'
+            ? 'absolute bottom-full right-0 z-[46] mb-3 flex max-h-[min(70vh,calc(100dvh-10rem))] w-[380px] flex-col rounded-lg border border-slate-200 bg-white shadow-xl'
+            : 'absolute right-0 top-full z-[46] mt-1 flex max-h-[70vh] w-[380px] flex-col rounded-lg border border-slate-200 bg-white shadow-xl'
       }
     >
       <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">

@@ -3,13 +3,13 @@ import type { Rect } from './FloatingWindow'
 
 /**
  * Ghép cặp panel việc (R-137) và khung chat đang hoạt động (R-119): khi cùng hiện, chat luôn nằm bên phải
- * (cách mép phải 16px, cao bằng panel, rộng 380px), panel dồn sang trái cách chat 12px. Kéo/co giãn một trong hai
+ * (sát trái cột nút chat nổi, cao bằng panel, rộng 380px), panel dồn sang trái cách chat 12px. Kéo/co giãn một trong hai
  * thì tách rời; lần sau cùng hiện lại thì ghép lại.
  */
 interface LayoutState {
   panelBase: Rect | null
   chatCount: number
-  /** Số bong bóng chat đang chờ; khi ghép cặp, chừa một cột bong bóng giữa panel và khung chat. */
+  /** Số bong bóng chat đang chờ (xếp trong cột nút chat nổi, không ảnh hưởng hình học panel/chat). */
   bubbles: number
   detached: boolean
 }
@@ -48,12 +48,19 @@ export const PAIR_CHAT_W = 380
 export const PAIR_GAP = 12
 export const PAIR_EDGE = 16
 
-/** Hình học khi ghép cặp: chat bên phải, panel co lại (tối thiểu 480) hoặc dời trái, không bao giờ chồng chat. */
-export const BUBBLE_SLOT = 56
+/**
+ * YK-045: nút chat nổi tròn 52px ở góc dưới–phải (cách mép 16px) giữ riêng một cột bên phải.
+ * Mọi cửa sổ nổi mặc định (khung chat, panel việc, ghép cặp) kết thúc trước cột này: mép phải = vw − RIGHT_RESERVE.
+ * Bong bóng chat thu nhỏ xếp trong cùng cột, ngay trên nút (kiểu Messenger).
+ */
+export const LAUNCHER_SIZE = 52
+export const LAUNCHER_EDGE = 16
+export const RIGHT_RESERVE = LAUNCHER_EDGE + LAUNCHER_SIZE + PAIR_GAP
 
-export function pairedRects(base: Rect, vw: number, minPanelW = 480, bubbles = 0): { panel: Rect; chat: Rect } {
-  const chat: Rect = { x: vw - PAIR_EDGE - PAIR_CHAT_W, y: base.y, w: PAIR_CHAT_W, h: base.h }
-  const right = chat.x - PAIR_GAP - (bubbles > 0 ? BUBBLE_SLOT : 0)
+/** Hình học khi ghép cặp: chat bên phải (trái cột nút chat), panel co lại (tối thiểu 480) hoặc dời trái, không bao giờ chồng chat. */
+export function pairedRects(base: Rect, vw: number, minPanelW = 480): { panel: Rect; chat: Rect } {
+  const chat: Rect = { x: vw - RIGHT_RESERVE - PAIR_CHAT_W, y: base.y, w: PAIR_CHAT_W, h: base.h }
+  const right = chat.x - PAIR_GAP
   let w = Math.min(base.w, right - base.x)
   let x = base.x
   if (w < minPanelW) {

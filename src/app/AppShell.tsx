@@ -6,6 +6,7 @@ import { clearAvatarImages } from '../mock/avatarStore'
 import { setPrefill } from '../features/messages/chatPrefill'
 import { OPEN_CHAT_EVENT, PersonName } from '../features/people/PersonName'
 import { ChatDock } from '../features/messages/ChatDock'
+import { ChatLauncher } from '../features/messages/ChatLauncher'
 import { clearUploads } from '../features/viewer/fileStore'
 import { ViewerProvider } from '../features/viewer/ViewerContext'
 import { EMPTY_DOCK, dockReducer } from '../features/messages/dockState'
@@ -24,6 +25,7 @@ import { Button } from '../shared/ui/Button'
 import { Modal } from '../shared/ui/Modal'
 import { Popover } from '../shared/ui/Popover'
 import { useClearToasts, useToast } from '../shared/ui/Toast'
+import { LAUNCHER_EDGE } from '../shared/ui/windowLayout'
 import { useIsMobile } from '../shared/useMediaQuery'
 import { readSession } from '../shared/useSessionState'
 import { DEMO_NOW_LABEL } from '../shared/format'
@@ -74,6 +76,8 @@ export function AppShell() {
   const [serverDown, setServerDown] = useState(false)
   const [bellOpen, setBellOpen] = useState(false)
   const [msgOpen, setMsgOpen] = useState(false)
+  /** Danh sách hội thoại nhanh mở từ nút trên thanh trên hay từ nút chat nổi (YK-045). */
+  const [msgAnchor, setMsgAnchor] = useState<'top' | 'launcher'>('top')
   const [dock, dockDispatch] = useReducer(dockReducer, EMPTY_DOCK)
   const unreadMsgs = useUnreadMessageCount()
   const isActive = useIsActive()
@@ -218,8 +222,41 @@ export function AppShell() {
       document.querySelector<HTMLElement>('input[aria-label="Tìm hội thoại"]')?.focus()
       return
     }
+    if (msgOpen && msgAnchor !== 'top') {
+      setMsgAnchor('top')
+      return
+    }
+    setMsgAnchor('top')
     setMsgOpen((o) => !o)
   }
+  /** YK-045: nút chat nổi: bấm mở/đóng cùng danh sách, neo phía trên nút. */
+  const onLauncher = () => {
+    setBellOpen(false)
+    if (msgOpen && msgAnchor !== 'launcher') {
+      setMsgAnchor('launcher')
+      return
+    }
+    setMsgAnchor('launcher')
+    setMsgOpen((o) => !o)
+  }
+  const msgPopover = (placement: 'below' | 'above') => (
+    <MessagePopover
+      placement={placement}
+      onClose={() => setMsgOpen(false)}
+      onPick={(c) => openChat(c.id)}
+      onOpenPage={() => {
+        setMsgOpen(false)
+        navigate('/nhan-tin')
+      }}
+    />
+  )
+  // YK-045: ẩn nút chat nổi ở trang Nhắn tin (như Bitrix24) và trên điện thoại khi sheet danh sách / sheet chat đang mở.
+  const lastChat = dock.chats[dock.chats.length - 1]
+  const mobileChatOpen = mobile && !!lastChat && !dock.min.includes(lastChat)
+  const mobileChatMin = mobile && !!lastChat && dock.min.includes(lastChat)
+  const launcherShown = !pathname.startsWith('/nhan-tin') && !(mobile && (msgOpen || mobileChatOpen))
+  // Mobile: trên thanh điều hướng dưới (56px), hoặc trên thanh chat thu nhỏ (đáy 64 + cao 40).
+  const launcherBottom = !mobile ? LAUNCHER_EDGE : mobileChatMin ? 104 + 12 : 56 + LAUNCHER_EDGE
 
   const rowClass = (active: boolean, extra = '') =>
     `flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium ${active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-100'} ${extra}`
@@ -263,16 +300,7 @@ export function AppShell() {
                 </span>
               )}
             </button>
-            {msgOpen && (
-              <MessagePopover
-                onClose={() => setMsgOpen(false)}
-                onPick={(c) => openChat(c.id)}
-                onOpenPage={() => {
-                  setMsgOpen(false)
-                  navigate('/nhan-tin')
-                }}
-              />
-            )}
+            {msgOpen && (mobile || msgAnchor === 'top') && msgPopover('below')}
           </div>
           <div className="relative">
             <button
@@ -472,7 +500,12 @@ export function AppShell() {
           <p className="text-sm text-slate-700">Khôi phục toàn bộ dữ liệu demo về ban đầu?</p>
         </Modal>
       )}
-      <ChatDock dock={dock} dispatch={dockDispatch} onExpand={expandChat} />
+      <ChatDock dock={dock} dispatch={dockDispatch} onExpand={expandChat} launcherShown={launcherShown} />
+      {launcherShown && (
+        <ChatLauncher count={unreadMsgs} open={msgOpen && msgAnchor === 'launcher'} onToggle={onLauncher} bottom={launcherBottom}>
+          {msgOpen && !mobile && msgAnchor === 'launcher' && msgPopover('above')}
+        </ChatLauncher>
+      )}
       {serverDown && <ServerErrorOverlay onRetry={() => setServerDown(false)} />}
     </div>
     </ViewerProvider>

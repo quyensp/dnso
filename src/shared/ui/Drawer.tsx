@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useIsMobile } from '../useMediaQuery'
 import { FloatingWindow, clampRect, useStoredRect, type Rect } from './FloatingWindow'
-import { isPaired, markDetached, pairedRects, setPanelBase, useWindowLayout } from './windowLayout'
+import { RIGHT_RESERVE, isPaired, markDetached, pairedRects, setPanelBase, useWindowLayout } from './windowLayout'
 
 const MIN_W = 480
 const MIN_H = 360
-const MARGIN = 16
+const BOTTOM = 16
 
 interface Layout {
   /** Vùng nội dung (main). */
@@ -25,10 +25,11 @@ function measure(): Layout {
   const btn = document.querySelector('[data-primary-action]')?.getBoundingClientRect()
   const top = btn ? Math.round(btn.bottom + 8) : Math.round(main.y + 8)
   const owner = document.querySelector('[data-col-owner]')?.getBoundingClientRect()
-  // Danh sách: mép trái = mép trái cột Phụ trách. Bảng/Lịch/Gantt: chừa ≥ 360px bên trái.
+  // Danh sách: mép trái = mép trái cột Phụ trách (ẩn thì cột đầu sau Công việc, YK-046). Bảng/Lịch/Gantt: chừa ≥ 360px bên trái.
   let left = owner && owner.width > 0 ? owner.left : main.x + 360
-  left = Math.min(left, vw - MARGIN - MIN_W)
-  const def: Rect = { x: Math.round(left), y: top, w: Math.round(vw - MARGIN - left), h: Math.max(MIN_H, Math.round(vh - MARGIN - top)) }
+  // YK-045: mép phải dừng trước cột nút chat nổi, thẳng hàng với khung chat; nút không che nút đáy panel.
+  left = Math.min(left, vw - RIGHT_RESERVE - MIN_W)
+  const def: Rect = { x: Math.round(left), y: top, w: Math.round(vw - RIGHT_RESERVE - left), h: Math.max(MIN_H, Math.round(vh - BOTTOM - top)) }
   const stats = document.querySelector('[data-view-stats]')?.getBoundingClientRect()
   return { main, def, toolbarBottom: stats?.bottom ?? top }
 }
@@ -87,7 +88,7 @@ export function Drawer({
   const base0 = base
   const lay = useWindowLayout()
   const paired = !expanded && isPaired(lay)
-  const rect: Rect = paired ? pairedRects(base0, vw, MIN_W, lay.bubbles).panel : expanded && layout ? { x: layout.main.x, y: def.y, w: layout.main.w, h: Math.max(MIN_H, window.innerHeight - def.y) } : base
+  const rect: Rect = paired ? pairedRects(base0, vw, MIN_W).panel : expanded && layout ? { x: layout.main.x, y: def.y, w: Math.max(MIN_W, vw - RIGHT_RESERVE - layout.main.x), h: Math.max(MIN_H, window.innerHeight - def.y) } : base
 
   // Công bố hình học gốc của panel để khung chat ghép cặp tính vị trí.
   useEffect(() => {
