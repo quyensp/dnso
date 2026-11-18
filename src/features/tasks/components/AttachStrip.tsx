@@ -1,4 +1,4 @@
-import { File, FileImage, FileSpreadsheet, FileText, X } from 'lucide-react'
+import { File, FileArchive, FileAudio, FileImage, FileText, FileVideo, X } from 'lucide-react'
 import { formatSize } from '../../../shared/format'
 import type { DraftFile } from '../useComposerDraft'
 import { draftEntry } from '../../viewer/items'
@@ -6,11 +6,55 @@ import { useDocViewer } from '../../viewer/ViewerContext'
 import { RenamableFile } from '../../files/RenamableFile'
 import { kindFromName } from '../docRules'
 
+/**
+ * Biểu tượng theo loại tệp (YK-044), kế thừa màu nhận diện quen thuộc của Office / Google Drive:
+ * Word xanh dương "W", Excel xanh lá "X", PowerPoint cam "P", PDF đỏ; ảnh, nén, văn bản, âm thanh, video dùng biểu tượng riêng.
+ */
+const BADGES: Record<string, { label: string; bg: string; name: string }> = {
+  word: { label: 'W', bg: '#2B579A', name: 'Word' },
+  excel: { label: 'X', bg: '#217346', name: 'Excel' },
+  ppt: { label: 'P', bg: '#C43E1C', name: 'PowerPoint' },
+  pdf: { label: 'PDF', bg: '#D93025', name: 'PDF' },
+}
+
+function familyOf(kind: string): string {
+  const k = kind.toUpperCase()
+  if (['DOC', 'DOCX', 'ODT', 'RTF'].includes(k)) return 'word'
+  if (['XLS', 'XLSX', 'CSV', 'ODS'].includes(k)) return 'excel'
+  if (['PPT', 'PPTX', 'ODP'].includes(k)) return 'ppt'
+  if (k === 'PDF') return 'pdf'
+  if (['PNG', 'JPG', 'JPEG', 'GIF', 'WEBP', 'BMP', 'SVG', 'HEIC'].includes(k)) return 'image'
+  if (['ZIP', 'RAR', '7Z', 'TAR', 'GZ'].includes(k)) return 'archive'
+  if (['MP4', 'MOV', 'AVI', 'MKV', 'WEBM'].includes(k)) return 'video'
+  if (['MP3', 'WAV', 'M4A', 'OGG'].includes(k)) return 'audio'
+  if (['TXT', 'MD', 'JSON', 'LOG', 'XML'].includes(k)) return 'text'
+  return 'other'
+}
+
 export function FileKindIcon({ kind, size = 18 }: { kind: string; size?: number }) {
-  if (kind === 'PNG' || kind === 'JPG' || kind === 'JPEG' || kind === 'GIF') return <FileImage size={size} className="text-sky-600" />
-  if (kind === 'XLSX' || kind === 'CSV') return <FileSpreadsheet size={size} className="text-emerald-600" />
-  if (kind === 'PDF' || kind === 'DOCX' || kind === 'DOC' || kind === 'PPTX' || kind === 'TXT') return <FileText size={size} className="text-indigo-600" />
-  return <File size={size} className="text-slate-500" />
+  const fam = familyOf(kind)
+  const b = BADGES[fam]
+  if (b) {
+    return (
+      <span
+        role="img"
+        aria-label={b.name}
+        title={`${b.name} (.${kind.toLowerCase()})`}
+        data-file-icon={fam}
+        className="inline-flex shrink-0 items-center justify-center rounded-[3px] font-bold leading-none text-white"
+        style={{ width: size, height: size, background: b.bg, fontSize: Math.max(6, Math.round(size * (b.label.length > 1 ? 0.34 : 0.6))) }}
+      >
+        {b.label}
+      </span>
+    )
+  }
+  const common = { size, 'data-file-icon': fam, className: 'shrink-0' } as const
+  if (fam === 'image') return <FileImage {...common} className="shrink-0 text-violet-600" />
+  if (fam === 'archive') return <FileArchive {...common} className="shrink-0 text-amber-600" />
+  if (fam === 'video') return <FileVideo {...common} className="shrink-0 text-pink-600" />
+  if (fam === 'audio') return <FileAudio {...common} className="shrink-0 text-teal-600" />
+  if (fam === 'text') return <FileText {...common} className="shrink-0 text-slate-500" />
+  return <File {...common} className="shrink-0 text-slate-400" />
 }
 
 /** R-125: dải xem trước trước khi gửi: biểu tượng loại, tên, cỡ, ô chú thích, nút ×. */

@@ -1,4 +1,5 @@
-import { Download, Eye, FileText, Star, Trash2 } from 'lucide-react'
+import { Download, Eye, Star, Trash2 } from 'lucide-react'
+import { FileKindIcon } from './AttachStrip'
 import { useState } from 'react'
 import { personName, unitById } from '../../../mock/directory'
 import type { Doc, DocRole, TaskDoc } from '../../../mock/types'
@@ -52,7 +53,7 @@ export function DocCard({ doc, td, older, onView, onRole, onPrimary, onRemove }:
   return (
     <li data-doc-id={doc.id} tabIndex={-1} onContextMenu={cm.onContextMenu} onKeyDown={cm.onKeyDown} className="group rounded-lg border border-slate-200 bg-white p-2 text-sm">
       <div className="flex items-start gap-2">
-        <FileText size={18} className="mt-0.5 shrink-0 text-slate-400" />
+        <span className="mt-0.5"><FileKindIcon kind={doc.kind} size={18} /></span>
         <div className="min-w-0 flex-1">
           <button type="button" onClick={() => onView(doc.id)} className="block max-w-full truncate text-left font-medium text-indigo-700 hover:underline">
             {doc.name}
