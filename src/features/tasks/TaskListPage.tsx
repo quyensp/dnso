@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DEMO_NOW } from '../../mock/demoToday'
 import { useStore } from '../../mock/store'
 import type { Dependency, Task } from '../../mock/types'
-import { writeSession } from '../../shared/useSessionState'
+import { readSession, writeSession } from '../../shared/useSessionState'
+import { useIsMobile } from '../../shared/useMediaQuery'
 import { Button } from '../../shared/ui/Button'
 import { Popover } from '../../shared/ui/Popover'
 import { useToast } from '../../shared/ui/Toast'
@@ -14,7 +15,7 @@ import { TaskCalendar } from './components/TaskCalendar'
 import { TaskGantt, ganttGroups } from './components/TaskGantt'
 import { displayedCount, statCards } from './viewStats'
 import { TaskTable } from './components/TaskTable'
-import { TaskToolbar, ViewSummary, type ExtraColumn } from './components/TaskToolbar'
+import { COLUMN_ORDER, DEFAULT_COLUMNS, TaskToolbar, ViewSummary, type TaskColumn } from './components/TaskToolbar'
 import { DISABLED_TIP } from './labels'
 import { NewTaskModal } from './NewTaskModal'
 import { buildList, makeCtx, matchesFilters, pinnedCounts } from './selectors'
@@ -25,6 +26,16 @@ const VIEW_TITLES = { 'danh-sach': 'Danh sách công việc', bang: 'Bảng côn
 
 export const LAST_VIEW_KEY = 'sp007.tasks.last'
 
+/** YK-046: cột hiển thị của Danh sách, nhớ trong phiên (sessionStorage). */
+const COLUMNS_KEY = 'sp007.tasks.cols'
+
+function readColumns(): TaskColumn[] {
+  const raw = readSession(COLUMNS_KEY)
+  if (!raw) return DEFAULT_COLUMNS
+  const set = new Set(raw.split(','))
+  return COLUMN_ORDER.filter((c) => c === 'title' || set.has(c))
+}
+
 /** SCR-P-TASK-001. Danh sách luôn mounted; panel là overlay anh em (R-15). */
 export function TaskListPage() {
   const { tasks, dependencies, taskDocs } = useStore()
@@ -32,7 +43,12 @@ export function TaskListPage() {
   const toast = useToast()
   const scrollRef = useRef<HTMLDivElement>(null)
   const highlightTimer = useRef<number | null>(null)
-  const [extra, setExtra] = useState<ExtraColumn[]>([])
+  const mobile = useIsMobile()
+  const [columns, setColumnsState] = useState<TaskColumn[]>(readColumns)
+  const setColumns = (cols: TaskColumn[]) => {
+    setColumnsState(cols)
+    writeSession(COLUMNS_KEY, cols.join(','))
+  }
   const [newOpen, setNewOpen] = useState(false)
   /** Hạn gợi ý khi mở Giao việc từ ô trống của Lịch (R-138). */
   const [newDue, setNewDue] = useState<string | undefined>(undefined)
@@ -96,7 +112,7 @@ export function TaskListPage() {
         <div className={`flex flex-wrap items-center gap-2 ${scrolled ? '@[1120px]:flex-nowrap' : '@[1290px]:flex-nowrap'}`}>
           {!scrolled && <h1 className="mr-1 min-w-0 flex-1 truncate text-lg font-bold @[1290px]:w-48 @[1290px]:flex-none">{VIEW_TITLES[url.xem ?? 'danh-sach']}</h1>}
           <div className={`order-last min-w-0 basis-full ${scrolled ? '@[1120px]:order-none @[1120px]:basis-0' : '@[1290px]:order-none @[1290px]:basis-0'} flex-1`}>
-            <TaskToolbar url={url} pinned={pinned} extra={extra} onExtraChange={setExtra} />
+            <TaskToolbar url={url} pinned={pinned} columns={columns} onColumnsChange={setColumns} showColumns={!mobile} />
           </div>
           <span className="ml-auto flex shrink-0 items-center gap-2">
             <Button size="sm" variant="primary" className="whitespace-nowrap" data-primary-action onClick={() => { setNewDue(undefined); setNewOpen(true) }}>
@@ -139,7 +155,7 @@ export function TaskListPage() {
           ) : url.xem === 'gantt' ? (
             <TaskGantt tasks={list.matched} ctx={ctx} url={url} groups={ganttGrouped} />
           ) : (
-            <TaskTable groups={list.groups} ctx={ctx} extra={extra} url={url} active={list.active} highlightId={highlightId} />
+            <TaskTable groups={list.groups} ctx={ctx} columns={columns} url={url} active={list.active} highlightId={highlightId} />
           )}
         </div>
         </TaskMenuProvider>

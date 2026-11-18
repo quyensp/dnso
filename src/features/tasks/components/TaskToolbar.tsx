@@ -14,20 +14,39 @@ import { GANTT_GROUP_LABELS } from './TaskGantt'
 /** Tên kiểu xem trên nút đổi kiểu xem (R-120). */
 export const VIEW_NAMES = { 'danh-sach': 'Danh sách', bang: 'Bảng', lich: 'Lịch', gantt: 'Gantt' } as const
 
-export type ExtraColumn = 'code' | 'unit' | 'progress' | 'assigner'
+/**
+ * YK-046: mọi cột bảng Danh sách hiện được ("Cột hiển thị" trong Hiển thị, kiểu chọn cột ở menu xem của Jira/Asana).
+ * Thứ tự ở đây là thứ tự cột trong bảng. "Công việc" luôn hiện, không tắt được.
+ */
+export type TaskColumn = 'title' | 'owner' | 'due' | 'status' | 'priority' | 'deps' | 'code' | 'unit' | 'progress' | 'assigner' | 'followers' | 'start'
 
-export const EXTRA_COLUMN_LABELS: Record<ExtraColumn, string> = {
+export const COLUMN_ORDER: TaskColumn[] = ['title', 'owner', 'due', 'status', 'priority', 'deps', 'code', 'unit', 'progress', 'assigner', 'followers', 'start']
+
+export const COLUMN_LABELS: Record<TaskColumn, string> = {
+  title: 'Công việc',
+  owner: 'Phụ trách',
+  due: 'Hạn',
+  status: 'Trạng thái',
+  priority: 'Ưu tiên',
+  deps: 'Phụ thuộc',
   code: 'Mã việc',
   unit: 'Đơn vị',
   progress: 'Tiến độ',
   assigner: 'Người giao',
+  followers: 'Người phối hợp',
+  start: 'Ngày giao',
 }
+
+/** Mặc định = bố cục cũ: 6 cột chính, không cột phụ. */
+export const DEFAULT_COLUMNS: TaskColumn[] = ['title', 'owner', 'due', 'status', 'priority', 'deps']
 
 interface Props {
   url: TaskUrlState
   pinned: { approve: number; blocked: number; own: number }
-  extra: ExtraColumn[]
-  onExtraChange: (cols: ExtraColumn[]) => void
+  columns: TaskColumn[]
+  onColumnsChange: (cols: TaskColumn[]) => void
+  /** Thẻ mobile không có cột: ẩn mục chọn cột. */
+  showColumns: boolean
 }
 
 const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
@@ -36,7 +55,7 @@ const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x)
  * R-120a: hàng điều khiển gọn, cao 32px: ô tìm (co giãn, ≥ 200px) · 2 nút ghim · Bộ lọc · đổi kiểu xem · Hiển thị.
  * Tiêu đề và nút chính nằm cùng hàng ở TaskListPage; mobile: một hàng cuộn ngang.
  */
-export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
+export function TaskToolbar({ url, pinned, columns, onColumnsChange, showColumns }: Props) {
   const { filters, setQuery } = url
   const [text, setText] = useState(url.q)
 
@@ -211,15 +230,32 @@ export function TaskToolbar({ url, pinned, extra, onExtraChange }: Props) {
                 <input type="radio" name="nhom" checked={url.nhom === 'khong'} onChange={() => url.setGroup('khong')} /> Không nhóm
               </label>
             </fieldset>
-            <fieldset>
-              <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Cột phụ</legend>
-              {(Object.keys(EXTRA_COLUMN_LABELS) as ExtraColumn[]).map((c) => (
-                <label key={c} className="flex items-center gap-2 py-0.5">
-                  <input type="checkbox" checked={extra.includes(c)} onChange={() => onExtraChange(toggle(extra, c))} />
-                  {EXTRA_COLUMN_LABELS[c]}
-                </label>
-              ))}
-            </fieldset>
+            {showColumns && (url.xem ?? 'danh-sach') === 'danh-sach' && (
+              <fieldset data-col-chooser>
+                <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Cột hiển thị</legend>
+                {COLUMN_ORDER.map((c) => (
+                  <label key={c} className={`flex items-center gap-2 py-0.5 ${c === 'title' ? 'text-slate-500' : ''}`}>
+                    <input
+                      type="checkbox"
+                      data-col-toggle={c}
+                      checked={c === 'title' || columns.includes(c)}
+                      disabled={c === 'title'}
+                      onChange={() => onColumnsChange(COLUMN_ORDER.filter((x) => x === 'title' || (x === c ? !columns.includes(c) : columns.includes(x))))}
+                    />
+                    {COLUMN_LABELS[c]}
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  data-col-default
+                  disabled={columns.length === DEFAULT_COLUMNS.length && DEFAULT_COLUMNS.every((c) => columns.includes(c))}
+                  onClick={() => onColumnsChange(DEFAULT_COLUMNS)}
+                  className="mt-1 text-sm font-medium text-indigo-700 hover:underline disabled:cursor-default disabled:text-slate-400 disabled:no-underline"
+                >
+                  Về mặc định
+                </button>
+              </fieldset>
+            )}
           </div>
         )}
       </Popover>

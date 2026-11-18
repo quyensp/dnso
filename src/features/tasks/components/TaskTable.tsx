@@ -1,9 +1,10 @@
 import { useTaskMenu } from '../taskMenu'
 import { ChevronDown, ChevronRight, SearchX } from 'lucide-react'
 import { useState } from 'react'
-import { unitNameOfPerson } from '../../../mock/directory'
+import { personById, personName, unitNameOfPerson } from '../../../mock/directory'
 import type { Task } from '../../../mock/types'
 import { formatDate } from '../../../shared/format'
+import { Avatar } from '../../../shared/ui/Avatar'
 import { PersonName } from '../../people/PersonName'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
@@ -14,20 +15,19 @@ import { progressOf } from '../rules'
 import { dependencyCell, isOverdue, type DataCtx, type Group, type Row } from '../selectors'
 import type { TaskUrlState } from '../useTaskUrlState'
 import { DependencyBadge } from './DependencyBadge'
-import type { ExtraColumn } from './TaskToolbar'
+import { COLUMN_LABELS, COLUMN_ORDER, type TaskColumn } from './TaskToolbar'
 
 interface Props {
   groups: Group[]
   ctx: DataCtx
-  extra: ExtraColumn[]
+  /** YK-046: các cột đang bật (luôn có 'title'). */
+  columns: TaskColumn[]
   url: TaskUrlState
   active: boolean
   highlightId: string | null
 }
 
-const CORE_WIDTHS = [320, 190, 120, 120, 100, 230]
-const EXTRA_WIDTHS: Record<ExtraColumn, number> = { code: 90, unit: 150, progress: 120, assigner: 160 }
-const EXTRA_ORDER: ExtraColumn[] = ['code', 'unit', 'progress', 'assigner']
+const WIDTHS: Record<TaskColumn, number> = { title: 320, owner: 190, due: 120, status: 120, priority: 100, deps: 230, code: 90, unit: 150, progress: 120, assigner: 160, followers: 150, start: 110 }
 
 function ProgressCell({ task, ctx }: { task: Task; ctx: DataCtx }) {
   const p = progressOf(task, ctx.tasks)
@@ -42,6 +42,21 @@ function ProgressCell({ task, ctx }: { task: Task; ctx: DataCtx }) {
   )
 }
 
+/** Người phối hợp / theo dõi: chồng avatar (tối đa 3) + "+n", tên đầy đủ ở title. */
+function FollowersCell({ ids }: { ids: string[] }) {
+  if (ids.length === 0) return <span className="text-slate-400">—</span>
+  return (
+    <span className="inline-flex items-center" title={ids.map(personName).join(', ')} aria-label={ids.map(personName).join(', ')}>
+      <span className="flex items-center -space-x-1.5">
+        {ids.slice(0, 3).map((id) => (
+          <span key={id} className="rounded-full ring-2 ring-white"><Avatar name={personById.get(id)?.name ?? id} id={id} size={22} /></span>
+        ))}
+      </span>
+      {ids.length > 3 && <span className="ml-1 text-xs text-slate-500">+{ids.length - 3}</span>}
+    </span>
+  )
+}
+
 function DueCell({ task }: { task: Task }) {
   const over = isOverdue(task)
   return (
@@ -52,10 +67,12 @@ function DueCell({ task }: { task: Task }) {
   )
 }
 
-export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Props) {
+export function TaskTable({ groups, ctx, columns, url, active, highlightId }: Props) {
   const mobile = useIsMobile()
   const [toggled, setToggled] = useState<Set<string>>(new Set())
-  const cols = EXTRA_ORDER.filter((c) => extra.includes(c))
+  const cols = COLUMN_ORDER.filter((c) => c === 'title' || columns.includes(c))
+  // Mốc bên trái của panel việc (Drawer.measure): cột Phụ trách, ẩn thì cột đầu tiên sau Công việc.
+  const anchorCol = cols.includes('owner') ? 'owner' : cols[1]
   const totalRows = groups.reduce((n, g) => n + g.rows.length, 0)
 
   const isExpanded = (id: string) => (active ? !toggled.has(id) : toggled.has(id))
@@ -147,9 +164,42 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
     )
   }
 
-  const widths = [...CORE_WIDTHS, ...cols.map((c) => EXTRA_WIDTHS[c])]
+  const widths = cols.map((c) => WIDTHS[c])
   const total = widths.reduce((a, b) => a + b, 0)
   const colSpan = widths.length + 1
+
+  const cell = (c: TaskColumn, t: Task, child: boolean, row: Row) => {
+    switch (c) {
+      case 'title':
+        return (
+          <td key={c} className={`px-3 py-2 ${child ? 'pl-8' : ''}`}>
+            <p className="font-medium">{child && <span className="mr-1 text-slate-400">↳</span>}{t.name}</p>
+            {toggleBtn(row)}
+          </td>
+        )
+      case 'owner':
+        return <td key={c} className="px-3 py-2"><PersonName id={t.ownerId} variant="row" size={26} /></td>
+      case 'due':
+        return <td key={c} className="px-3 py-2"><DueCell task={t} /></td>
+      case 'status':
+        return <td key={c} className="px-3 py-2"><Badge tone={STATUS_TONE[t.status]}>{STATUS_LABELS[t.status]}</Badge></td>
+      case 'priority':
+        return <td key={c} className="px-3 py-2"><Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge></td>
+      case 'deps':
+        return <td key={c} className="px-3 py-2"><DependencyBadge lines={dependencyCell(t, ctx)} /></td>
+      default:
+        return (
+          <td key={c} className="px-3 py-2 text-slate-700">
+            {c === 'code' && t.id}
+            {c === 'unit' && unitNameOfPerson(t.ownerId)}
+            {c === 'progress' && <ProgressCell task={t} ctx={ctx} />}
+            {c === 'assigner' && <PersonName id={t.assignerId} variant="chip" size={20} />}
+            {c === 'followers' && <FollowersCell ids={t.followerIds} />}
+            {c === 'start' && formatDate(t.startDate)}
+          </td>
+        )
+    }
+  }
 
   return (
     <table className="table-fixed border-collapse text-sm" style={{ width: '100%', minWidth: total }}>
@@ -161,9 +211,9 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
       </colgroup>
       <thead>
         <tr>
-          {['Công việc', 'Phụ trách', 'Hạn', 'Trạng thái', 'Ưu tiên', 'Phụ thuộc'].concat(cols.map((c) => ({ code: 'Mã việc', unit: 'Đơn vị', progress: 'Tiến độ', assigner: 'Người giao' })[c])).map((h) => (
-            <th key={h} data-col-owner={h === 'Phụ trách' ? '' : undefined} className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 px-3 py-2 text-left text-xs font-semibold uppercase text-slate-600">
-              {h}
+          {cols.map((c) => (
+            <th key={c} data-col={c} data-col-owner={c === anchorCol ? '' : undefined} className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 px-3 py-2 text-left text-xs font-semibold uppercase text-slate-600">
+              {COLUMN_LABELS[c]}
             </th>
           ))}
           <th className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100" />
@@ -188,25 +238,7 @@ export function TaskTable({ groups, ctx, extra, url, active, highlightId }: Prop
                   }}
                   className={`cursor-pointer border-b border-slate-100 ${tm.isSelected(t.id) ? 'bg-indigo-100' : 'bg-white'} align-top hover:bg-indigo-50/50 ${row.muted ? 'opacity-60' : ''} ${highlightId === t.id ? 'row-flash' : ''}`}
                 >
-                  <td className={`px-3 py-2 ${child ? 'pl-8' : ''}`}>
-                    <p className="font-medium">{child && <span className="mr-1 text-slate-400">↳</span>}{t.name}</p>
-                    {toggleBtn(row)}
-                  </td>
-                  <td className="px-3 py-2">
-                    <PersonName id={t.ownerId} variant="row" size={26} />
-                  </td>
-                  <td className="px-3 py-2"><DueCell task={t} /></td>
-                  <td className="px-3 py-2"><Badge tone={STATUS_TONE[t.status]}>{STATUS_LABELS[t.status]}</Badge></td>
-                  <td className="px-3 py-2"><Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge></td>
-                  <td className="px-3 py-2"><DependencyBadge lines={dependencyCell(t, ctx)} /></td>
-                  {cols.map((c) => (
-                    <td key={c} className="px-3 py-2 text-slate-700">
-                      {c === 'code' && t.id}
-                      {c === 'unit' && unitNameOfPerson(t.ownerId)}
-                      {c === 'progress' && <ProgressCell task={t} ctx={ctx} />}
-                      {c === 'assigner' && <PersonName id={t.assignerId} variant="chip" size={20} />}
-                    </td>
-                  ))}
+                  {cols.map((c) => cell(c, t, child, row))}
                   <td />
                 </tr>
               )
