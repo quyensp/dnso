@@ -34,7 +34,7 @@ export const COLUMN_LABELS: Record<TaskColumn, string> = {
   progress: 'Tiến độ',
   assigner: 'Người giao',
   followers: 'Người phối hợp',
-  start: 'Ngày giao',
+  start: 'Ngày bắt đầu',
 }
 
 /** Mặc định = bố cục cũ: 6 cột chính, không cột phụ. */
