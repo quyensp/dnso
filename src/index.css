@@ -146,6 +146,6 @@ body[data-float="min-m"] .toast-stack {
 .rich a { color: #4338ca; text-decoration: underline; }
 .rich img { max-width: 100%; margin: 4px 0; border-radius: 4px; }
 .rich table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; }
-.rich td, .rich th { border: 1px solid #cbd5e1; padding: 2px 6px; }
+.rich td, .rich th { min-width: 72px; height: 26px; border: 1px solid #cbd5e1; padding: 2px 6px; }
 .rich blockquote { border-left: 3px solid #cbd5e1; padding-left: 8px; }
 .rich [data-mention] { color: #4338ca; font-weight: 600; }

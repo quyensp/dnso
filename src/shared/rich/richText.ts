@@ -25,7 +25,7 @@ function copy(from: Node, to: Node, doc: Document) {
       to.appendChild(s)
       continue
     }
-    const name = HEADINGS.has(tag) ? 'H3' : tag
+    const name = HEADINGS.has(tag) ? 'H3' : tag === 'STRIKE' || tag === 'DEL' ? 'S' : tag
     if (!KEEP.has(name)) {
       // Google Docs, Word: chữ đậm, nghiêng nằm ở style của span.
       const weight = el.style.fontWeight

@@ -1,4 +1,4 @@
-import { Bold, ImagePlus, Link2, List } from 'lucide-react'
+import { Bold, Heading, ImageIcon, Italic, Link2, List, ListOrdered, Quote, Redo2, Strikethrough, Table, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../shared/ui/Button'
 import { imageDataUrl, richHtml, richValue, sanitizeHtml } from '../../../shared/rich/richText'
@@ -6,12 +6,13 @@ import { activeMention } from '../rules'
 import { mentionCandidates, type MentionCandidate } from '../selectors'
 import { MentionPicker } from './MentionPicker'
 
-/** YK-045, YK-056: ô Mô tả có định dạng. Thanh công cụ chỉ hiện khi đang soạn; gõ @ để nhắc tên; dán Word, Excel giữ định dạng. */
+/** YK-045, YK-056: ô Mô tả có định dạng. Thanh công cụ đủ nút như dnso (YK-060); gõ @ để nhắc tên; dán Word, Excel giữ định dạng. */
 export function RichEditor({ id, value, onChange, relatedIds, label, autoFocus = false }: { id?: string; value: string; onChange: (v: string) => void; relatedIds: string[]; label: string; autoFocus?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const saved = useRef<Range | null>(null)
-  const [focused, setFocused] = useState(false)
+  const [blank, setBlank] = useState(!value)
+  const [state, setState] = useState<Record<string, boolean>>({})
   const [linking, setLinking] = useState(false)
   const [href, setHref] = useState('')
   const [query, setQuery] = useState<string | null>(null)
@@ -30,7 +31,28 @@ export function RichEditor({ id, value, onChange, relatedIds, label, autoFocus =
     // eslint-disable-next-line
   }, [])
 
-  const emit = () => onChange(richValue(ref.current!.innerHTML))
+  const emit = () => {
+    const el = ref.current!
+    setBlank(!(el.textContent ?? '').trim() && !el.querySelector('img, table, li, h3, blockquote'))
+    onChange(richValue(el.innerHTML))
+    readState()
+  }
+
+  /** Nút nào đang bật ở vị trí con trỏ. */
+  const readState = () => {
+    const s = window.getSelection()
+    const n = s?.anchorNode
+    if (!n || !ref.current?.contains(n)) return
+    const el = n instanceof Element ? n : n.parentElement
+    const next: Record<string, boolean> = { h3: !!el?.closest('[contenteditable=true] h3'), blockquote: !!el?.closest('[contenteditable=true] blockquote') }
+    for (const c of ['bold', 'italic', 'strikeThrough', 'insertUnorderedList', 'insertOrderedList']) next[c] = document.queryCommandState(c)
+    for (const c of ['undo', 'redo']) next[c] = document.queryCommandEnabled(c)
+    setState((p) => (JSON.stringify(p) === JSON.stringify(next) ? p : next))
+  }
+  useEffect(() => {
+    document.addEventListener('selectionchange', readState)
+    return () => document.removeEventListener('selectionchange', readState)
+  }, [])
 
   const caretMention = () => {
     const s = window.getSelection()
@@ -113,26 +135,66 @@ export function RichEditor({ id, value, onChange, relatedIds, label, autoFocus =
     emit()
   }
 
-  const tool = 'rounded p-1.5 text-slate-600 hover:bg-slate-100'
+  const block = (tag: 'h3' | 'blockquote') => exec('formatBlock', state[tag] ? 'div' : tag)
+  const addTable = () => {
+    const row = `<tr>${'<td><br></td>'.repeat(3)}</tr>`
+    exec('insertHTML', `<table><tbody>${row.repeat(3)}</tbody></table><div><br></div>`)
+    // Đưa con trỏ vào ô đầu của bảng vừa chèn.
+    const all = ref.current?.querySelectorAll('table') ?? []
+    const at = window.getSelection()?.anchorNode
+    const made = [...all].filter((t) => at && t.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING).pop() ?? all[all.length - 1]
+    const cell = made?.querySelector('td')
+    if (cell) window.getSelection()?.collapse(cell, 0)
+  }
+  /** Tab, Shift+Tab: sang ô kế tiếp, ô trước trong bảng. */
+  const moveCell = (back: boolean): boolean => {
+    const n = window.getSelection()?.anchorNode
+    const cell = (n instanceof Element ? n : n?.parentElement)?.closest('td, th')
+    if (!cell || !ref.current?.contains(cell)) return false
+    const cells = [...cell.closest('table')!.querySelectorAll('td, th')]
+    const next = cells[cells.indexOf(cell) + (back ? -1 : 1)]
+    if (!next) return false
+    window.getSelection()!.selectAllChildren(next)
+    return true
+  }
+  const tools: ({ label: string; tip?: string; icon: typeof Bold; on?: boolean; off?: boolean; run: () => void } | null)[] = [
+    { label: 'Đậm', tip: 'Đậm (Ctrl+B)', icon: Bold, on: state.bold, run: () => exec('bold') },
+    { label: 'Nghiêng', tip: 'Nghiêng (Ctrl+I)', icon: Italic, on: state.italic, run: () => exec('italic') },
+    { label: 'Gạch ngang', icon: Strikethrough, on: state.strikeThrough, run: () => exec('strikeThrough') },
+    null,
+    { label: 'Tiêu đề', icon: Heading, on: state.h3, run: () => block('h3') },
+    { label: 'Danh sách', icon: List, on: state.insertUnorderedList, run: () => exec('insertUnorderedList') },
+    { label: 'Danh sách số', icon: ListOrdered, on: state.insertOrderedList, run: () => exec('insertOrderedList') },
+    { label: 'Trích dẫn', icon: Quote, on: state.blockquote, run: () => block('blockquote') },
+    { label: 'Liên kết', icon: Link2, on: linking, run: () => { keep(); setLinking(!linking) } },
+    { label: 'Ảnh', icon: ImageIcon, run: () => { keep(); file.current?.click() } },
+    { label: 'Bảng', icon: Table, run: addTable },
+    null,
+    { label: 'Hoàn tác', tip: 'Hoàn tác (Ctrl+Z)', icon: Undo2, off: !state.undo, run: () => exec('undo') },
+    { label: 'Làm lại', tip: 'Làm lại (Ctrl+Y)', icon: Redo2, off: !state.redo, run: () => exec('redo') },
+  ]
   return (
     <div
       data-rich-editor
       className="relative rounded-md border border-slate-300 bg-white focus-within:border-indigo-500"
-      onFocus={() => setFocused(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-          setFocused(false)
+          setState({})
           setLinking(false)
           setQuery(null)
         }
       }}
     >
-      {focused && (
-        <div data-rich-toolbar role="toolbar" aria-label="Định dạng" className="flex items-center gap-0.5 border-b border-slate-200 px-1 py-0.5" onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input')) e.preventDefault() }}>
-          <button type="button" title="Đậm (Ctrl+B)" aria-label="Đậm" className={tool} onClick={() => exec('bold')}><Bold size={15} /></button>
-          <button type="button" title="Danh sách" aria-label="Danh sách" className={tool} onClick={() => exec('insertUnorderedList')}><List size={15} /></button>
-          <button type="button" title="Liên kết" aria-label="Liên kết" className={tool} onClick={() => { keep(); setLinking(!linking) }}><Link2 size={15} /></button>
-          <button type="button" title="Ảnh" aria-label="Ảnh" className={tool} onClick={() => { keep(); file.current?.click() }}><ImagePlus size={15} /></button>
+      <div data-rich-toolbar role="toolbar" aria-label="Định dạng" className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 px-1 py-0.5" onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input')) e.preventDefault() }}>
+          {tools.map((t, n) =>
+            t ? (
+              <button key={t.label} type="button" title={t.tip ?? t.label} aria-label={t.label} aria-pressed={t.on} disabled={t.off} onClick={t.run} className={`rounded p-1.5 disabled:text-slate-300 ${t.on ? 'bg-slate-900 text-white' : 'text-slate-600 enabled:hover:bg-slate-100'}`}>
+                <t.icon size={15} />
+              </button>
+            ) : (
+              <span key={n} className="mx-1 h-4 w-px bg-slate-200" />
+            ),
+          )}
           {linking && (
             <>
               <input
@@ -152,8 +214,7 @@ export function RichEditor({ id, value, onChange, relatedIds, label, autoFocus =
               <Button size="sm" onClick={addLink}>Gắn</Button>
             </>
           )}
-        </div>
-      )}
+      </div>
       <input
         ref={file}
         type="file"
@@ -172,6 +233,7 @@ export function RichEditor({ id, value, onChange, relatedIds, label, autoFocus =
             <MentionPicker items={candidates} index={at} onPick={pick} onHover={setIndex} />
           </div>
         )}
+        {blank && <span aria-hidden className="pointer-events-none absolute left-2 top-2 text-sm text-slate-400">Dán ảnh chụp màn hình được. Gõ @ để nhắc tên</span>}
         <div
           ref={ref}
           id={id}
@@ -191,6 +253,7 @@ export function RichEditor({ id, value, onChange, relatedIds, label, autoFocus =
           }}
           onClick={track}
           onKeyDown={(e) => {
+            if (e.key === 'Tab' && candidates.length === 0 && moveCell(e.shiftKey)) e.preventDefault()
             if (e.nativeEvent.isComposing || candidates.length === 0) return
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault()
