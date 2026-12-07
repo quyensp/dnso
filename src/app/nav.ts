@@ -43,7 +43,7 @@ export const TASK_SUBS: { key: TaskSubKey; label: string; search: string; counte
 
 /** R-136: Trưởng phòng thấy "Phòng tôi" thay cho "Quá hạn" (vẫn 6 lối vào). */
 export const subsForRole = (role: string) =>
-  role === 'TRUONG_PHONG' ? TASK_SUBS.map((s) => (s.key === 'qua-han' ? { key: 'phong-toi' as const, label: 'Phòng tôi', search: '?loc=scope:unit', counted: true } : s)) : TASK_SUBS
+  role === 'TRUONG_PHONG' ? TASK_SUBS.map((s) => (s.key === 'qua-han' ? { key: 'phong-toi' as const, label: 'Phòng tôi', search: '?loc=scope:unit', counted: true } : s)) : role === 'CHUYEN_VIEN' ? TASK_SUBS.map((s) => (s.key === 'qua-han' ? { ...s, search: '?loc=scope:own,flag:overdue' } : s)) : TASK_SUBS
 
 /** Lối vào con đang hoạt động theo URL hiện tại. */
 export function activeTaskSub(search: string): TaskSubKey | null {
@@ -53,7 +53,7 @@ export function activeTaskSub(search: string): TaskSubKey | null {
   if (p.get('xem') === 'bang') return 'bang'
   const loc = p.get('loc') ?? ''
   if (loc === 'scope:approve') return 'cho-duyet'
-  if (loc === 'flag:overdue') return 'qua-han'
+  if (loc === 'flag:overdue' || loc === 'scope:own,flag:overdue') return 'qua-han'
   if (loc === 'scope:unit') return 'phong-toi'
   return 'danh-sach'
 }

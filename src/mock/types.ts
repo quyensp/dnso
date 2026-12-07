@@ -68,6 +68,8 @@ export interface Task {
   outputAcceptance: Acceptance
   /** Đơn vị phụ trách (YK-046); không có thì theo đơn vị của người phụ trách. */
   unitId?: string
+  /** YK-087: người duyệt trả lại để sửa; hết khi trạng thái đổi. */
+  returned?: { by: string; at: string; note: string }
   /** Báo nghẽn vì chờ bên ngoài (YK-057). */
   stuck?: { note: string; since: string }
   /** Lặp lại (YK-053). */

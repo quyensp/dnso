@@ -1,9 +1,8 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { DEMO_NOW, ME } from '../../mock/demoToday'
-import { personById, projectById, unitById } from '../../mock/directory'
-import { baselineNotifications } from '../../mock/notifications'
-import { projects } from '../../mock/projects'
+import { personById, unitById } from '../../mock/directory'
+import { people } from '../../mock/people'
 import { units } from '../../mock/units'
 import { useStore } from '../../mock/store'
 import { dayNumber, daysSince, formatDate, formatShortDateTime } from '../../shared/format'
@@ -12,13 +11,16 @@ import { PersonName } from '../people/PersonName'
 import { buildNotifications } from '../notifications/notifications'
 import { isLeader, myRole, ROLE_LABELS, type Role } from '../roles/roles'
 import { PRIORITY_LABELS, PRIORITY_TONE } from '../tasks/labels'
-import { blockedByOf, blockingOutOf, firstLine, impactOf, isClosed, progressOf } from '../tasks/rules'
+import { blockedByOf, blockingOutOf, impactOf, isClosed, progressOf } from '../tasks/rules'
 import { GROUP_LABELS, LEAVE_STATUS_LABELS, TYPE_LABELS, describePeriod, formatAmount, isApproverOf, leaveBadgeLabel, upcomingLeaves } from '../hr/leaveRules'
-import { compareDue, dueBucket, isOverdue, isPendingAcceptance, isStuck, taskUnit, makeCtx, matchesFilters, relatedIdsOf, taskFlags, type Filters } from '../tasks/selectors'
+import { compareDue, dueBucket, isOverdue, isPendingAcceptance, isStuck, taskUnit, makeCtx, matchesFilters, taskFlags, type Filters } from '../tasks/selectors'
 import type { Task } from '../../mock/types'
 
 const none: Filters = { scope: 'all', statuses: [], flags: [] }
 const OPEN: Filters['statuses'] = ['MOI', 'DANG_LAM', 'CHO_DUYET']
+/** Việc mình còn phải làm: đã trình duyệt thì không tính. */
+const TODO: Filters['statuses'] = ['MOI', 'DANG_LAM']
+const SOON_DAYS = 3
 
 /** Mở panel Thông báo ở thanh trên (AppShell lắng nghe sự kiện này). */
 export const OPEN_BELL_EVENT = 'sp007:open-bell'
@@ -59,7 +61,7 @@ function Block({ id, title, children, more }: { id: string; title: string; child
 
 const empty = (t: string) => <p className="text-sm text-slate-500">{t}</p>
 
-/** R-123, R-134, R-135: Tổng quan theo vai trò; mỗi vai 4 thẻ số + 5 khối. */
+/** R-123, R-134, R-135, R-185: Tổng quan theo vai trò; mỗi vai 4 thẻ số + 4 khối (Chuyên viên 5). */
 export function HomePage() {
   const { tasks, dependencies, taskDocs, docs, messages, readNotifs, firedReminders, mutedTasks, mutedConvs, leaveRequests } = useStore()
   const navigate = useNavigate()
@@ -69,8 +71,6 @@ export function HomePage() {
   const ctx = useMemo(() => makeCtx(tasks, dependencies, taskDocs), [tasks, dependencies, taskDocs])
   const byId = ctx.byId
   const open = (id: string) => navigate(`/giao-viec?viec=${id}`)
-  const roots = tasks
-  const unitOf = (t: Task) => personById.get(t.ownerId)?.unitId
 
   // Thẻ dẫn tới danh sách đã lọc (việc nhỏ khớp mở sẵn thành dòng), nên đếm mọi việc khớp, kể cả việc nhỏ.
   const count = (f: Partial<Filters>) => tasks.filter((t) => matchesFilters(t, { ...none, ...f }, '', ctx)).length
@@ -86,11 +86,12 @@ export function HomePage() {
   let cards: Card[]
   // R-144: với Trưởng phòng và Lãnh đạo, "Chờ tôi duyệt" gộp việc và đơn từ; số trên thẻ bằng số dòng của khối gộp (thẻ cuộn tới khối).
   const pendingTasks = tasks.filter((t) => t.status === 'CHO_DUYET' && t.approverId === ME)
+  const pendingAccept = tasks.filter((t) => isPendingAcceptance(t, taskDocs) && (t.approverId ?? t.assignerId) === ME)
   const pendingLeaves = leaveRequests.filter((r) => isApproverOf(r, ME))
   const approvalCard: Card = {
     key: 'cho-duyet',
     label: 'Chờ tôi duyệt',
-    count: pendingTasks.length + pendingLeaves.length,
+    count: pendingTasks.length + pendingAccept.length + pendingLeaves.length,
     onClick: () => document.querySelector('[data-home-block="cho-duyet"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   }
   if (isLeader(role)) {
@@ -98,18 +99,18 @@ export function HomePage() {
       approvalCard,
       cardOf('qua-han', 'Quá hạn toàn công ty', { flags: ['overdue'] }),
       cardOf('bi-chan', 'Điểm nghẽn', { flags: ['blocked'] }),
-      cardOf('cho-nghiem-thu', 'Kết quả chờ nghiệm thu', { accept: true }),
+      cardOf('toi-giao', 'Việc tôi giao', { scope: 'assigned', statuses: OPEN }),
     ]
   } else if (role === 'TRUONG_PHONG') {
     cards = [
       approvalCard,
       cardOf('qua-han', 'Quá hạn của phòng', { scope: 'unit', flags: ['overdue'] }),
       cardOf('bi-chan', 'Điểm nghẽn trong phòng', { scope: 'unit', flags: ['blocked'] }),
-      cardOf('viec-cua-toi', 'Việc của tôi', { scope: 'own', statuses: OPEN }),
+      cardOf('viec-cua-toi', 'Việc của tôi', { scope: 'own', statuses: TODO }),
     ]
   } else {
     cards = [
-      cardOf('viec-cua-toi', 'Việc của tôi đang mở', { scope: 'own', statuses: OPEN }),
+      cardOf('viec-cua-toi', 'Việc cần làm', { scope: 'own', statuses: TODO }),
       cardOf('qua-han', 'Quá hạn', { scope: 'own', flags: ['overdue'] }),
       cardOf('dang-cho', 'Đang chờ người khác', { scope: 'own', flags: ['blocked'] }),
       { key: 'nhac', label: 'Nhắc tôi chưa đọc', count: unreadMentions, onClick: () => window.dispatchEvent(new Event(OPEN_BELL_EVENT)) },
@@ -117,38 +118,62 @@ export function HomePage() {
   }
 
   // ----- dữ liệu dùng chung cho các khối -----
-  const bottlenecksOf = (filter: (t: Task) => boolean) =>
-    tasks
-      .filter(filter)
-      .map((t) => {
-        const imp = impactOf(t.id, dependencies, byId)
-        return { t, imp, wait: Math.max(0, ...imp.deps.map((d) => daysSince(d.since))) }
-      })
-      .filter((x) => x.imp.count > 0)
-      .sort((a, b) => b.imp.count - a.imp.count || b.wait - a.wait || a.t.id.localeCompare(b.t.id))
-      .slice(0, 5)
+  /** Việc đang làm nghẽn việc khác: số việc bị nghẽn, số ngày chờ lâu nhất. */
+  const impact = (t: Task) => {
+    const imp = impactOf(t.id, dependencies, byId)
+    return { n: imp.count, days: Math.max(0, ...imp.deps.map((d) => daysSince(d.since))) }
+  }
+  const lateDays = (t: Task) => dayNumber(DEMO_NOW) - dayNumber(t.due)
+  const isSoon = (t: Task) => TODO.includes(t.status) && !!t.due && !isOverdue(t) && dayNumber(t.due) - dayNumber(DEMO_NOW) <= SOON_DAYS
+  const lateText = (t: Task) => (isOverdue(t) ? (lateDays(t) > 0 ? `trễ ${lateDays(t)} ngày` : 'trễ hôm nay') : '')
+  /** YK-087: lý do một việc cần để mắt, ngắn nhất có thể. */
+  const reasonOf = (t: Task): ReactNode => {
+    const im = impact(t)
+    const by = blockedByOf(t.id, dependencies, byId).map((d) => d.blockerId)
+    const left = t.due ? dayNumber(t.due) - dayNumber(DEMO_NOW) : 0
+    const rest = [
+      im.n > 0 ? `nghẽn ${im.n} việc · ${im.days} ngày` : '',
+      by.length > 0 ? `chờ ${by.join(', ')}` : '',
+      isStuck(t) ? `chờ bên ngoài ${daysSince(t.stuck!.since)} ngày` : '',
+      isSoon(t) && im.n === 0 && by.length === 0 ? (left <= 0 ? 'hạn hôm nay' : `còn ${left} ngày`) : '',
+    ].filter(Boolean)
+    return (
+      <>
+        {isOverdue(t) && <span className="font-semibold text-red-700">{lateText(t)}</span>}
+        {isOverdue(t) && rest.length > 0 && ' · '}
+        {rest.join(' · ')}
+      </>
+    )
+  }
+  const weight = (t: Task) => (isOverdue(t) ? 100 + lateDays(t) : 0) + (impact(t).n > 0 ? 60 + impact(t).n : 0) + (taskFlags(t, ctx).blocked ? 30 : 0)
+  const byWeight = (a: Task, b: Task) => weight(b) - weight(a) || compareDue(a, b) || a.id.localeCompare(b.id)
 
   const mineOpen = tasks.filter((t) => (t.ownerId === ME || t.coOwnerIds?.includes(ME)) && !isClosed(t.status)).sort((a, b) => compareDue(a, b) || a.id.localeCompare(b.id))
 
-  const activity = useMemo(() => {
-    const related = new Set(tasks.filter((t) => relatedIdsOf(t).includes(ME)).map((t) => t.id))
-    const fromMsgs = messages
-      .filter((m) => m.taskId && !m.recalled && related.has(m.taskId))
-      .map((m) => ({ id: m.id, taskId: m.taskId!, at: m.at, actorId: m.authorId, text: `đã nhắn trong ${m.taskId} · ${byId.get(m.taskId!)?.name ?? ''}: “${firstLine(m.text)}”` }))
-    const fromStatus = baselineNotifications.map((n) => ({ id: n.id, taskId: n.taskId!, at: n.at, actorId: n.actorId, text: n.text }))
-    return [...fromMsgs, ...fromStatus].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 6)
-  }, [tasks, messages, byId])
-
-  const taskBtn = (t: Task, attr: string, tail: ReactNode) => (
-    <button type="button" {...{ [attr]: t.id }} onClick={() => open(t.id)} title={t.name} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
-      <strong className="shrink-0">{t.id}</strong> <span className="min-w-0 flex-1 truncate">{t.name}</span> <span className="max-w-[60%] shrink-0 truncate text-xs">{tail}</span>
-    </button>
+  const taskRow = (t: Task, tail: ReactNode) => (
+    <li key={t.id}>
+      <button type="button" data-home-task={t.id} onClick={() => open(t.id)} title={t.name} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
+        <strong className="shrink-0">{t.id}</strong> <span className="min-w-0 flex-1 truncate">{t.name}</span>
+        <span className="shrink-0 text-xs"><PersonName id={t.ownerId} variant="inline" interactive={false} /></span>
+        <span className="shrink-0 text-xs text-slate-600">{tail}</span>
+      </button>
+    </li>
+  )
+  const watchBlock = (id: string, title: string, list: Task[], limit: number, emptyText: string) => (
+    <Block id={id} title={`${title} (${list.length})`}>
+      <ul className="space-y-1">
+        {list.slice(0, limit).map((t) => taskRow(t, reasonOf(t)))}
+        {list.length > limit && <li className="px-2 text-xs text-slate-500">Còn {list.length - limit} việc</li>}
+        {list.length === 0 && <li>{empty(emptyText)}</li>}
+      </ul>
+    </Block>
   )
 
   const approvalRows = [
-    ...pendingTasks.map((t) => ({ kind: 'task' as const, id: t.id, at: t.startDate, task: t })),
-    ...pendingLeaves.map((r) => ({ kind: 'leave' as const, id: r.id, at: r.createdAt, req: r })),
-  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id))
+    ...[...pendingTasks].sort(compareDue).map((t) => ({ kind: 'task' as const, id: t.id, task: t, tag: 'Việc' })),
+    ...pendingAccept.map((t) => ({ kind: 'task' as const, id: t.id, task: t, tag: 'Nghiệm thu' })),
+    ...[...pendingLeaves].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map((r) => ({ kind: 'leave' as const, id: r.id, req: r })),
+  ]
   const approvalsBlock = (
     <section aria-label="Chờ tôi duyệt" data-home-block="cho-duyet" className={box}>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -163,10 +188,10 @@ export function HomePage() {
           row.kind === 'task' ? (
             <li key={row.id} data-approval-row="task">
               <button type="button" data-approval={row.id} onClick={() => open(row.id)} title={row.task.name} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
-                <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-800">Việc</span>
+                <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-800">{row.tag}</span>
                 <strong className="shrink-0">{row.id}</strong> <span className="min-w-0 flex-1 truncate">{row.task.name}</span>
                 <span className="shrink-0 text-xs"><PersonName id={row.task.ownerId} variant="inline" interactive={false} /></span>
-                <span className="shrink-0 text-xs text-slate-500">từ {formatDate(row.task.startDate).slice(0, 5)}</span>
+                {row.tag === 'Việc' && row.task.due && <span className={`shrink-0 text-xs ${isOverdue(row.task) ? 'font-semibold text-red-700' : 'text-slate-500'}`}>hạn {formatDate(row.task.due).slice(0, 5)}</span>}
               </button>
             </li>
           ) : (
@@ -184,27 +209,12 @@ export function HomePage() {
     </section>
   )
 
-  const bottleneckList = (items: ReturnType<typeof bottlenecksOf>, emptyText: string) => (
-    <ol data-bottlenecks className="space-y-1">
-      {items.map(({ t, imp, wait }) => (
-        <li key={t.id}>
-          <button type="button" data-bottleneck={t.id} onClick={() => open(t.id)} title={`${t.name} · gây nghẽn ${imp.count} việc của ${imp.people} người · chờ lâu nhất ${wait} ngày`} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
-            <strong className="shrink-0">{t.id}</strong> <span className="min-w-0 flex-1 truncate">{t.name}</span>
-            <span className="shrink-0 text-xs"><PersonName id={t.ownerId} variant="inline" interactive={false} /></span>
-            <span className="shrink-0 text-xs text-slate-600">nghẽn {imp.count} việc · {wait} ngày</span>
-          </button>
-        </li>
-      ))}
-      {items.length === 0 && <li className="text-sm text-slate-500">{emptyText}</li>}
-    </ol>
-  )
-
   const mineBlock = (title: string, limit: number, grouped: boolean) => {
-    const rows = mineOpen.slice(0, limit)
+    const rows = mineOpen.filter((t) => TODO.includes(t.status)).slice(0, limit)
     const heads: string[] = []
     return (
       <Block id="viec-cua-toi" title={title} more={{ to: '/giao-viec?loc=scope:own', label: 'Xem tất cả' }}>
-        {rows.length === 0 && empty('Bạn không có việc đang mở.')}
+        {rows.length === 0 && empty('Bạn không có việc cần làm.')}
         <ul className="divide-y divide-slate-100">
           {rows.map((t) => {
             const p = progressOf(t, tasks)
@@ -230,135 +240,102 @@ export function HomePage() {
     )
   }
 
-  const activityBlock = (
-    <Block id="hoat-dong" title="Hoạt động gần đây">
-      <ul className="space-y-1.5">
-        {activity.map((a) => (
-          <li key={a.id}>
-            <button type="button" onClick={() => open(a.taskId)} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
-              <span className="mr-2 text-xs text-slate-400">{formatShortDateTime(a.at)}</span>
-              {a.actorId && <PersonName id={a.actorId} variant="inline" interactive={false} />} {a.text}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Block>
-  )
-
-  const bar = (n: number, max: number, tone: string) => (
-    <span className="relative h-2 flex-1 rounded-full bg-slate-100">
-      <span className={`absolute inset-y-0 left-0 rounded-full ${tone}`} style={{ width: `${max ? (n / max) * 100 : 0}%` }} />
-    </span>
-  )
-
-  let blocks: ReactNode
+  let left: ReactNode
+  let right: ReactNode
   if (isLeader(role)) {
     const rows = units
       .map((u) => {
-        const mine = roots.filter((t) => taskUnit(t) === u.id && !isClosed(t.status))
-        return { u, open: mine.length, overdue: mine.filter(isOverdue).length, blocked: mine.filter((t) => taskFlags(t, ctx).blocked).length }
+        const mine = tasks.filter((t) => taskUnit(t) === u.id && !isClosed(t.status))
+        const overdue = mine.filter(isOverdue).length
+        const blocked = mine.filter((t) => taskFlags(t, ctx).blocked).length
+        return { u, open: mine.length, overdue, blocked, amber: mine.filter((t) => !isOverdue(t) && taskFlags(t, ctx).blocked).length }
       })
       .filter((r) => r.open > 0)
+      .sort((a, b) => b.overdue - a.overdue || b.blocked - a.blocked || b.open - a.open)
     const max = Math.max(1, ...rows.map((r) => r.open))
-    const accept = roots.filter((t) => isPendingAcceptance(t, taskDocs))
-    const risky = projects
-      .map((p) => {
-        const mine = roots.filter((t) => t.projectId === p.id && !isClosed(t.status))
-        return { p, first: mine.find((t) => isOverdue(t) || taskFlags(t, ctx).blocked), overdue: mine.filter(isOverdue).length, blocked: mine.filter((t) => taskFlags(t, ctx).blocked).length }
-      })
-      .filter((r) => r.overdue + r.blocked > 0)
-    blocks = (
+    const act = tasks.filter((t) => !isClosed(t.status) && (isOverdue(t) || isStuck(t) || impact(t).n > 0)).sort(byWeight)
+    const given = tasks.filter((t) => t.assignerId === ME && t.ownerId !== ME && !isClosed(t.status)).sort(byWeight)
+    left = (
       <>
         {approvalsBlock}
-        <Block id="diem-nghen" title="Điểm gây nghẽn toàn công ty">{bottleneckList(bottlenecksOf(() => true), 'Không có việc nào đang chặn việc khác.')}</Block>
-        <Block id="tien-do-phong" title="Tiến độ theo phòng">
-          <ul className="space-y-2">
-            {rows.map(({ u, open: o, overdue, blocked }) => (
+        {watchBlock('can-can-thiep', 'Cần can thiệp', act, 6, 'Không có việc nào trễ hạn hay gây nghẽn.')}
+      </>
+    )
+    right = (
+      <>
+        <Block id="toi-giao" title={`Việc tôi giao (${given.length})`} more={{ to: '/giao-viec?loc=scope:assigned', label: 'Xem tất cả' }}>
+          <ul className="space-y-1">
+            {given.slice(0, 5).map((t) => taskRow(t, isOverdue(t) ? reasonOf(t) : t.due ? `hạn ${formatDate(t.due).slice(0, 5)}` : 'chưa có hạn'))}
+            {given.length === 0 && <li>{empty('Bạn chưa giao việc nào đang mở.')}</li>}
+          </ul>
+        </Block>
+        <Block id="tien-do-phong" title="Tình hình các phòng">
+          <ul className="space-y-1">
+            {rows.map(({ u, open: o, overdue, blocked, amber }) => (
               <li key={u.id}>
                 <Link to={`/giao-viec?loc=unit:${u.id}`} data-unit-row={u.id} className="block rounded px-2 py-1 hover:bg-slate-50">
-                  <span className="flex items-center justify-between gap-2 text-sm"><span className="font-medium">{unitById.get(u.id)?.name}</span><span className="shrink-0 text-xs text-slate-500">Đang mở {o} · Quá hạn {overdue} · Nghẽn {blocked}</span></span>
-                  <span className="mt-1 flex items-center gap-2">
-                    {bar(o, max, 'bg-blue-400')}
-                    {bar(overdue, max, 'bg-red-500')}
-                    {bar(blocked, max, 'bg-amber-500')}
+                  <span className="flex items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0 truncate font-medium">{unitById.get(u.id)?.name}</span>
+                    <span className="shrink-0 text-xs text-slate-600">{o} việc{overdue > 0 && <span className="font-semibold text-red-700"> · {overdue} quá hạn</span>}{blocked > 0 && ` · ${blocked} nghẽn`}</span>
+                  </span>
+                  <span className="mt-1 flex h-2 overflow-hidden rounded-full bg-slate-100">
+                    <span className="bg-red-500" style={{ width: `${(overdue / max) * 100}%` }} />
+                    <span className="bg-amber-400" style={{ width: `${(amber / max) * 100}%` }} />
+                    <span className="bg-blue-400" style={{ width: `${((o - overdue - amber) / max) * 100}%` }} />
                   </span>
                 </Link>
               </li>
             ))}
-          </ul>
-          <p className="mt-2 text-xs text-slate-500">Mỗi dòng: thanh xanh = đang mở, đỏ = quá hạn, vàng = điểm nghẽn.</p>
-        </Block>
-        <Block id="cho-nghiem-thu" title="Kết quả chờ nghiệm thu" more={{ to: '/giao-viec?loc=acc:cho', label: 'Xem tất cả' }}>
-          <ul className="space-y-1">
-            {accept.map((t) => {
-              const td = taskDocs.find((x) => x.taskId === t.id && x.role === 'KET_QUA')
-              return <li key={t.id}>{taskBtn(t, 'data-accept', <>Kết quả: {docs.find((d) => d.id === td?.docId)?.name ?? '—'}</>)}</li>
-            })}
-            {accept.length === 0 && empty('Không có kết quả nào đang chờ nghiệm thu.')}
-          </ul>
-        </Block>
-        <Block id="du-an-rui-ro" title="Dự án có rủi ro">
-          <ul className="space-y-1">
-            {risky.map(({ p, first, overdue, blocked }) => (
-              <li key={p.id}>
-                <button type="button" data-risk={p.id} onClick={() => first && open(first.id)} className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
-                  <strong>{p.code}</strong> · {projectById.get(p.id)?.name} · {overdue} quá hạn · {blocked} nghẽn
-                </button>
-              </li>
-            ))}
-            {risky.length === 0 && empty('Không có dự án nào có việc quá hạn hoặc nghẽn.')}
           </ul>
         </Block>
       </>
     )
   } else if (role === 'TRUONG_PHONG') {
-    const unitTasks = roots.filter((t) => unitOf(t) === myUnit)
-    const attention = unitTasks.filter((t) => !isClosed(t.status) && (isOverdue(t) || taskFlags(t, ctx).blocked)).sort(compareDue)
-    const members = [...new Set(unitTasks.map((t) => t.ownerId))]
-      .map((id) => {
-        const mine = unitTasks.filter((t) => t.ownerId === id && !isClosed(t.status))
-        return { id, open: mine.length, overdue: mine.filter(isOverdue).length }
+    const inUnit = (t: Task | undefined) => !!t && personById.get(t.ownerId)?.unitId === myUnit
+    // Việc của phòng trễ, nghẽn, sắp đến hạn; thêm việc phòng khác đang làm nghẽn việc của phòng.
+    const watch = tasks
+      .filter((t) => !isClosed(t.status) && (inUnit(t) ? isOverdue(t) || isSoon(t) || taskFlags(t, ctx).blocked || impact(t).n > 0 : impactOf(t.id, dependencies, byId).deps.some((d) => inUnit(byId.get(d.waitingId)))))
+      .sort(byWeight)
+    const members = people
+      .filter((p) => p.unitId === myUnit)
+      .map((p) => {
+        const mine = tasks.filter((t) => t.ownerId === p.id && !isClosed(t.status))
+        return { id: p.id, open: mine.length, overdue: mine.filter(isOverdue).length }
       })
-      .filter((m) => m.open > 0)
       .sort((a, b) => b.open - a.open || a.id.localeCompare(b.id))
     const max = Math.max(1, ...members.map((m) => m.open))
-    blocks = (
+    left = (
       <>
         {approvalsBlock}
-        <Block id="phong-qua-han" title="Việc của phòng quá hạn / nghẽn" more={{ to: '/giao-viec?loc=scope:unit', label: 'Xem tất cả' }}>
-          <ul className="space-y-1">
-            {attention.slice(0, 6).map((t) => (
-              <li key={t.id}>
-                {taskBtn(t, 'data-attention', <><PersonName id={t.ownerId} variant="inline" interactive={false} /> · {[isOverdue(t) ? 'quá hạn' : '', taskFlags(t, ctx).blocked ? 'nghẽn' : ''].filter(Boolean).join(' + ')}</>)}
-              </li>
-            ))}
-            {attention.length === 0 && empty('Phòng không có việc quá hạn hoặc nghẽn.')}
-          </ul>
-        </Block>
+        {watchBlock('can-xu-ly', 'Cần xử lý trong phòng', watch, 7, `Phòng không có việc trễ, nghẽn hay đến hạn trong ${SOON_DAYS} ngày.`)}
+      </>
+    )
+    right = (
+      <>
         <Block id="khoi-luong" title="Khối lượng theo người">
-          <ul className="space-y-1.5">
-            {members.map((m) => (
-              <li key={m.id}>
-                <Link to={`/giao-viec?loc=owner:${m.id}`} data-workload={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-2 py-1 hover:bg-slate-50 md:flex-nowrap">
-                  <span className="flex w-full min-w-0 items-center gap-1.5 text-sm md:w-80 md:shrink-0 lg:w-56">
-                    <PersonName id={m.id} variant="inline" interactive={false} className="min-w-0 shrink" />
-                    {(() => {
-                      // Hiện mọi kỳ nghỉ sắp tới như PeoplePicker; không cắt chữ, chi tiết mã đơn ở tooltip.
-                      const lv = upcomingLeaves(leaveRequests, m.id, dayNumber(DEMO_NOW))
-                      return lv.length ? <span data-on-leave={m.id} title={`${lv.map((x) => x.id).join(', ')} · đơn nghỉ đã duyệt`} className="shrink-0 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">{leaveBadgeLabel(lv)}</span> : null
-                    })()}
-                  </span>
-                  <span className="relative h-2.5 min-w-[6rem] flex-1 rounded-full bg-slate-100">
-                    <span className="absolute inset-y-0 left-0 rounded-full bg-blue-400" style={{ width: `${(m.open / max) * 100}%` }} />
-                    <span className="absolute inset-y-0 left-0 rounded-full bg-red-500" style={{ width: `${(m.overdue / max) * 100}%` }} />
-                  </span>
-                  <span className="w-28 shrink-0 text-right text-xs text-slate-600">Mở {m.open} · Quá hạn {m.overdue}</span>
-                </Link>
-              </li>
-            ))}
+          <ul>
+            {members.map((m) => {
+              const lv = upcomingLeaves(leaveRequests, m.id, dayNumber(DEMO_NOW))
+              return (
+                <li key={m.id}>
+                  <Link to={`/giao-viec?loc=owner:${m.id}`} data-workload={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-2 py-1 hover:bg-slate-50 md:flex-nowrap">
+                    <span className="flex w-full min-w-0 items-center gap-1.5 text-sm md:w-80 md:shrink-0 lg:w-56">
+                      <PersonName id={m.id} variant="inline" interactive={false} className="min-w-0 shrink" />
+                      {lv.length > 0 && <span data-on-leave={m.id} title={`${lv.map((x) => x.id).join(', ')} · đơn nghỉ đã duyệt`} className="shrink-0 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">{leaveBadgeLabel(lv)}</span>}
+                    </span>
+                    <span className="relative h-2.5 min-w-[6rem] flex-1 rounded-full bg-slate-100">
+                      <span className="absolute inset-y-0 left-0 rounded-full bg-blue-400" style={{ width: `${(m.open / max) * 100}%` }} />
+                      <span className="absolute inset-y-0 left-0 rounded-full bg-red-500" style={{ width: `${(m.overdue / max) * 100}%` }} />
+                    </span>
+                    <span className="w-32 shrink-0 text-right text-xs text-slate-600">
+                      {m.open === 0 ? 'Chưa có việc' : <>{m.open} việc{m.overdue > 0 && <span className="font-semibold text-red-700"> · {m.overdue} quá hạn</span>}</>}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         </Block>
-        <Block id="diem-nghen" title="Điểm gây nghẽn trong phòng">{bottleneckList(bottlenecksOf((t) => unitOf(t) === myUnit || impactOf(t.id, dependencies, byId).deps.some((d) => unitOf(byId.get(d.waitingId)!) === myUnit)), 'Phòng không có việc nào đang chặn việc khác.')}</Block>
         {mineBlock('Việc của tôi', 5, false)}
       </>
     )
@@ -369,14 +346,62 @@ export function HomePage() {
         .filter((x) => x.waiting && x.waiting.ownerId !== ME),
     )
     const iWait = mineOpen.flatMap((t) => blockedByOf(t.id, dependencies, byId).map((d) => ({ d, waiting: t, blocker: byId.get(d.blockerId)! })).filter((x) => x.blocker))
-    blocks = (
+    const submitted = mineOpen.filter((t) => t.status === 'CHO_DUYET')
+    const myLeaves = leaveRequests.filter((r) => r.senderId === ME && r.status === 'CHO_DUYET')
+    const waitNone = iWait.length + submitted.length + myLeaves.length === 0 && !mineOpen.some(isStuck)
+    // Tệp bị yêu cầu sửa: chưa có bản mới hơn trong việc.
+    const fixDoc = (t: Task) =>
+      taskDocs.find((td) => {
+        if (td.taskId !== t.id || td.review?.result !== 'CAN_SUA') return false
+        const doc = docs.find((d) => d.id === td.docId)
+        return !!doc && !taskDocs.some((x) => x.taskId === t.id && docs.some((d) => d.id === x.docId && d.seriesId === doc.seriesId && d.version > doc.version))
+      })
+    const news = mineOpen
+      .filter((t) => TODO.includes(t.status))
+      .flatMap((t) => {
+        const fix = fixDoc(t)
+        if (t.returned || fix) return [{ t, tag: 'Cần sửa', by: t.returned?.by ?? fix!.review!.by, note: t.returned?.note || fix?.review?.note || '' }]
+        return t.status === 'MOI' && t.assignerId !== ME && !t.viewedBy.some((v) => v.personId === ME) ? [{ t, tag: 'Mới giao', by: t.assignerId, note: '' }] : []
+      })
+      .sort((a, b) => a.tag.localeCompare(b.tag) || compareDue(a.t, b.t))
+    const line = 'w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50'
+    left = mineBlock('Việc của tôi theo hạn', 8, true)
+    right = (
       <>
-        {mineBlock('Việc của tôi theo hạn', 6, true)}
+        <Block id="moi-giao" title="Mới giao, cần sửa">
+          <ul className="space-y-1">
+            {news.map(({ t, tag, by, note }) => (
+              <li key={t.id}>
+                <button type="button" data-news={t.id} onClick={() => open(t.id)} title={t.name} className={line}>
+                  <span className="flex items-center gap-1.5">
+                    <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${tag === 'Cần sửa' ? 'bg-amber-100 text-amber-900' : 'bg-indigo-100 text-indigo-800'}`}>{tag}</span>
+                    <strong className="shrink-0">{t.id}</strong> <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                    <span className="shrink-0 text-xs"><PersonName id={by} variant="inline" interactive={false} /></span>
+                  </span>
+                  {note && <span className="mt-0.5 block truncate text-xs text-slate-600">{note}</span>}
+                </button>
+              </li>
+            ))}
+            {news.length === 0 && <li>{empty('Không có việc mới giao hay cần sửa.')}</li>}
+          </ul>
+        </Block>
+        <Block id="nhac-toi" title="Nhắc tôi">
+          <ul className="space-y-1">
+            {notifs.slice(0, 4).map((n) => (
+              <li key={n.id}>
+                <button type="button" data-reminder={n.id} onClick={() => (n.taskId ? navigate(`/giao-viec?viec=${n.taskId}&tab=trao-doi`) : navigate(`/nhan-tin?hoi-thoai=${n.convId}`))} className={line}>
+                  {n.actorId && <PersonName id={n.actorId} variant="inline" interactive={false} />} {n.text} <span className="text-xs text-slate-400">· {formatShortDateTime(n.at)}</span>
+                </button>
+              </li>
+            ))}
+            {notifs.length === 0 && empty('Không có nhắc nào chưa đọc.')}
+          </ul>
+        </Block>
         <Block id="ai-cho-toi" title="Ai đang chờ tôi">
           <ul className="space-y-1">
             {waitingOnMe.map(({ d, blocker, waiting }) => (
               <li key={d.id}>
-                <button type="button" data-waiting-on-me={waiting.id} onClick={() => open(blocker.id)} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
+                <button type="button" data-waiting-on-me={waiting.id} onClick={() => open(blocker.id)} className={line}>
                   <PersonName id={waiting.ownerId} variant="inline" interactive={false} /> đang chờ bạn {daysSince(d.since)} ngày · <strong>{waiting.id}</strong> chờ <strong>{blocker.id}</strong>
                 </button>
               </li>
@@ -386,36 +411,37 @@ export function HomePage() {
         </Block>
         <Block id="toi-cho-ai" title="Tôi đang chờ ai">
           <ul className="space-y-1">
+            {submitted.map((t) => (
+              <li key={t.id}>
+                <button type="button" data-i-submitted={t.id} onClick={() => open(t.id)} title={t.name} className={line}>
+                  <strong>{t.id}</strong> chờ <PersonName id={t.approverId ?? t.assignerId} variant="inline" interactive={false} /> duyệt
+                </button>
+              </li>
+            ))}
+            {myLeaves.map((r) => (
+              <li key={r.id}>
+                <button type="button" data-i-leave={r.id} onClick={() => navigate(`/don-tu?don=${r.id}`)} className={line}>
+                  {TYPE_LABELS[r.type]} chờ <PersonName id={r.approverId ?? ''} variant="inline" interactive={false} /> duyệt
+                </button>
+              </li>
+            ))}
             {iWait.map(({ d, waiting, blocker }) => (
               <li key={d.id}>
-                <button type="button" data-i-wait={blocker.id} onClick={() => open(waiting.id)} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
+                <button type="button" data-i-wait={blocker.id} onClick={() => open(waiting.id)} className={line}>
                   <strong>{waiting.id}</strong> chờ <strong>{blocker.id}</strong> của <PersonName id={blocker.ownerId} variant="inline" interactive={false} /> · {daysSince(d.since)} ngày
                 </button>
               </li>
             ))}
             {mineOpen.filter(isStuck).map((t) => (
               <li key={t.id}>
-                <button type="button" data-i-stuck={t.id} onClick={() => open(t.id)} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
+                <button type="button" data-i-stuck={t.id} onClick={() => open(t.id)} className={line}>
                   <strong>{t.id}</strong> chờ: {t.stuck!.note} · {daysSince(t.stuck!.since)} ngày
                 </button>
               </li>
             ))}
-            {iWait.length === 0 && !mineOpen.some(isStuck) && empty('Bạn không phải chờ ai.')}
+            {waitNone && empty('Bạn không phải chờ ai.')}
           </ul>
         </Block>
-        <Block id="nhac-toi" title="Nhắc tôi">
-          <ul className="space-y-1">
-            {notifs.slice(0, 5).map((n) => (
-              <li key={n.id}>
-                <button type="button" data-reminder={n.id} onClick={() => (n.taskId ? navigate(`/giao-viec?viec=${n.taskId}&tab=trao-doi`) : navigate(`/nhan-tin?hoi-thoai=${n.convId}`))} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
-                  {n.actorId && <PersonName id={n.actorId} variant="inline" interactive={false} />} {n.text} <span className="text-xs text-slate-400">· {formatShortDateTime(n.at)}</span>
-                </button>
-              </li>
-            ))}
-            {notifs.length === 0 && empty('Không có nhắc nào chưa đọc.')}
-          </ul>
-        </Block>
-        {activityBlock}
       </>
     )
   }
@@ -445,7 +471,10 @@ export function HomePage() {
             })}
           </section>
         </div>
-        <div className="gap-3 lg:columns-2 [&>section]:mb-3 [&>section]:break-inside-avoid">{blocks}</div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="min-w-0 space-y-3">{left}</div>
+          <div className="min-w-0 space-y-3">{right}</div>
+        </div>
       </div>
     </div>
   )

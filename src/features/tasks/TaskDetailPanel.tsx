@@ -1,7 +1,7 @@
 import { PickParentDialog, useReparent } from './components/ParentDialogs'
 import { ArrowLeft, CheckCircle2, Maximize2, Minimize2, Pencil, Plus, Undo2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ME } from '../../mock/demoToday'
+import { DEMO_NOW, ME } from '../../mock/demoToday'
 import { projectById } from '../../mock/directory'
 import { units } from '../../mock/units'
 import { useDispatch, useLookups, useStore } from '../../mock/store'
@@ -49,7 +49,7 @@ function ApproveBlock({ task }: { task: Task }) {
         <Button
           size="sm"
           onClick={() => {
-            dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { status: 'DANG_LAM' } })
+            dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { status: 'DANG_LAM', returned: { by: ME, at: DEMO_NOW, note: note.trim() } } })
             toast({ title: `Đã trả lại ${task.id}`, detail: note.trim() ? `Ghi chú: ${note.trim()}` : undefined })
             setNote('')
           }}

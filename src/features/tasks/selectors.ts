@@ -194,7 +194,8 @@ export function matchesFilters(t: Task, f: Filters, q: string, ctx: DataCtx): bo
 
 export function pinnedCounts(ctx: DataCtx) {
   return {
-    overdue: ctx.tasks.filter((t) => isOverdue(t)).length,
+    // YK-087: Chuyên viên chỉ đếm việc mình phụ trách, khớp với mục Quá hạn của vai này.
+    overdue: ctx.tasks.filter((t) => isOverdue(t) && (roleOf(ME) !== 'CHUYEN_VIEN' || matchesScope(t, 'own'))).length,
     approve: ctx.tasks.filter((t) => matchesScope(t, 'approve')).length,
     own: ctx.tasks.filter((t) => matchesScope(t, 'own')).length,
     unit: ctx.tasks.filter((t) => matchesScope(t, 'unit')).length,

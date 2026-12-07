@@ -7,6 +7,7 @@ import { baselineConversations, baselineConvMessages } from './conversations'
 import { baselineMessages } from './messages'
 import { baselineLeaveRequests, type LeaveRequest, type LeaveStatus } from './leaveRequests'
 import { personById } from './directory'
+import { sampleTasks } from './sampleTasks'
 import { baselineTasks } from './tasks'
 import type { Conversation, DocRole, Dependency, Doc, Message, MessageAttachment, Task, TaskDoc } from './types'
 import { DEFAULT_ME, DEMO_NOW, setMe } from './demoToday'
@@ -19,6 +20,8 @@ import { canRecall, fakeDocName, formatTaskId, messageAt } from '../features/tas
 import { persistUpload } from '../features/viewer/fileStore'
 
 export interface StoreState {
+  /** YK-087: phiên cũ chưa có việc mẫu thì thêm một lần. */
+  sampleTasksAdded?: boolean
   tasks: Task[]
   dependencies: Dependency[]
   taskDocs: TaskDoc[]
@@ -114,7 +117,8 @@ export function createInitialState(): StoreState {
   return {
     meId: DEFAULT_ME,
     unreadBy: baselineUnread(),
-    tasks: baselineTasks,
+    tasks: [...baselineTasks, ...sampleTasks],
+    sampleTasksAdded: true,
     dependencies: baselineDependencies,
     taskDocs: migrateTaskDocs([...baselineTaskDocs, ...SAMPLE_TASK_DOCS]),
     docs: [...baselineDocs, ...SAMPLE_DOCS],
@@ -245,7 +249,9 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
       return { ...state, tasks: [...state.tasks, action.task], nextTaskNum: state.nextTaskNum + 1 }
     case 'UPDATE_TASK': {
       const before = state.tasks.find((t) => t.id === action.id)
-      const next = { ...state, tasks: state.tasks.map((t) => (t.id === action.id ? { ...t, ...action.patch } : t)) }
+      // YK-087: đổi trạng thái thì hết nhãn Cần sửa, trừ khi chính lần đổi này là trả lại.
+      const patch = before && action.patch.status && action.patch.status !== before.status ? { returned: undefined, ...action.patch } : action.patch
+      const next = { ...state, tasks: state.tasks.map((t) => (t.id === action.id ? { ...t, ...patch } : t)) }
       if (!before) return next
       return settleRepeat(next, before)
     }
@@ -533,6 +539,8 @@ function readSavedState(): StoreState | null {
       st.docs = [...st.docs, ...missing]
       st.taskDocs = [...st.taskDocs, ...SAMPLE_TASK_DOCS.filter((td) => missing.some((d) => d.id === td.docId) && st.tasks.some((t) => t.id === td.taskId))]
     }
+    // YK-087: như trên, cho việc mẫu của vai lãnh đạo và chuyên viên.
+    if (!parsed.state.sampleTasksAdded) st.tasks = [...st.tasks, ...sampleTasks.filter((x) => !st.tasks.some((t) => t.id === x.id))]
     const known = new Set(st.messages.map((m) => m.id))
     st.messages = [...st.messages, ...sampleFileMessages.filter((m) => !known.has(m.id) && st.tasks.some((t) => t.id === m.taskId))]
     st.taskDocs = migrateTaskDocs(st.taskDocs)
