@@ -6,7 +6,7 @@ import { useDispatch, useStore } from '../../../mock/store'
 import { Button } from '../../../shared/ui/Button'
 import { draftFromPasted } from '../chatFiles'
 import { activeMention, firstLine, insertMention } from '../rules'
-import { docCandidates, mentionCandidates, type MentionCandidate } from '../selectors'
+import { canSeeTask, docCandidates, mentionCandidates, type MentionCandidate } from '../selectors'
 import type { ComposerDraft, DraftFile } from '../useComposerDraft'
 import { AttachMenu } from './AttachMenu'
 import { PersonName } from '../../people/PersonName'
@@ -30,7 +30,7 @@ export function MessageComposer({
   onSent: () => void
 }) {
   const dispatch = useDispatch()
-  const { nextMsgNum, docs, taskDocs } = useStore()
+  const { nextMsgNum, docs, taskDocs, tasks, conversations } = useStore()
   const { text, picked, files, replyTo, quote } = draft
   const [caret, setCaret] = useState(text.length)
   const setText = (v: string) => onDraft({ text: v })
@@ -43,14 +43,22 @@ export function MessageComposer({
   // Tên vừa chọn xong thì thôi gợi ý, để Enter gửi tin.
   const mention = active && picked.some((c) => active.query.startsWith(`${c.name} `)) ? null : active
   const query = mention?.query
+  const convId = 'convId' in target ? target.convId : undefined
+  // YK-077: ở Nhắn tin chỉ tag được tệp của việc mà mọi người trong hội thoại đều xem được.
+  const fileTasks = useMemo(() => {
+    if (taskId) return [taskId]
+    const members = conversations.find((c) => c.id === convId)?.memberIds
+    return members ? tasks.filter((t) => members.every((m) => canSeeTask(t, m))).map((t) => t.id) : []
+  }, [taskId, convId, conversations, tasks])
   const candidates = useMemo(() => {
     if (query === undefined) return []
     const persons = mentionCandidates(relatedIds, query)
-    const files = taskId ? docCandidates(docs, taskDocs, taskId, query) : []
+    const found = docCandidates(docs, taskDocs, fileTasks, query)
+    const files = taskId ? found : found.slice(0, query.trim() ? 20 : 5)
     // YK-062: chưa gõ chữ thì tệp của việc đứng sau người liên quan, trước "Mọi người".
     if (query.trim()) return [...persons, ...files]
     return [...persons.filter((c) => c.related), ...files, ...persons.filter((c) => !c.related)]
-  }, [relatedIds, query, taskId, docs, taskDocs])
+  }, [relatedIds, query, taskId, fileTasks, docs, taskDocs])
   const pickerOpen = candidates.length > 0
   // R-125: gửi được tệp không kèm chữ.
   const canSend = text.trim().length > 0 || files.length > 0
@@ -143,7 +151,7 @@ export function MessageComposer({
           </button>
         </div>
       )}
-      <AttachStrip files={files} onChange={(f) => onDraft({ files: f })} />
+      <AttachStrip taskId={taskId} files={files} onChange={(f) => onDraft({ files: f })} />
       <div className="relative flex items-end gap-2">
         {pickerOpen && <MentionPicker items={candidates} index={Math.min(index, candidates.length - 1)} onPick={pick} onHover={setIndex} />}
         <AttachMenu taskId={taskId} onFiles={addFiles} />
@@ -152,7 +160,7 @@ export function MessageComposer({
           value={text}
           rows={2}
           aria-label="Soạn tin nhắn"
-          placeholder={taskId ? 'Nhập tin nhắn, @ để nhắc tên hoặc tag tệp' : 'Nhập tin nhắn, @ để nhắc tên'}
+          placeholder="Nhập tin nhắn, @ để nhắc tên hoặc tag tệp"
           className="max-h-32 min-h-[44px] min-w-0 flex-1 resize-none rounded border border-slate-300 px-2 py-1.5 text-sm"
           onChange={(e) => {
             setText(e.target.value)

@@ -7,6 +7,7 @@
 
 /** YK-070: nội dung tệp .md mẫu, chỉ nạp khi mở. */
 const SAMPLE = 'sample:'
+const PUBLIC = 'public:'
 const samples = import.meta.glob<string>('../../mock/mdSamples/*.md', { query: '?raw', import: 'default' })
 
 const mem = new Map<string, File>()
@@ -72,6 +73,14 @@ export async function loadRealFile(item: { id: string; fileKey?: string }): Prom
     const name = item.fileKey.slice(SAMPLE.length)
     const text = await samples[`../../mock/mdSamples/${name}`]?.().catch(() => undefined)
     return text === undefined ? undefined : new File([text], name, { type: 'text/markdown' })
+  }
+  // YK-082: tệp mẫu đủ loại trong public/samples.
+  if (item.fileKey.startsWith(PUBLIC)) {
+    const name = item.fileKey.slice(PUBLIC.length)
+    const blob = await fetch(`${import.meta.env.BASE_URL}samples/${name}`)
+      .then((r) => (r.ok && !r.headers.get('content-type')?.startsWith('text/html') ? r.blob() : undefined))
+      .catch(() => undefined)
+    return blob && new File([blob], name, { type: blob.type })
   }
   const got = (await tx<File>('readonly', (s) => s.get(item.id))) ?? (await tx<File>('readonly', (s) => s.get(item.fileKey!)))
   if (got instanceof Blob) {

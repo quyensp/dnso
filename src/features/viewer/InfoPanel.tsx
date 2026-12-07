@@ -1,4 +1,6 @@
 import { X } from 'lucide-react'
+import { useState } from 'react'
+import { EditDocDialog } from '../docs/DocDialogs'
 import { unitById } from '../../mock/directory'
 import { useStore } from '../../mock/store'
 import type { Doc } from '../../mock/types'
@@ -24,6 +26,7 @@ export function InfoPanel({ doc, real, onPickVersion, onOpenUse, onClose }: { do
   const { docs, taskDocs, tasks, leaveRequests } = useStore()
   const versions = docs.filter((d) => d.seriesId === doc.seriesId).sort((a, b) => b.version - a.version)
   const uses = taskDocs.filter((td) => td.taskId && td.docId === doc.id)
+  const [editing, setEditing] = useState(false)
   const leaveId = /^(DT-\d{4}-\d{4})#/.exec(doc.id)?.[1]
   return (
     <div className="flex h-full min-h-0 flex-col bg-white text-sm text-slate-800">
@@ -42,9 +45,14 @@ export function InfoPanel({ doc, real, onPickVersion, onOpenUse, onClose }: { do
           <Row label="Người tải lên"><PersonName id={doc.uploaderId} variant="chip" size={20} /></Row>
           <Row label="Ngày tải lên">{isDraftItem(doc) ? 'Chưa lưu (đang soạn)' : formatDate(doc.uploadedAt)}</Row>
           <Row label="Đơn vị">{unitById.get(doc.unitId)?.name ?? doc.unitId}</Row>
-          <Row label="Nội dung">{real ? 'Tệp thật đã tải lên' : 'Tệp mẫu của bản demo'}</Row>
-          {doc.caption && <Row label="Chú thích">{doc.caption}</Row>}
+          <Row label="Nội dung">{real ? (/^(public|sample):/.test(doc.fileKey ?? '') ? 'Tệp mẫu có nội dung' : 'Tệp thật đã tải lên') : 'Tệp mẫu của bản demo'}</Row>
+          {docs.some((d) => d.id === doc.id) ? (
+            <Row label="Chú thích">{doc.caption} <button type="button" data-edit-caption onClick={() => setEditing(true)} className="font-medium text-indigo-700 hover:underline">{doc.caption ? 'Sửa' : 'Thêm'}</button></Row>
+          ) : (
+            doc.caption && <Row label="Chú thích">{doc.caption}</Row>
+          )}
         </dl>
+        {editing && <EditDocDialog doc={doc} onClose={() => setEditing(false)} />}
         {versions.length > 1 && (
           <section aria-label="Các phiên bản">
             <h3 className="mb-1 text-xs font-semibold uppercase text-slate-500">Phiên bản ({versions.length})</h3>
@@ -81,7 +89,7 @@ export function InfoPanel({ doc, real, onPickVersion, onOpenUse, onClose }: { do
                 <li key={u.taskId}>
                   <button type="button" data-use={u.taskId} onClick={() => onOpenUse(leave ? `/don-tu?don=${u.taskId}` : `/giao-viec?viec=${u.taskId}`)} className="w-full rounded-md px-2 py-1.5 text-left hover:bg-slate-50">
                     <span className="block truncate font-medium text-indigo-700">{u.taskId} · {task?.name ?? 'Đơn từ'}</span>
-                    <span className="text-xs text-slate-500">{leave ? 'Trao đổi của đơn' : ROLE_LABELS[u.role]}{u.primary ? ' · Output chính' : ''}</span>
+                    <span className="text-xs text-slate-500">{leave ? 'Trao đổi của đơn' : ROLE_LABELS[u.role]}</span>
                   </button>
                 </li>
               )

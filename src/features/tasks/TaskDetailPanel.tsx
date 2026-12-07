@@ -5,7 +5,7 @@ import { ME } from '../../mock/demoToday'
 import { projectById } from '../../mock/directory'
 import { units } from '../../mock/units'
 import { useDispatch, useLookups, useStore } from '../../mock/store'
-import type { DocRole, Task } from '../../mock/types'
+import type { Task } from '../../mock/types'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { Button } from '../../shared/ui/Button'
 import { PersonName } from '../people/PersonName'
@@ -24,6 +24,9 @@ import { relatedIdsOf, taskUnit } from './selectors'
 import { validateTaskName } from './rules'
 import { draftFromFile, dragHasFiles } from './chatFiles'
 import { ROLE_LABELS } from './labels'
+import { autoRole } from './docRules'
+import { takeDocPrefill } from '../docs/docPrefill'
+import { seriesFor, suggestForTask } from '../files/uploadPlan'
 import { useDrafts } from './useComposerDraft'
 import type { TaskUrlState } from './useTaskUrlState'
 
@@ -152,7 +155,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   const { taskById } = useLookups()
   const mobile = useIsMobile()
   const [expanded, setExpanded] = useState(false)
-  const { messages, tasks } = useStore()
+  const { messages, tasks, docs, taskDocs } = useStore()
   const drafts = useDrafts()
   const toast = useToast()
   /** R-127: đang kéo tệp qua panel (hiện vùng thả theo vai trò) và ảnh dán chờ xác nhận. */
@@ -172,10 +175,10 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
     bodyRef.current?.scrollTo({ top: 0 })
   }, [id])
 
-  const addFiles = (files: { name: string; sizeKb: number; fileKey?: string; originalName?: string }[], role: DocRole) => {
+  const addFiles = (files: { name: string; sizeKb: number; fileKey?: string; originalName?: string; seriesId?: string }[]) => {
     if (!task || files.length === 0) return
-    dispatch({ type: 'ADD_FILES_TO_TASK', taskId: task.id, role, files })
-    toast({ title: `Đã thêm ${files.length} tệp vào ${ROLE_LABELS[role]}` })
+    dispatch({ type: 'ADD_FILES_TO_TASK', taskId: task.id, files })
+    toast({ title: files.every((f) => f.seriesId) ? `Đã tải bản mới của ${files.length} tệp` : `Đã thêm ${files.length} tệp vào ${ROLE_LABELS[autoRole(task, ME)]}` })
   }
 
   // Toast không che nút Gửi của panel: nâng toast lên khi panel mở.
@@ -185,6 +188,16 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
       document.body.dataset.panel = ''
     }
   }, [])
+
+  // YK-077: "Gửi vào trao đổi" ở dòng tệp → ô soạn có sẵn @tệp.
+  useEffect(() => {
+    const docId = tab === 'chat' ? takeDocPrefill(id) : undefined
+    const d = docId ? docs.find((x) => x.id === docId) : undefined
+    if (!d) return
+    const cur = drafts.get(id)
+    drafts.patch(id, { text: `${cur.text}${cur.text && !/\s$/.test(cur.text) ? ' ' : ''}@${d.name} `, picked: [...cur.picked.filter((p) => p.id !== d.id), { id: d.id, name: d.name, title: d.caption, related: true, docKind: d.kind }] })
+    // eslint-disable-next-line
+  }, [tab, id])
 
   // R-105: mở panel một việc thì ghi P-01 đã xem.
   const exists = !!task
@@ -274,8 +287,9 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
       e.preventDefault()
       dragDepth.current = 0
       setFileDrag(false)
-      // R-127: thả ở chỗ khác trong panel → Chưa phân loại.
-      addFiles(Array.from(e.dataTransfer.files).map((f) => draftFromFile(f)).map((d) => ({ name: d.name, sizeKb: d.sizeKb, fileKey: d.key, originalName: d.originalName })), 'CHUA_PHAN_LOAI')
+      // YK-076: thả vào panel thì tự xếp nhóm; trùng tài liệu đã có thì thành bản mới.
+      const mine = docs.filter((x) => taskDocs.some((td) => td.taskId === id && td.docId === x.id))
+      addFiles(Array.from(e.dataTransfer.files).map((f) => draftFromFile(f)).map((d) => ({ name: suggestForTask(mine, d.originalName ?? d.name), sizeKb: d.sizeKb, fileKey: d.key, originalName: d.originalName, seriesId: seriesFor(mine, d.name)?.seriesId })))
     },
   }
 

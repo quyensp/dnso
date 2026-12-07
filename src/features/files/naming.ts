@@ -114,7 +114,53 @@ export function suggestFileName(original: string, opts: NamingOptions = {}): str
   if (words.length === 0) words = ['Tai', 'lieu']
   words = words.slice(0, 4)
   while (words.length > 2 && assemble(date, words, version, p.ext).length > NAME_MAX) words = words.slice(0, -1)
+  // YK-079: hai từ mà vẫn dài thì cắt bớt chữ, tên theo quy tắc luôn ≤ 32 ký tự.
+  const over = assemble(date, words, version, p.ext).length - NAME_MAX
+  if (over > 0) {
+    const body = words.join('_')
+    words = [body.slice(0, Math.max(1, body.length - over)).replace(/_+$/, '')]
+  }
   return assemble(date, words, version, p.ext)
+}
+
+/** YK-080: văn bản của cơ quan ngoài (có số hiệu) hoặc giữ tên gốc: tối đa 60 ký tự. */
+export const NAME_MAX_EXTERNAL = 60
+const LOAI = 'NQ|QD|ND|TT|KH|CV|TB|CT|HD|TTR|BC'
+
+/** Nhận văn bản ngoài theo số hiệu: "266-KH/TU", "NQ57", "1234_QD_UBND". */
+export function isExternalDoc(name: string): boolean {
+  const s = stripMarks(splitExt(name).base).toUpperCase()
+  return new RegExp(`(^|[\\s_.-])\\d{1,5}[\\s_./-]?(${LOAI})(?=$|[\\s_./-])`).test(s) || new RegExp(`(^|[\\s_.-])(${LOAI})[\\s_-]?(?!20\\d\\d)\\d{1,5}(?=$|[\\s_./-])`).test(s)
+}
+
+/** Tên gốc giữ nguyên, dài quá thì cắt giữa; tên đầy đủ vẫn ở khung Thông tin. */
+export function externalName(original: string): string {
+  const name = original.trim().replace(/\s+/g, '_')
+  if (name.length <= NAME_MAX_EXTERNAL) return name
+  const { ext } = splitExt(name)
+  const base = ext ? name.slice(0, -ext.length - 1) : name
+  const room = NAME_MAX_EXTERNAL - (ext ? ext.length + 1 : 0) - 3
+  return `${base.slice(0, room - 12)}...${base.slice(-12)}${ext ? `.${ext}` : ''}`
+}
+
+/** Giới hạn độ dài áp cho một tên. */
+export const nameLimit = (name: string, original?: string): number => (isExternalDoc(name) || (!!original && (isExternalDoc(original) || name === externalName(original))) ? NAME_MAX_EXTERNAL : NAME_MAX)
+
+/** Lỗi chặn (quá dài); null = dùng được. */
+export function nameError(name: string, original?: string): string | null {
+  const max = nameLimit(name, original)
+  return name.length > max ? `Tên dài ${name.length} ký tự, tối đa ${max}` : null
+}
+
+/** Tên chuẩn cho tệp vừa chọn: văn bản ngoài giữ tên, còn lại theo quy tắc. */
+export const standardName = (original: string): string => (isExternalDoc(original) ? externalName(original) : suggestFileName(original))
+
+/** YK-080: tên chuẩn cho tài liệu đã có, giữ ngày tải và số bản. */
+export function standardNameOfDoc(d: { name: string; originalName?: string; uploadedAt: string; version: number }): string {
+  if (nameLimit(d.name, d.originalName) === NAME_MAX_EXTERNAL) return externalName(d.name)
+  if (isCompliantName(d.name)) return d.name
+  const at = d.uploadedAt
+  return suggestFileName(d.name, { today: `${at.slice(2, 4)}${at.slice(5, 7)}${at.slice(8, 10)}`, series: { shortName: shortNameOf(d.name), nextVersion: d.version } })
 }
 
 const PATTERN = /^\d{6}_[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*_v\d{2}(?:\.[a-z0-9]+)?$/

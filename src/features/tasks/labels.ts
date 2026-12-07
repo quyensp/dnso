@@ -50,14 +50,15 @@ export const DEP_MEANING: Record<DepType, string> = {
   HAU_KIEM: 'B chạy trước, A kiểm lại sau',
 }
 
-export const ROLE_ORDER: DocRole[] = ['DAU_VAO', 'DANG_LAM', 'KET_QUA', 'THAM_KHAO', 'CHUA_PHAN_LOAI']
+/** YK-076: bốn nhóm tài liệu; Tham khảo gộp vào Đầu vào. */
+export const ROLE_ORDER: DocRole[] = ['DAU_VAO', 'DANG_LAM', 'KET_QUA', 'CHUA_PHAN_LOAI']
 
 export const ROLE_LABELS: Record<DocRole, string> = {
   DAU_VAO: 'Đầu vào',
   DANG_LAM: 'Đang làm',
   KET_QUA: 'Kết quả',
-  THAM_KHAO: 'Tham khảo',
-  CHUA_PHAN_LOAI: 'Chưa phân loại',
+  THAM_KHAO: 'Đầu vào',
+  CHUA_PHAN_LOAI: 'Từ trao đổi',
 }
 
 export const ACCEPTANCE_LABELS: Record<Acceptance, string> = {

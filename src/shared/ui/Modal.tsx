@@ -10,12 +10,15 @@ export function Modal({
   children,
   footer,
   width = 560,
+  z,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
   width?: number
+  /** Nổi trên trình xem tài liệu (z 58). */
+  z?: number
 }) {
   const dialog = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -30,7 +33,7 @@ export function Modal({
   }, [onClose])
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 md:items-center" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 md:items-center" style={{ zIndex: z }} onMouseDown={onClose}>
       <div
         ref={dialog}
         role="dialog"

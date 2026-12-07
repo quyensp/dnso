@@ -1,4 +1,4 @@
-import { isCompliantName, NAME_MAX, suggestFileName } from './naming'
+import { isCompliantName, isExternalDoc, NAME_MAX, suggestFileName } from './naming'
 
 /** R-150: kiểm nhanh quy tắc đặt tên (chạy khi dev, như validateFixtures). Trả về danh sách lỗi. */
 export function checkNaming(): { failures: string[]; cases: number } {
@@ -20,5 +20,8 @@ export function checkNaming(): { failures: string[]; cases: number } {
   eq('991340_Ten_lech.pdf', '261120_991340_ten_lech_v01.pdf')
   eq('Báo cáo khảo sát.docx', '261120_Bao_cao_khao_sat_v04.docx', { series: { shortName: 'Bao_cao_khao_sat', nextVersion: 4 } })
   eq('image.png', '261120_Image_v01.png')
-  return { failures, cases: 9 }
+  for (const x of ['266-KH/TU.pdf', 'NQ57_khoa_hoc.pdf', '1234_QD_UBND.docx']) if (!isExternalDoc(x)) failures.push(`${x} phải là văn bản ngoài`)
+  for (const x of ['261111_KH_uom_tao_v01.docx', 'KH 2026.docx', 'Báo cáo.docx']) if (isExternalDoc(x)) failures.push(`${x} không phải văn bản ngoài`)
+  ok('Phuongphapnghiencuukhoahoccongnghe ungdungtrongdoanhnghiep.docx')
+  return { failures, cases: 16 }
 }

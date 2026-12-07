@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useStore } from '../../mock/store'
+import { useDispatch, useStore } from '../../mock/store'
 import type { Doc } from '../../mock/types'
 import { formatSize } from '../../shared/format'
 import { useIsMobile } from '../../shared/useMediaQuery'
@@ -29,6 +29,7 @@ import { isTopmostModal } from '../../shared/ui/topmost'
 import { FileKindIcon } from '../tasks/components/AttachStrip'
 import { downloadItem, loadRealFile, openBlobInNewTab, printPdf, saveBlob } from './fileStore'
 import { InfoPanel } from './InfoPanel'
+import { ViewerTaskActions } from './ViewerTaskActions'
 import type { ViewerEntry } from './items'
 import { PT } from './pdf'
 import { viewKind } from './kinds'
@@ -65,6 +66,8 @@ interface FrameProps {
   onOpenUse: (path: string) => void
   onClose: () => void
   actions: MutableRefObject<FrameActions>
+  /** Mục cần nhảy tới khi mở (YK-077). */
+  anchor?: string
 }
 
 export interface FrameActions {
@@ -97,7 +100,7 @@ function ImagePlaceholder({ doc }: { doc: Doc }) {
 }
 
 /** Nội dung + thanh công cụ của một tệp; mount lại theo mã tệp nên zoom, trang, tìm kiếm về mặc định khi chuyển tệp. */
-function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpen, setRailOpen, onIndex, onReplace, onOpenUse, onClose, actions }: FrameProps) {
+function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpen, setRailOpen, onIndex, onReplace, onOpenUse, onClose, actions, anchor }: FrameProps) {
   const toast = useToast()
   const vk = viewKind(doc.kind)
   const scroller = useRef<HTMLDivElement>(null)
@@ -127,11 +130,13 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
   useEffect(() => {
     if (!doc.fileKey) return
     let alive = true
-    void loadRealFile(doc).then((f) => alive && setReal(f ? { status: 'ready', file: f } : { status: 'missing' }))
+    // PowerPoint mẫu: xem bản PDF đã chuyển sẵn, như máy chủ sẽ làm ở bản thật; Tải về vẫn là tệp gốc.
+    const slides = vk === 'pptx' && doc.fileKey.startsWith('public:')
+    void loadRealFile(slides ? { ...doc, fileKey: `${doc.fileKey}.pdf` } : doc).then((f) => alive && setReal(f ? { status: 'ready', file: f } : { status: 'missing' }))
     return () => {
       alive = false
     }
-  }, [doc])
+  }, [doc, vk])
 
   const file = real.status === 'ready' ? real.file : undefined
   useEffect(() => {
@@ -156,7 +161,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
       if (vk === 'text') return 'real-text'
       if (vk === 'docx') return doc.kind === 'DOCX' ? 'real-docx' : 'real-error'
       if (vk === 'xlsx') return realSheets ? 'real-sheet' : 'loading'
-      if (vk === 'pptx') return 'real-pptx'
+      if (vk === 'pptx') return file.name.endsWith('.pdf') ? 'real-pdf' : 'real-pptx'
       return 'unsupported'
     }
     if (vk === 'pdf' || vk === 'docx') return 'synth-paged'
@@ -217,6 +222,20 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
     setActiveHead(i)
     if (mobile) setRailOpen(false)
   }
+
+  // YK-077: mở từ tin nhắn kèm vị trí mục thì nhảy tới mục đó một lần, sau khi trang vẽ xong.
+  const jumped = useRef(false)
+  useEffect(() => {
+    if (!anchor || jumped.current) return
+    const at = outline.findIndex((h) => h.text === anchor)
+    if (at < 0) return
+    const t = window.setTimeout(() => {
+      jumped.current = true
+      goHead(at)
+    }, 400)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line
+  }, [outline, anchor])
 
   // Vừa chiều rộng / Vừa trang / tự động (≤100%).
   const recompute = useCallback(() => {
@@ -485,6 +504,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
         <h2 data-viewer-title className="min-w-0 truncate text-sm font-semibold md:text-base" title={doc.name}>{doc.name}</h2>
         <span data-viewer-version className="shrink-0 rounded bg-white/15 px-1.5 py-0.5 text-xs font-semibold">{ver(doc.version)}</span>
         <span className="flex-1" />
+        <ViewerTaskActions doc={doc} heading={outline[activeHead]?.text} />
         {mobile ? (
           <button type="button" className={tb} aria-label="Thao tác khác" aria-haspopup="menu" onClick={more.openFromButton}><MoreHorizontal size={18} /></button>
         ) : (
@@ -686,7 +706,7 @@ const NATIVE_TARGET = 'input, textarea, select, [contenteditable="true"]'
  * R-149: trình xem tài liệu toàn màn hình (kiểu Google Drive / Microsoft 365 / Bitrix24). Esc chỉ đóng trình xem
  * (hoặc lớp con của nó), ←/→ sang tệp khác cùng ngữ cảnh, tiêu điểm về lại chỗ mở.
  */
-export function DocViewer({ entries, index, onIndex, onReplace, onOpenUse, onClose }: { entries: ViewerEntry[]; index: number; onIndex: (i: number) => void; onReplace: (i: number, id: string) => void; onOpenUse: (path: string) => void; onClose: () => void }) {
+export function DocViewer({ entries, index, anchor, onIndex, onReplace, onOpenUse, onClose }: { entries: ViewerEntry[]; index: number; anchor?: string; onIndex: (i: number) => void; onReplace: (i: number, id: string) => void; onOpenUse: (path: string) => void; onClose: () => void }) {
   const { docs } = useStore()
   const mobile = useIsMobile()
   const root = useRef<HTMLDivElement>(null)
@@ -696,6 +716,11 @@ export function DocViewer({ entries, index, onIndex, onReplace, onOpenUse, onClo
   const items = useMemo(() => entries.map((e) => (typeof e === 'string' ? docs.find((d) => d.id === e) : e)).filter((d): d is Doc => !!d), [entries, docs])
   const i = Math.max(0, Math.min(index, items.length - 1))
   const doc = items[i]
+  const dispatch = useDispatch()
+  const docId = doc?.id
+  useEffect(() => {
+    if (docId) dispatch({ type: 'DOC_SEEN', docId })
+  }, [docId, dispatch])
 
   useEffect(() => {
     root.current?.focus()
@@ -768,6 +793,7 @@ export function DocViewer({ entries, index, onIndex, onReplace, onOpenUse, onClo
           onOpenUse={onOpenUse}
           onClose={onClose}
           actions={actions}
+          anchor={anchor}
         />
       </div>
     </div>,

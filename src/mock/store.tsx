@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatc
 import { baselineDependencies } from './dependencies'
 import { baselineDocs, baselineTaskDocs } from './docs'
 import { sampleMdDocs, sampleMdTaskDocs } from './sampleMd'
+import { sampleFileDocs, sampleFileMessages, sampleFileTaskDocs } from './sampleFiles'
 import { baselineConversations, baselineConvMessages } from './conversations'
 import { baselineMessages } from './messages'
 import { baselineLeaveRequests, type LeaveRequest, type LeaveStatus } from './leaveRequests'
@@ -11,7 +12,7 @@ import type { Conversation, DocRole, Dependency, Doc, Message, MessageAttachment
 import { DEFAULT_ME, DEMO_NOW, setMe } from './demoToday'
 import { isPersona } from '../features/roles/roles'
 import { readSession, writeSession } from '../shared/useSessionState'
-import { kindFromName } from '../features/tasks/docRules'
+import { autoRole, kindFromName, migrateTaskDocs, resultLocked, seriesDocIds } from '../features/tasks/docRules'
 import type { DraftFile } from '../features/tasks/useComposerDraft'
 import { nextOccurrence } from '../features/tasks/repeat'
 import { canRecall, fakeDocName, formatTaskId, messageAt } from '../features/tasks/rules'
@@ -46,6 +47,8 @@ export interface StoreState {
   unreadBy: Record<string, Record<string, number>>
   /** YK-069: Trao đổi của việc đã đọc đến lúc nào: personId -> taskId -> giờ. */
   chatRead?: Record<string, Record<string, string>>
+  /** YK-075: tệp đã xem theo người, mới xem ở cuối. */
+  docSeen?: Record<string, string[]>
   /** Bộ đếm phút của tin mới: giờ tin = DEMO_NOW + số phút (R-80, R-27). */
   nextMinute: number
 }
@@ -59,7 +62,12 @@ export type StoreAction =
   | { type: 'UPDATE_DEP'; id: string; patch: Partial<Dependency> }
   | { type: 'REMOVE_DEP'; id: string }
   | { type: 'SET_TASKDOCS'; taskDocs: TaskDoc[] }
-  | { type: 'UPLOAD_DOC'; taskId: string; name: string; caption: string; seriesId: string; version: number; sizeKb?: number; fileKey?: string; originalName?: string }
+  /** YK-078: đổi nhóm, ghim… theo từng cặp việc, tệp (Hoàn tác cũng dùng). */
+  | { type: 'PATCH_TASKDOCS'; items: { taskId: string; docId: string; patch: Partial<Pick<TaskDoc, 'role' | 'pinned' | 'review'>> }[] }
+  | { type: 'REVIEW_DOC'; taskId: string; docId: string; result: 'DAT' | 'CAN_SUA'; note?: string }
+  | { type: 'DOC_SEEN'; docId: string }
+  | { type: 'SET_CAPTION'; docId: string; caption: string }
+  | { type: 'RENAME_DOCS'; names: Record<string, string> }
   | { type: 'REMOVE_TASK'; id: string }
   | { type: 'ENSURE_DM'; personId: string }
   | { type: 'TOGGLE_REACTION'; messageId: string; emoji: string; personId: string }
@@ -77,12 +85,12 @@ export type StoreAction =
   | { type: 'OPEN_CONV'; convId: string }
   | { type: 'LINK_MESSAGE_TASK'; messageId: string; taskId: string }
   | { type: 'MARK_NOTIFS_READ'; keys: string[] }
-  | { type: 'SEND_MESSAGE'; taskId?: string; convId?: string; text: string; replyToId?: string; quote?: string; mentionIds: string[]; docMentionIds?: string[]; files: DraftFile[] }
+  | { type: 'SEND_MESSAGE'; taskId?: string; convId?: string; text: string; replyToId?: string; quote?: string; mentionIds: string[]; docMentionIds?: string[]; docAnchor?: Message['docAnchor']; files: DraftFile[] }
   | { type: 'SETTLE_UPLOADS'; messageId: string }
   | { type: 'TOGGLE_PIN'; key: string; messageId: string }
   | { type: 'FORWARD_MESSAGE'; messageId: string; from: string; to: { taskId: string } | { convId: string } }
   | { type: 'SYSTEM_MESSAGE'; convId?: string; taskId?: string; text: string }
-  | { type: 'ADD_FILES_TO_TASK'; taskId: string; role: DocRole; files: { name: string; sizeKb: number; caption?: string; fileKey?: string; originalName?: string }[] }
+  | { type: 'ADD_FILES_TO_TASK'; taskId: string; /** Bỏ trống: tự xếp nhóm (YK-076). */ role?: DocRole; files: { name: string; sizeKb: number; caption?: string; fileKey?: string; originalName?: string; seriesId?: string }[] }
   | { type: 'ATTACH_DOC_TO_TASK'; taskId: string; docId: string }
   | { type: 'TOGGLE_ACK'; messageId: string; personId: string }
   | { type: 'ADD_SUBTASK_FROM_MESSAGE'; task: Task; messageId: string }
@@ -99,15 +107,18 @@ const baselineUnread = (): Record<string, Record<string, number>> => ({
   'P-05': { 'C-01': 1, 'C-09': 1 },
 })
 
+const SAMPLE_DOCS = [...sampleMdDocs, ...sampleFileDocs]
+const SAMPLE_TASK_DOCS = [...sampleMdTaskDocs, ...sampleFileTaskDocs]
+
 export function createInitialState(): StoreState {
   return {
     meId: DEFAULT_ME,
     unreadBy: baselineUnread(),
     tasks: baselineTasks,
     dependencies: baselineDependencies,
-    taskDocs: [...baselineTaskDocs, ...sampleMdTaskDocs],
-    docs: [...baselineDocs, ...sampleMdDocs],
-    messages: [...baselineMessages, ...baselineConvMessages],
+    taskDocs: migrateTaskDocs([...baselineTaskDocs, ...SAMPLE_TASK_DOCS]),
+    docs: [...baselineDocs, ...SAMPLE_DOCS],
+    messages: [...baselineMessages, ...baselineConvMessages, ...sampleFileMessages],
     conversations: baselineConversations,
     leaveRequests: baselineLeaveRequests,
     readNotifs: [],
@@ -143,7 +154,7 @@ function addDoc(state: StoreState, opt: DocOpt = {}): { state: StoreState; docId
   const doc: Doc = {
     id,
     name,
-    caption: opt.caption || 'Tệp giả do bản demo tạo',
+    caption: opt.caption ?? '',
     kind: opt.name ? kindFromName(name) : 'PDF',
     sizeKb: opt.sizeKb ?? 120 + state.nextDocNum * 7,
     uploaderId: state.meId,
@@ -170,6 +181,16 @@ function withFakeDoc(
   return { state: { ...added.state, taskDocs: [...added.state.taskDocs, td] }, docId: added.docId }
 }
 
+/** YK-076: bản mới của tài liệu đã có thì vào đúng nhóm của nó, số bản nối tiếp; nhóm đã khoá thì thành tài liệu mới. */
+function seriesSlot(state: StoreState, taskId: string | undefined, seriesId: string | undefined): { role: DocRole; seriesId: string; version: number } | null {
+  if (!taskId || !seriesId) return null
+  const own = state.docs.filter((d) => d.seriesId === seriesId && state.taskDocs.some((td) => td.taskId === taskId && td.docId === d.id)).sort((a, b) => b.version - a.version)
+  const td = state.taskDocs.find((x) => x.taskId === taskId && x.docId === own[0]?.id)
+  const task = state.tasks.find((t) => t.id === taskId)
+  if (!td || !task || (td.role === 'KET_QUA' && resultLocked(task))) return null
+  return { role: td.role, seriesId, version: own[0].version + 1 }
+}
+
 /** R-125, R-126: tệp gửi kèm tin. Tệp từ máy/kho tạo Doc mới (vào Chưa phân loại nếu là chat của việc); tệp chọn từ tài liệu việc chỉ liên kết. */
 function attachFiles(state: StoreState, taskId: string | undefined, files: DraftFile[]): { state: StoreState; attachments: MessageAttachment[] } {
   let cur = state
@@ -179,8 +200,9 @@ function attachFiles(state: StoreState, taskId: string | undefined, files: Draft
       attachments.push({ docId: f.docId, caption: f.caption || undefined, uploading: true })
       continue
     }
+    const slot = seriesSlot(cur, taskId, f.seriesId)
     const r = taskId
-      ? withFakeDoc(cur, taskId, 'TRAO_DOI', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.source === 'MAY' ? f.key : undefined, originalName: f.originalName })
+      ? withFakeDoc(cur, taskId, 'TRAO_DOI', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.source === 'MAY' ? f.key : undefined, originalName: f.originalName, seriesId: slot?.seriesId, version: slot?.version }, slot?.role)
       : addDoc(cur, { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.source === 'MAY' ? f.key : undefined, originalName: f.originalName })
     cur = r.state
     attachments.push({ docId: r.docId, caption: f.caption || undefined, uploading: true })
@@ -245,8 +267,54 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
       return { ...state, dependencies: state.dependencies.filter((d) => d.id !== action.id) }
     case 'SET_TASKDOCS':
       return { ...state, taskDocs: action.taskDocs }
-    case 'UPLOAD_DOC':
-      return withFakeDoc(state, action.taskId, 'VIEC', action).state
+    case 'PATCH_TASKDOCS':
+      return {
+        ...state,
+        taskDocs: state.taskDocs.map((td) => {
+          const hit = action.items.find((x) => x.taskId === td.taskId && x.docId === td.docId)
+          return hit ? { ...td, ...hit.patch } : td
+        }),
+      }
+    case 'REVIEW_DOC': {
+      const task = state.tasks.find((t) => t.id === action.taskId)
+      const doc = state.docs.find((d) => d.id === action.docId)
+      if (!task || !doc) return state
+      const ids = seriesDocIds(state.taskDocs, state.docs, action.taskId, action.docId)
+      const review = { result: action.result, by: state.meId, at: messageAt(state.nextMinute), note: action.note }
+      const taskDocs = state.taskDocs.map((td) =>
+        td.taskId !== action.taskId || !ids.includes(td.docId)
+          ? td
+          : { ...td, ...(action.result === 'CAN_SUA' ? { role: 'DANG_LAM' as const } : {}), ...(td.docId === action.docId ? { review } : {}) },
+      )
+      if (action.result === 'DAT') return { ...state, taskDocs, nextMinute: state.nextMinute + 1 }
+      // Cần sửa: tệp về Đang làm, báo người phụ trách trong Trao đổi.
+      const owner = personById.get(task.ownerId)?.name ?? ''
+      return pushMessage({ ...state, taskDocs }, { taskId: task.id, text: `@${owner} cần sửa @${doc.name}: ${action.note ?? ''}`, mentionIds: [task.ownerId], docMentionIds: [doc.id] })
+    }
+    case 'DOC_SEEN': {
+      const mine = state.docSeen?.[state.meId] ?? []
+      if (mine[mine.length - 1] === action.docId || !state.docs.some((d) => d.id === action.docId)) return state
+      return { ...state, docSeen: { ...state.docSeen, [state.meId]: [...mine.filter((x) => x !== action.docId), action.docId] } }
+    }
+    case 'SET_CAPTION':
+      return { ...state, docs: state.docs.map((d) => (d.id === action.docId ? { ...d, caption: action.caption } : d)) }
+    case 'RENAME_DOCS': {
+      const old = new Map(state.docs.map((d) => [d.id, d.name]))
+      return {
+        ...state,
+        docs: state.docs.map((d) => {
+          const name = action.names[d.id]
+          if (!name || name === d.name) return d
+          const original = d.originalName ?? d.name
+          return { ...d, name, originalName: original === name ? undefined : original }
+        }),
+        // Tệp đã tag trong tin đổi theo tên mới để liên kết không hỏng.
+        messages: state.messages.map((m) => {
+          const hit = m.docMentionIds?.filter((id) => action.names[id])
+          return hit?.length ? { ...m, text: hit.reduce((t, id) => t.split(`@${old.get(id)}`).join(`@${action.names[id]}`), m.text) } : m
+        }),
+      }
+    }
     case 'SEND_MESSAGE': {
       const att = attachFiles(state, action.taskId, action.files)
       return pushMessage(att.state, {
@@ -257,6 +325,7 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
         quote: action.quote,
         mentionIds: action.mentionIds,
         docMentionIds: action.docMentionIds?.length ? action.docMentionIds : undefined,
+        docAnchor: action.docAnchor,
         attachments: att.attachments.length ? att.attachments : undefined,
       })
     }
@@ -286,15 +355,17 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
           }
         }
       }
-      return pushMessage(next, { ...action.to, text: src.text, docMentionIds: src.docMentionIds, forwardedFrom: action.from, attachments: atts })
+      return pushMessage(next, { ...action.to, text: src.text, docMentionIds: src.docMentionIds, docAnchor: src.docAnchor, forwardedFrom: action.from, attachments: atts })
     }
     case 'SYSTEM_MESSAGE':
       return pushMessage(state, { convId: action.convId, taskId: action.taskId, text: action.text, system: true })
     case 'ADD_FILES_TO_TASK': {
       let cur = state
       const added: MessageAttachment[] = []
+      const role = action.role ?? autoRole(state.tasks.find((t) => t.id === action.taskId), state.meId)
       for (const f of action.files) {
-        const r = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.fileKey, originalName: f.originalName }, action.role)
+        const slot = seriesSlot(cur, action.taskId, f.seriesId)
+        const r = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.fileKey, originalName: f.originalName, seriesId: slot?.seriesId, version: slot?.version }, slot?.role ?? role)
         cur = r.state
         added.push({ docId: r.docId, caption: f.caption })
       }
@@ -340,7 +411,7 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
       const docIds = (target.attachments ?? (target.docId ? [{ docId: target.docId }] : [])).map((a) => a.docId)
       return {
         ...state,
-        messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, recalled: true, text: '', attachments: undefined, docId: undefined, reactions: undefined, mentionIds: [], docMentionIds: undefined, quote: undefined } : m.replyToId === action.messageId ? { ...m, quote: undefined } : m)),
+        messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, recalled: true, text: '', attachments: undefined, docId: undefined, reactions: undefined, mentionIds: [], docMentionIds: undefined, docAnchor: undefined, quote: undefined } : m.replyToId === action.messageId ? { ...m, quote: undefined } : m)),
         pins: Object.fromEntries(Object.entries(state.pins).map(([k, ids]) => [k, ids.filter((id) => id !== action.messageId)])),
         reminders: state.reminders.filter((r) => r.messageId !== action.messageId),
         // Tệp gửi trong việc bị gỡ khỏi Chưa phân loại nếu chưa đổi vai trò
@@ -456,12 +527,15 @@ function readSavedState(): StoreState | null {
     const parsed = JSON.parse(raw) as { v: number; state: StoreState }
     if (parsed.v !== STATE_VERSION || !parsed.state || !Array.isArray(parsed.state.tasks)) return null
     const st = { ...createInitialState(), ...parsed.state }
-    // YK-070: phiên mở từ trước chưa có tệp .md mẫu thì thêm vào, khỏi phải Reset.
-    const missing = sampleMdDocs.filter((d) => !st.docs.some((x) => x.id === d.id))
+    // YK-070: phiên mở từ trước chưa có tệp mẫu thì thêm vào, khỏi phải Reset.
+    const missing = SAMPLE_DOCS.filter((d) => !st.docs.some((x) => x.id === d.id))
     if (missing.length > 0) {
       st.docs = [...st.docs, ...missing]
-      st.taskDocs = [...st.taskDocs, ...sampleMdTaskDocs.filter((td) => missing.some((d) => d.id === td.docId) && st.tasks.some((t) => t.id === td.taskId))]
+      st.taskDocs = [...st.taskDocs, ...SAMPLE_TASK_DOCS.filter((td) => missing.some((d) => d.id === td.docId) && st.tasks.some((t) => t.id === td.taskId))]
     }
+    const known = new Set(st.messages.map((m) => m.id))
+    st.messages = [...st.messages, ...sampleFileMessages.filter((m) => !known.has(m.id) && st.tasks.some((t) => t.id === m.taskId))]
+    st.taskDocs = migrateTaskDocs(st.taskDocs)
     // Thanh tiến độ giả bị ngắt giữa chừng khi tải lại: coi như đã gửi xong.
     return { ...st, messages: st.messages.map((m) => (m.attachments?.some((a) => a.uploading) ? { ...m, attachments: m.attachments.map((a) => ({ ...a, uploading: false })) } : m)) }
   } catch {

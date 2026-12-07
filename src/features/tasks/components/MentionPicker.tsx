@@ -36,7 +36,8 @@ export function MentionPicker({
             {c.docKind ? (
               <>
                 <FileKindIcon kind={c.docKind} size={20} />
-                <span className="truncate">{c.name}</span>
+                <span className="max-w-full shrink-0 truncate">{c.name}</span>
+                {c.title && <span className="truncate text-xs text-slate-500">{c.title}</span>}
               </>
             ) : (
               <PersonName id={c.id} variant="chip" size={26} interactive={false} />

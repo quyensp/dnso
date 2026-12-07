@@ -110,8 +110,20 @@ export interface TaskDoc {
   taskId: string
   docId: string
   role: DocRole
+  /** Không còn dùng trên giao diện (YK-076); giữ cho fixture cũ. */
   primary: boolean
   source: DocSource
+  /** YK-075: ghim đầu nhóm. */
+  pinned?: boolean
+  /** YK-075: người giao hoặc người duyệt xem xong ghi Đạt / Cần sửa. */
+  review?: DocReview
+}
+
+export interface DocReview {
+  result: 'DAT' | 'CAN_SUA'
+  by: string
+  at: string
+  note?: string
 }
 
 export interface Message {
@@ -127,6 +139,8 @@ export interface Message {
   mentionIds: string[]
   /** YK-062: tài liệu của việc được tag trong câu (@Ten_tep). */
   docMentionIds?: string[]
+  /** YK-077: mục trong tài liệu được nhắc tới; bấm là mở trình xem đúng mục. */
+  docAnchor?: { docId: string; text: string }
   /** YK-062: tin tự đăng khi thêm tệp vào việc. */
   fileNotice?: boolean
   ackIds: string[]

@@ -1,4 +1,4 @@
-import { BarChart3, CheckSquare, FileText, LayoutDashboard, MessageSquare, Users, type LucideIcon } from 'lucide-react'
+import { BarChart3, CheckSquare, FileText, FolderOpen, LayoutDashboard, MessageSquare, Users, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   key: string
@@ -23,6 +23,8 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'bao-cao', label: 'Báo cáo', to: placeholder('bao-cao'), icon: BarChart3, mobile: false },
   // R-116: tên phân hệ theo bảng nháp Ten_chuc_nang; địa chỉ giữ /giao-viec.
   { key: 'giao-viec', label: 'Quản lý công việc', short: 'Công việc', to: '/giao-viec', icon: CheckSquare, mobile: true },
+  // YK-075
+  { key: 'tai-lieu', label: 'Tài liệu', to: '/tai-lieu', icon: FolderOpen, mobile: false },
   // R-113: mục ít dùng nhất (Báo cáo) nhường chỗ cho Nhắn tin trên thanh dưới mobile.
   { key: 'nhan-tin', label: 'Nhắn tin', to: '/nhan-tin', icon: MessageSquare, mobile: true },
 ]

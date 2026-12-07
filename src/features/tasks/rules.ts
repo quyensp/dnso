@@ -212,13 +212,6 @@ export function applyDocRole(taskDocs: TaskDoc[], taskId: string, docId: string,
   )
 }
 
-/** R-61: mỗi task tối đa một Output chính; chỉ tệp vai trò Kết quả. */
-export function applyPrimaryDoc(taskDocs: TaskDoc[], taskId: string, docId: string): TaskDoc[] {
-  const target = taskDocs.find((td) => td.taskId === taskId && td.docId === docId)
-  if (!target || target.role !== 'KET_QUA') return taskDocs
-  return taskDocs.map((td) => (td.taskId === taskId ? { ...td, primary: td.docId === docId } : td))
-}
-
 /** R-40: chuyển sang Chờ duyệt mà thiếu approverId thì gán assignerId. */
 export function statusPatch(task: Task, status: StatusCode): Partial<Task> {
   if (status === 'CHO_DUYET' && !task.approverId) return { status, approverId: task.assignerId }

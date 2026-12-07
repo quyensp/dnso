@@ -5,6 +5,7 @@ import { people } from '../../mock/people'
 import type { Dependency, Doc, Message, Priority, StatusCode, Task, TaskDoc } from '../../mock/types'
 import { dayNumber, isBefore, normalize } from '../../shared/format'
 import { searchPeople } from '../people/search'
+import { isLeader, roleOf } from '../roles/roles'
 import { PRIORITY_ORDER, STATUS_ORDER } from './labels'
 import { blockedByOf, blockingOutOf, isClosed, progressOf, toTaskMap, type TaskMap } from './rules'
 
@@ -19,7 +20,7 @@ export interface Filters {
   owner?: string
   /** Lọc theo mã đơn vị của người phụ trách (Tiến độ theo phòng R-135). */
   unit?: string
-  /** Việc Hoàn thành có Output chính, nghiệm thu "Chưa" (Kết quả chờ nghiệm thu, R-135). */
+  /** Việc Hoàn thành có tệp Kết quả, nghiệm thu "Chưa" (Kết quả chờ nghiệm thu, R-135). */
   accept?: boolean
   /** YK-051 */
   project?: string
@@ -121,9 +122,9 @@ export interface DataCtx {
 
 export const makeCtx = (tasks: Task[], deps: Dependency[], taskDocs: TaskDoc[] = []): DataCtx => ({ tasks, deps, byId: toTaskMap(tasks), taskDocs })
 
-/** R-135: Hoàn thành, có Output chính, nghiệm thu "Chưa". */
+/** R-135: Hoàn thành, có tệp Kết quả, nghiệm thu "Chưa". */
 export const isPendingAcceptance = (t: Task, taskDocs: TaskDoc[]): boolean =>
-  t.status === 'HOAN_THANH' && t.outputAcceptance === 'CHUA' && taskDocs.some((td) => td.taskId === t.id && td.primary)
+  t.status === 'HOAN_THANH' && t.outputAcceptance === 'CHUA' && taskDocs.some((td) => td.taskId === t.id && td.role === 'KET_QUA')
 
 const personUnit = (id: string): string | undefined => people.find((p) => p.id === id)?.unitId
 
@@ -363,13 +364,23 @@ export interface MentionCandidate {
   docKind?: string
 }
 
-/** YK-062: tài liệu của việc để tag bằng @, bản mới nhất của mỗi tài liệu, lọc theo chữ gõ. */
-export function docCandidates(docs: Doc[], taskDocs: TaskDoc[], taskId: string, query: string): MentionCandidate[] {
-  const own = docs.filter((d) => taskDocs.some((td) => td.taskId === taskId && td.docId === d.id))
+/** YK-077: ai được xem việc (và tệp của việc): người liên quan, lãnh đạo, trưởng phòng của đơn vị phụ trách. */
+export function canSeeTask(t: Task, personId: string): boolean {
+  if (relatedIdsOf(t).includes(personId)) return true
+  const role = roleOf(personId)
+  return isLeader(role) || (role === 'TRUONG_PHONG' && taskUnit(t) === personUnit(personId))
+}
+
+/** YK-062, YK-077: tài liệu để tag bằng @, bản mới nhất của mỗi tài liệu, lọc theo chữ gõ; tệp Kết quả và tệp mới đứng trước. */
+export function docCandidates(docs: Doc[], taskDocs: TaskDoc[], taskIds: string[], query: string): MentionCandidate[] {
+  const roleById = new Map<string, TaskDoc['role']>()
+  for (const td of taskDocs) if (taskIds.includes(td.taskId) && roleById.get(td.docId) !== 'KET_QUA') roleById.set(td.docId, td.role)
+  const own = docs.filter((d) => roleById.has(d.id))
   const latest = own.filter((d) => !own.some((x) => x.seriesId === d.seriesId && x.version > d.version))
   const q = normalize(query).replace(/_/g, ' ')
   return latest
     .filter((d) => normalize(`${d.name} ${d.caption}`).replace(/_/g, ' ').includes(q))
+    .sort((a, b) => Number(roleById.get(b.id) === 'KET_QUA') - Number(roleById.get(a.id) === 'KET_QUA') || Date.parse(b.uploadedAt) - Date.parse(a.uploadedAt))
     .map((d) => ({ id: d.id, name: d.name, title: d.caption, related: true, docKind: d.kind }))
 }
 

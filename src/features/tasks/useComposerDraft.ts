@@ -15,6 +15,8 @@ export interface DraftFile {
   /** R-150: tên gốc của tệp và tên đề xuất theo quy tắc (tên hiện tại là `name`). */
   originalName?: string
   ruleName?: string
+  /** YK-076: gửi làm bản mới của tài liệu đã có trong việc. */
+  seriesId?: string
 }
 
 export interface ComposerDraft {

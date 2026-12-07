@@ -1,0 +1,5 @@
+Ý KIẾN GÓP Ý
+
+1. Bổ sung mốc giữa kỳ vào tháng 5.
+2. Nêu rõ đầu ra của từng giai đoạn.
+3. Rút gọn phần giới thiệu.

@@ -291,8 +291,8 @@ export function HomePage() {
         <Block id="cho-nghiem-thu" title="Kết quả chờ nghiệm thu" more={{ to: '/giao-viec?loc=acc:cho', label: 'Xem tất cả' }}>
           <ul className="space-y-1">
             {accept.map((t) => {
-              const td = taskDocs.find((x) => x.taskId === t.id && x.primary)
-              return <li key={t.id}>{taskBtn(t, 'data-accept', <>Output chính: {docs.find((d) => d.id === td?.docId)?.name ?? '—'}</>)}</li>
+              const td = taskDocs.find((x) => x.taskId === t.id && x.role === 'KET_QUA')
+              return <li key={t.id}>{taskBtn(t, 'data-accept', <>Kết quả: {docs.find((d) => d.id === td?.docId)?.name ?? '—'}</>)}</li>
             })}
             {accept.length === 0 && empty('Không có kết quả nào đang chờ nghiệm thu.')}
           </ul>

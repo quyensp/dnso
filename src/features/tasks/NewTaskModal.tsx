@@ -61,9 +61,8 @@ const DUE_DAYS: { label: string; value: string }[] = [
   { label: 'Cuối tháng', value: at17(dayNumberOf(dayParts(TODAY_N).y, dayParts(TODAY_N).m + 1, 1) - 1) },
 ]
 /** R-128: vai trò chọn được cho tệp đính kèm khi giao việc. */
-const FILE_ROLE_CHOICES: { value: 'DAU_VAO' | 'THAM_KHAO' | 'DANG_LAM'; label: string }[] = [
+const FILE_ROLE_CHOICES: { value: 'DAU_VAO' | 'DANG_LAM'; label: string }[] = [
   { value: 'DAU_VAO', label: 'Đầu vào' },
-  { value: 'THAM_KHAO', label: 'Tham khảo' },
   { value: 'DANG_LAM', label: 'Đang làm' },
 ]
 const MAX_FILES = 10
@@ -75,7 +74,7 @@ interface FileRow {
   sizeKb: number
   kind: string
   caption: string
-  role: 'DAU_VAO' | 'THAM_KHAO' | 'DANG_LAM'
+  role: 'DAU_VAO' | 'DANG_LAM'
   /** R-150 */
   originalName?: string
   ruleName?: string
@@ -221,7 +220,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
       dispatch({ type: 'ADD_DEP', dep: { ...r, checkpointSatisfied: r.type === 'MOC' ? false : undefined } })
     }
     // R-128: tệp đính kèm thành tài liệu của việc mới với vai trò đã chọn (source = việc).
-    for (const role of ['DAU_VAO', 'THAM_KHAO', 'DANG_LAM'] as const) {
+    for (const role of ['DAU_VAO', 'DANG_LAM'] as const) {
       const files = fileRows.filter((f) => f.role === role).map((f) => ({ name: f.name.trim() || 'Tai_lieu.pdf', sizeKb: f.sizeKb, caption: f.caption.trim() || undefined, fileKey: hasMemoryFile(f.key) ? f.key : undefined, originalName: f.originalName }))
       if (files.length) dispatch({ type: 'ADD_FILES_TO_TASK', taskId: task.id, role, files })
     }
@@ -404,6 +403,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
                   <input
                     aria-label={`Chú thích cho ${f.name}`}
                     placeholder="Chú thích"
+                    maxLength={100}
                     value={f.caption}
                     onChange={(e) => setFileRows(fileRows.map((x) => (x.key === f.key ? { ...x, caption: e.target.value } : x)))}
                     className="h-8 w-28 rounded border border-slate-300 bg-white px-1.5 text-xs"

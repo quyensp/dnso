@@ -63,6 +63,8 @@ function useIsActive() {
         ? pathname.startsWith('/don-tu')
         : item.key === 'nhan-tin'
         ? pathname.startsWith('/nhan-tin')
+        : item.key === 'tai-lieu'
+        ? pathname.startsWith('/tai-lieu')
         : pathname === '/chua-co' && new URLSearchParams(search).get('muc') === item.key
 }
 

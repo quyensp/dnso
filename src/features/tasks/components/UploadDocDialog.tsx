@@ -1,115 +1,98 @@
+import { X } from 'lucide-react'
 import { useState } from 'react'
-import { useDispatch, useStore } from '../../../mock/store'
+import { ME } from '../../../mock/demoToday'
+import { useDispatch, useLookups, useStore } from '../../../mock/store'
+import type { Doc, DocRole } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
 import { Modal } from '../../../shared/ui/Modal'
-import { NAME_MAX, nameIssue } from '../../files/naming'
+import { useToast } from '../../../shared/ui/Toast'
+import { shortNameOf, splitExt, suggestFileName } from '../../files/naming'
 import { RenamableFile } from '../../files/RenamableFile'
-import { planUpload, suggestForTask } from '../../files/uploadPlan'
+import { seriesFor, suggestForTask } from '../../files/uploadPlan'
+import { autoRole, CAPTION_MAX } from '../docRules'
+import { ROLE_LABELS } from '../labels'
 import type { DraftFile } from '../useComposerDraft'
+import { FileKindIcon } from './AttachStrip'
 import { ChatDropArea } from './ChatDropArea'
 import { FileDropZone } from './FileDropZone'
 
-/** R-108: hộp "Tải tệp": tên gốc, tên chuẩn gợi ý (sửa được), caption tuỳ chọn. */
-export function UploadDocDialog({ taskId, onClose }: { taskId: string; onClose: () => void }) {
+interface Row {
+  key: string
+  original: string
+  name: string
+  rule: string
+  kind: string
+  sizeKb: number
+  caption: string
+}
+
+/** YK-079, YK-081: tải tệp vào việc: mỗi tệp một dòng, tên đổi theo quy tắc, có chỗ ghi chú thích. `replace`: tải bản mới của tài liệu đó. */
+export function UploadDocDialog({ taskId, replace, onClose }: { taskId: string; replace?: Doc; onClose: () => void }) {
   const { docs, taskDocs } = useStore()
+  const { taskById } = useLookups()
+  const dispatch = useDispatch()
+  const toast = useToast()
   // R-108: chỉ so khớp với tài liệu của chính việc này.
   const mine = docs.filter((d) => taskDocs.some((td) => td.taskId === taskId && td.docId === d.id))
-  const dispatch = useDispatch()
-  const [raw, setRaw] = useState('')
-  const [sizeKb, setSizeKb] = useState<number | undefined>(undefined)
-  /** R-149: khoá tệp thật của tệp đầu tiên (bỏ khi gõ tay tên gốc khác). */
-  const [firstKey, setFirstKey] = useState<string | undefined>(undefined)
-  /** Tệp thêm (từ tệp thứ hai trở đi): mỗi tệp một tên chuẩn gợi ý, tải lên cùng lúc. */
-  const [more, setMore] = useState<{ key: string; raw: string; std: string; rule: string; sizeKb: number; fileKey?: string }[]>([])
-  const [std, setStd] = useState<string | null>(null)
-  const [caption, setCaption] = useState('')
-  // R-150: tên theo quy tắc v02; trùng tài liệu đã có của việc thì là phiên bản mới (dùng tên ngắn của chuỗi).
-  const finalName = std ?? (raw.trim() ? suggestForTask(mine, raw) : '')
-  const plan = planUpload(mine, finalName)
-  const issue = finalName.trim() ? nameIssue(finalName.trim()) : null
-  const input = 'h-9 w-full rounded-md border border-slate-300 px-2 text-sm'
+  const [rows, setRows] = useState<Row[]>([])
+  const [role, setRole] = useState<DocRole>(autoRole(taskById.get(taskId), ME))
 
   const takeFiles = (files: DraftFile[]) => {
-    const [first, ...rest] = files
-    if (first && !raw.trim()) {
-      setRaw(first.originalName ?? first.name)
-      setStd(null)
-      setSizeKb(first.sizeKb)
-      setFirstKey(first.source === 'MAY' ? first.key : undefined)
-    } else if (first) {
-      rest.unshift(first)
-    }
-    setMore((m) => [...m, ...rest.map((f) => {
-      const rule = suggestForTask(mine, f.originalName ?? f.name)
-      return { key: f.key, raw: f.originalName ?? f.name, std: rule, rule, sizeKb: f.sizeKb, fileKey: f.source === 'MAY' ? f.key : undefined }
-    })])
+    const next = replace ? Math.max(...mine.filter((d) => d.seriesId === replace.seriesId).map((d) => d.version), replace.version) + 1 : 1
+    const made = files.map((f): Row => {
+      const original = f.originalName ?? f.name
+      const rule = replace ? suggestFileName(`x.${splitExt(original).ext}`, { series: { shortName: shortNameOf(replace.name), nextVersion: next } }) : suggestForTask(mine, original)
+      return { key: f.key, original, name: rule, rule, kind: f.kind, sizeKb: f.sizeKb, caption: '' }
+    })
+    setRows((r) => (replace ? made.slice(0, 1) : [...r, ...made]))
+  }
+  const seriesIdOf = (r: Row) => replace?.seriesId ?? seriesFor(mine, r.name)?.seriesId
+  const patch = (key: string, p: Partial<Row>) => setRows((all) => all.map((x) => (x.key === key ? { ...x, ...p } : x)))
+
+  const submit = () => {
+    dispatch({
+      type: 'ADD_FILES_TO_TASK',
+      taskId,
+      role,
+      files: rows.map((r) => ({ name: r.name, sizeKb: r.sizeKb, caption: r.caption.trim(), fileKey: r.key, originalName: r.original, seriesId: seriesIdOf(r) })),
+    })
+    toast({ title: replace ? `Đã tải bản mới của ${replace.name}` : `Đã tải ${rows.length} tệp` })
+    onClose()
   }
 
   return (
     <ChatDropArea label="Thả tệp vào đây" onFiles={takeFiles}>
-    <Modal
-      title="Tải tệp"
-      width={480}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Huỷ</Button>
-          <Button
-            variant="primary"
-            disabled={(!raw.trim() || !finalName.trim()) && more.length === 0}
-            onClick={() => {
-              if (raw.trim() && finalName.trim()) dispatch({ type: 'UPLOAD_DOC', taskId, name: finalName.trim(), caption: caption.trim(), seriesId: plan.seriesId ?? '', version: plan.version, sizeKb, fileKey: firstKey, originalName: raw.trim() })
-              for (const f of more) {
-                const p = planUpload(mine, f.std)
-                dispatch({ type: 'UPLOAD_DOC', taskId, name: f.std.trim(), caption: '', seriesId: p.seriesId ?? '', version: p.version, sizeKb: f.sizeKb, fileKey: f.fileKey, originalName: f.raw })
-              }
-              onClose()
-            }}
-          >
-            Tải lên
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <FileDropZone onFiles={takeFiles} />
-        <div>
-          <label htmlFor="up-raw" className="mb-1 block text-xs font-semibold text-slate-600">Tên tệp gốc</label>
-          <input id="up-raw" autoFocus value={raw} onChange={(e) => { setRaw(e.target.value); setStd(null) }} placeholder="Ví dụ: Báo cáo khảo sát.docx" className={input} />
-        </div>
-        <div>
-          <label htmlFor="up-std" className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-600">
-            Tên theo quy tắc
-            <span data-name-counter className={`font-normal tabular-nums ${finalName.trim().length > NAME_MAX ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>{finalName.trim().length}/{NAME_MAX}</span>
-          </label>
-          <input id="up-std" value={finalName} onChange={(e) => setStd(e.target.value)} placeholder="yymmdd_Ten_ngan_vNN.ext" className={`${input} ${issue ? 'border-amber-400' : ''}`} />
-          {issue && <p data-name-hint className="mt-1 text-xs text-amber-700">{issue}. Vẫn tải lên được.</p>}
-          {raw.trim() && finalName !== raw.trim() && (
-            <button type="button" data-keep-name onClick={() => setStd(raw.trim())} className="mt-1 text-xs font-medium text-indigo-700 hover:underline">Giữ tên gốc</button>
+      <Modal title={replace ? 'Tải bản mới' : 'Tải tệp'} width={560} onClose={onClose} footer={<><Button onClick={onClose}>Huỷ</Button><Button variant="primary" disabled={rows.length === 0} onClick={submit}>Tải lên</Button></>}>
+        <div className="space-y-3">
+          {replace && <p className="text-sm text-slate-600 [overflow-wrap:anywhere]">Bản mới của <strong className="text-slate-900">{replace.name}</strong></p>}
+          <FileDropZone onFiles={takeFiles} label={rows.length ? (replace ? 'Chọn tệp khác' : 'Thêm tệp khác') : undefined} />
+          {rows.length > 0 && (
+            <ul data-upload-rows className="space-y-1.5">
+              {rows.map((r) => (
+                <li key={r.key} className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs">
+                  <div className="flex items-start gap-2">
+                    <FileKindIcon kind={r.kind} size={22} />
+                    <RenamableFile name={r.name} originalName={r.original} ruleName={r.rule} onRename={(name) => patch(r.key, { name })}>
+                      <span className="block truncate text-sm font-medium text-slate-800" title={r.name}>{r.name}</span>
+                      {!replace && seriesIdOf(r) && <span className="text-indigo-700">Bản mới của tài liệu đã có, vào đúng nhóm cũ</span>}
+                    </RenamableFile>
+                    <button type="button" aria-label={`Bỏ ${r.original}`} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))} className="rounded p-1 text-slate-500 hover:bg-slate-200"><X size={14} /></button>
+                  </div>
+                  <input value={r.caption} maxLength={CAPTION_MAX} onChange={(e) => patch(r.key, { caption: e.target.value })} placeholder="Chú thích (không bắt buộc)" aria-label={`Chú thích cho ${r.name}`} className="mt-1.5 h-7 w-full rounded border border-slate-300 bg-white px-1.5 text-xs" />
+                </li>
+              ))}
+            </ul>
           )}
-          <p className="mt-1 text-xs text-slate-500">
-            Quy tắc đặt tên v02: ngày yymmdd + tên ngắn không dấu (tối đa 4 từ) + số phiên bản, cả tên ≤ {NAME_MAX} ký tự.
-            {plan.seriesId && ` Trùng tài liệu đã có: tải lên thành phiên bản v${String(plan.version).padStart(2, '0')}.`}
-          </p>
+          {rows.some((r) => !seriesIdOf(r)) && (
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              Vào nhóm
+              <select aria-label="Vào nhóm" value={role} onChange={(e) => setRole(e.target.value as DocRole)} className="h-8 rounded-md border border-slate-300 bg-white px-1.5 text-sm">
+                {(['DAU_VAO', 'DANG_LAM'] as const).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+              </select>
+            </label>
+          )}
         </div>
-        <div>
-          <label htmlFor="up-cap" className="mb-1 block text-xs font-semibold text-slate-600">Chú thích (tuỳ chọn)</label>
-          <input id="up-cap" value={caption} onChange={(e) => setCaption(e.target.value)} className={input} />
-        </div>
-        {more.length > 0 && (
-          <ul data-upload-more aria-label="Tệp thêm" className="space-y-1.5">
-            {more.map((f) => (
-              <li key={f.key} data-upload-more-row={f.std} className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs">
-                <RenamableFile name={f.std} originalName={f.raw} ruleName={f.rule} onRename={(name) => setMore((m) => m.map((x) => (x.key === f.key ? { ...x, std: name } : x)))}>
-                  <span className="block truncate font-medium text-slate-800">{f.std}</span>
-                </RenamableFile>
-                <button type="button" aria-label={`Bỏ ${f.raw}`} onClick={() => setMore((m) => m.filter((x) => x.key !== f.key))} className="rounded px-1.5 text-slate-500 hover:bg-slate-100">×</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Modal>
+      </Modal>
     </ChatDropArea>
   )
 }

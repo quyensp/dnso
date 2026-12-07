@@ -4,13 +4,13 @@ import { createPortal } from 'react-dom'
 import { ME } from '../../../mock/demoToday'
 import { personName } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
-import type { Doc, DocRole, Message, MessageAttachment } from '../../../mock/types'
+import type { Doc, Message, MessageAttachment } from '../../../mock/types'
 import { copyText } from '../../../shared/clipboard'
 import { formatDateTime, formatSize } from '../../../shared/format'
 import { useContextMenu } from '../../../shared/ui/ContextMenu'
 import { useToast } from '../../../shared/ui/Toast'
 import { ROLE_LABELS } from '../labels'
-import { RECALL_HOURS, applyDocRole, canRecall, firstLine, splitMentions } from '../rules'
+import { RECALL_HOURS, canRecall, firstLine, splitMentions } from '../rules'
 import { FileKindIcon } from './AttachStrip'
 import { Button } from '../../../shared/ui/Button'
 import { Modal } from '../../../shared/ui/Modal'
@@ -21,6 +21,8 @@ import { useChatScope } from './ChatScope'
 import { AttachToTaskDialog, ForwardDialog } from './TargetDialogs'
 import { useDocViewer } from '../../viewer/ViewerContext'
 import { downloadItem } from '../../viewer/fileStore'
+import { MOVE_ROLES, useMoveDocs } from '../../docs/useMoveDocs'
+import { moveBlock } from '../docRules'
 
 export interface CreateAction {
   /** "Tạo việc nhỏ" trong việc, "Tạo việc" ở Nhắn tin. */
@@ -43,25 +45,20 @@ interface Props {
   onOpenCreated: (taskId: string) => void
 }
 
-const FILE_ROLES: DocRole[] = ['DAU_VAO', 'DANG_LAM', 'KET_QUA', 'THAM_KHAO']
 const hoverOnly = '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100'
 
 /** Tệp gửi kèm trong tin: chip, tiến độ giả, menu R-126 (Đưa vào tài liệu việc ▸ vai trò / Gắn vào việc…). */
 function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc: Doc; onOpenFile?: (docId: string) => void }) {
-  const { taskDocs, messages } = useStore()
+  const { taskDocs, messages, tasks } = useStore()
   const { openViewer } = useDocViewer()
   const dispatch = useDispatch()
   const toast = useToast()
   const scope = useChatScope()
   const [attaching, setAttaching] = useState(false)
 
-  const setRole = (role: DocRole) => {
-    const taskId = scope.taskId!
-    const exists = taskDocs.some((td) => td.taskId === taskId && td.docId === doc.id)
-    const base = exists ? taskDocs : [...taskDocs, { taskId, docId: doc.id, role: 'CHUA_PHAN_LOAI' as DocRole, primary: false, source: 'TRAO_DOI' as const }]
-    dispatch({ type: 'SET_TASKDOCS', taskDocs: applyDocRole(base, taskId, doc.id, role) })
-    toast({ title: `Đã đưa ${doc.name} vào ${ROLE_LABELS[role]}` })
-  }
+  const move = useMoveDocs()
+  const task = scope.taskId ? tasks.find((t) => t.id === scope.taskId) : undefined
+  const role = taskDocs.find((td) => td.taskId === task?.id && td.docId === doc.id)?.role ?? 'CHUA_PHAN_LOAI'
 
   const [fwd, setFwd] = useState(false)
   // R-149: xem trong trình xem, ←/→ qua mọi tệp gửi trong cùng cuộc trao đổi (việc, đơn hoặc hội thoại).
@@ -75,8 +72,15 @@ function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc:
     { label: 'Tải về', onClick: () => void downloadItem(doc, toast) },
     ...(onOpenFile ? [{ label: 'Mở trong Tài liệu của việc', onClick: () => onOpenFile(doc.id) }] : []),
     { separator: true },
-    scope.taskId
-      ? { label: 'Lưu vào tài liệu việc', icon: <FolderInput size={14} />, sub: FILE_ROLES.map((r) => ({ label: ROLE_LABELS[r], onClick: () => setRole(r) })) }
+    task
+      ? {
+          label: `Chuyển sang (đang ở ${ROLE_LABELS[role]})`,
+          icon: <FolderInput size={14} />,
+          sub: MOVE_ROLES.filter((r) => r !== role).map((r) => {
+            const reason = moveBlock(task, ME, role, r)
+            return { label: r === 'KET_QUA' ? 'Kết quả (chốt)' : ROLE_LABELS[r], onClick: () => move([{ task, docId: doc.id }], r), disabled: !!reason, reason: reason ?? undefined }
+          }),
+        }
       : { label: 'Gắn vào việc…', icon: <FolderInput size={14} />, onClick: () => setAttaching(true) },
     { separator: true },
     { label: 'Chuyển tiếp', onClick: () => setFwd(true) },
@@ -118,7 +122,7 @@ function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc:
           onClose={() => setAttaching(false)}
           onPick={(taskId) => {
             dispatch({ type: 'ATTACH_DOC_TO_TASK', taskId, docId: doc.id })
-            toast({ title: `Đã gắn ${doc.name} vào ${taskId}`, detail: 'Tệp nằm ở nhóm Chưa phân loại' })
+            toast({ title: `Đã gắn ${doc.name} vào ${taskId}`, detail: 'Tệp nằm ở nhóm Từ trao đổi' })
           }}
         />
       )}
@@ -340,6 +344,11 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
             })}
           </p>
         )}
+        {m.docAnchor && docs.some((d) => d.id === m.docAnchor!.docId) && (
+          <button type="button" data-doc-anchor onClick={() => openViewer([m.docAnchor!.docId], 0, m.docAnchor!.text)} className="mt-0.5 block max-w-full truncate text-left text-xs font-medium text-indigo-700 hover:underline">
+            ↳ Mục: {m.docAnchor.text}
+          </button>
+        )}
         {files.map((a) => {
           const doc = docs.find((d) => d.id === a.docId)
           return doc ? <AttachmentChip key={a.docId} att={a} doc={doc} onOpenFile={onOpenFile} /> : null
@@ -385,7 +394,7 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
             </>
           }
         >
-          <p className="text-sm">Mọi người sẽ thấy "Tin đã được thu hồi". Chỉ thu hồi được trong {RECALL_HOURS} giờ sau khi gửi. Tệp kèm trong Chưa phân loại (nếu chưa đổi vai trò) sẽ được gỡ.</p>
+          <p className="text-sm">Mọi người sẽ thấy "Tin đã được thu hồi". Chỉ thu hồi được trong {RECALL_HOURS} giờ sau khi gửi. Tệp gửi kèm còn ở nhóm Từ trao đổi cũng được gỡ.</p>
         </Modal>
       )}
       {viewers && <ViewersDialog message={m} taskId={m.taskId} onClose={() => setViewers(false)} tasks={tasks} conv={conv} />}

@@ -1,10 +1,14 @@
-import { Pencil, Plus, Star } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { ME } from '../../../mock/demoToday'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { Acceptance, Task } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
 import { PersonName } from '../../people/PersonName'
+import { MidName } from '../../docs/bits'
+import { useDocViewer } from '../../viewer/ViewerContext'
+import { cardsFor } from '../docRules'
+import { FileKindIcon } from './AttachStrip'
 import { ACCEPTANCE_LABELS } from '../labels'
 import { HeadButton, SectionHead } from './SectionHead'
 import { OptionChip } from './TaskPropertyBar'
@@ -13,14 +17,15 @@ const ACCEPT_TONE: Record<Acceptance, string> = { CHUA: 'bg-slate-100 text-slate
 
 const ORDER: Acceptance[] = ['CHUA', 'DAT', 'KHONG_DAT']
 
-/** Khối Kết quả: kết quả phải đạt, Output chính, nghiệm thu (R-61, R-62). */
+/** Khối Kết quả: kết quả phải đạt, tệp kết quả, nghiệm thu (R-61, R-62). */
 export function TaskResult({ task }: { task: Task }) {
   const { taskDocs, docs } = useStore()
   const dispatch = useDispatch()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(task.expectedOutput)
-  const primary = taskDocs.find((td) => td.taskId === task.id && td.primary)
-  const doc = docs.find((d) => d.id === primary?.docId)
+  const results = cardsFor(taskDocs, docs, task.id, 'KET_QUA', 'time')
+  const doc = results[0]?.doc
+  const { openViewer } = useDocViewer()
   const canAccept = task.approverId === ME
 
   const save = () => {
@@ -60,9 +65,16 @@ export function TaskResult({ task }: { task: Task }) {
           </p>
         ) : null}
       </div>
-      <p className="flex items-center gap-1.5 text-sm" title={doc ? undefined : 'Đổi tệp sang vai trò Kết quả rồi đánh dấu Output chính ở mục Tài liệu.'}>
-        <Star size={14} className={doc ? 'shrink-0 text-amber-500' : 'shrink-0 text-slate-300'} />
-        {doc ? <span className="min-w-0 truncate font-medium">{doc.name}</span> : <span className="text-slate-500">Chưa có Output chính</span>}
+      <p className="flex items-center gap-1.5 text-sm" title={doc ? undefined : 'Ở mục Tài liệu, chuyển tệp sang nhóm Kết quả.'}>
+        {doc ? (
+          <>
+            <FileKindIcon kind={doc.kind} size={16} />
+            <button type="button" onClick={() => openViewer(results.map((r) => r.doc.id), 0)} className="min-w-0 hover:underline"><MidName name={doc.name} className="font-medium" /></button>
+            {results.length > 1 && <span className="shrink-0 text-slate-500">+{results.length - 1} tệp</span>}
+          </>
+        ) : (
+          <span className="text-slate-500">Chưa có tệp kết quả</span>
+        )}
       </p>
       {!canAccept && (
         <p className="truncate text-sm">

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { NAME_MAX, nameIssue } from './naming'
+import { externalName, nameError, nameIssue, nameLimit, suggestFileName } from './naming'
 
 const link = 'font-medium text-indigo-700 hover:underline'
 
 /**
  * R-150: tên tệp sau khi tự đổi theo quy tắc v02 (kiểu gợi ý tên lúc tải lên của Bitrix24 / Google Drive / SharePoint):
- * hiện tên mới, dòng nhỏ "Đã đổi tên theo quy tắc · Tên gốc: …", hai thao tác Sửa tên (sửa tại chỗ, đếm x/32, cảnh báo
- * vàng nhưng không chặn) và Giữ tên gốc. Tên gốc đã đúng quy tắc thì không hiện gì thêm.
+ * hiện tên mới, dòng nhỏ "Đã đổi tên theo quy tắc · Tên gốc: …", hai thao tác Sửa tên (sửa tại chỗ, đếm ký tự; quá dài thì
+ * chặn kèm nút Rút gọn, YK-079) và Giữ tên gốc. Tên gốc đã đúng quy tắc thì không hiện gì thêm.
  */
 export function RenamableFile({
   name,
@@ -40,12 +40,15 @@ export function RenamableFile({
   }, [editing])
 
   const commit = () => {
+    if (editing !== null && nameError(editing.trim(), originalName)) return
     if (editing !== null && editing.trim()) onRename(editing.trim())
     setEditing(null)
   }
 
   if (editing !== null) {
-    const issue = nameIssue(editing.trim())
+    const error = nameError(editing.trim(), originalName)
+    const limit = nameLimit(editing.trim(), originalName)
+    const issue = limit > 32 ? null : nameIssue(editing.trim())
     return (
       <div data-rename-edit className="min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-48">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -66,34 +69,39 @@ export function RenamableFile({
                 commit()
               }
             }}
-            className={`h-8 min-w-0 flex-1 basis-40 rounded border bg-white px-1.5 text-xs ${issue ? 'border-amber-400' : 'border-slate-300'}`}
+            className={`h-8 min-w-0 flex-1 basis-40 rounded border bg-white px-1.5 text-xs ${error ? 'border-red-500' : issue ? 'border-amber-400' : 'border-slate-300'}`}
           />
-          <span data-name-counter className={`text-[11px] tabular-nums ${editing.trim().length > NAME_MAX ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
-            {editing.trim().length}/{NAME_MAX}
+          <span data-name-counter className={`text-[11px] tabular-nums ${error ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
+            {editing.trim().length}/{limit}
           </span>
-          <button type="button" onClick={commit} className={`text-xs ${link}`}>Xong</button>
+          <button type="button" disabled={!!error} onClick={commit} className={`text-xs disabled:opacity-40 ${link}`}>Xong</button>
           <button type="button" onClick={() => setEditing(null)} className="text-xs text-slate-600 hover:underline">Huỷ</button>
         </div>
-        {issue && <p data-name-hint className="mt-0.5 text-[11px] text-amber-700">{issue}. Vẫn lưu được.</p>}
+        {error ? (
+          <p data-name-error role="alert" className="mt-0.5 text-[11px] text-red-700">{error}. <button type="button" onClick={() => setEditing(suggestFileName(editing))} className={link}>Rút gọn</button></p>
+        ) : (
+          issue && <p data-name-hint className="mt-0.5 text-[11px] text-amber-700">{issue}. Vẫn lưu được.</p>
+        )}
       </div>
     )
   }
 
   const renamed = !!originalName && !!ruleName && ruleName !== originalName
-  const issue = renamed && name !== ruleName ? nameIssue(name) : null
+  const kept = !!originalName && name === externalName(originalName)
+  const issue = renamed && name !== ruleName && !kept ? nameIssue(name) : null
   return (
     <div className="min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-40">
       {children}
       {renamed && (
         <p data-rename-note className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
           <span className="min-w-0 break-all">
-            {name === originalName ? `Đang giữ tên gốc · Theo quy tắc: ${ruleName}` : `${name === ruleName ? 'Đã đổi tên theo quy tắc' : 'Tên tự đặt'} · Tên gốc: ${originalName}`}
+            {kept && name === ruleName ? `Văn bản ngoài, giữ tên gốc: ${originalName}` : kept ? `Đang giữ tên gốc · Theo quy tắc: ${ruleName}` : `${name === ruleName ? 'Đã đổi tên theo quy tắc' : 'Tên tự đặt'} · Tên gốc: ${originalName}`}
           </span>
           <button type="button" onClick={() => setEditing(name)} className={link}>Sửa tên</button>
-          {name !== originalName ? (
-            <button type="button" onClick={() => onRename(originalName)} className={link}>Giữ tên gốc</button>
+          {!kept ? (
+            <button type="button" onClick={() => onRename(externalName(originalName))} className={link}>Giữ tên gốc</button>
           ) : (
-            <button type="button" onClick={() => onRename(ruleName)} className={link}>Đổi theo quy tắc</button>
+            <button type="button" onClick={() => onRename(ruleName === name ? suggestFileName(originalName) : ruleName)} className={link}>Đổi theo quy tắc</button>
           )}
         </p>
       )}
