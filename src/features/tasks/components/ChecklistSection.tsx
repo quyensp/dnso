@@ -11,7 +11,7 @@ import { Avatar } from '../../../shared/ui/Avatar'
 import { formatShortDate, fromInputValue, toInputValue } from '../../../shared/format'
 import { DateTimeField } from '../../../shared/ui/DateTimeField'
 import { STATUS_LABELS, STATUS_TONE } from '../labels'
-import { buildSubtask, formatTaskId, progressOf, subtaskBase, validateTaskName } from '../rules'
+import { buildSubtask, formatTaskId, subtaskBase, validateTaskName } from '../rules'
 import { isOverdue } from '../selectors'
 import type { TaskUrlState } from '../useTaskUrlState'
 import { PeoplePicker } from './PeoplePicker'
@@ -148,17 +148,42 @@ function SubtaskAdder({ task, onDone }: { task: Task; onDone: () => void }) {
   )
 }
 
+const count = (done: number, total: number) => total > 0 && <span data-progress className="ml-1.5 text-xs font-medium text-emerald-700">{done}/{total}</span>
+
+/** YK-061: Việc nhỏ là việc thật (người phụ trách, hạn, trạng thái riêng), tách hẳn khỏi Checklist. Việc nhỏ chỉ một cấp (R-53). */
+export function SubtaskSection({ task, url }: { task: Task; url: TaskUrlState }) {
+  const { tasks } = useStore()
+  const dispatch = useDispatch()
+  const [adding, setAdding] = useState(false)
+  if (task.parentId) return null
+  const subs = tasks.filter((t) => t.parentId === task.id)
+  const live = subs.filter((t) => t.status !== 'DA_HUY')
+  return (
+    <section aria-label="Việc nhỏ" className="space-y-1">
+      <SectionHead title={<>Việc nhỏ{count(live.filter((t) => t.status === 'HOAN_THANH').length, live.length)}</>} hint="Phần việc giao cho từng người, có người phụ trách, hạn và trạng thái riêng.">
+        {!adding && <HeadButton data-add-subtask onClick={() => setAdding(true)}><Plus size={14} /> Thêm việc nhỏ</HeadButton>}
+      </SectionHead>
+      {subs.length > 0 && (
+        <ul className="space-y-1">
+          {subs.map((s) => (
+            <SubtaskRow key={s.id} sub={s} url={url} onRemove={() => dispatch({ type: 'REMOVE_TASK', id: s.id })} />
+          ))}
+        </ul>
+      )}
+      {adding && <SubtaskAdder task={task} onDone={() => setAdding(false)} />}
+    </section>
+  )
+}
+
 export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState }) {
   const { tasks, nextTaskNum } = useStore()
   const dispatch = useDispatch()
   const toast = useToast()
   const [adding, setAdding] = useState(false)
-  const [addingSub, setAddingSub] = useState(false)
   const [draft, setDraft] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
 
   const subs = tasks.filter((t) => t.parentId === task.id)
-  const progress = progressOf(task, tasks)
   const isSub = !!task.parentId
 
   const setChecklist = (checklist: ChecklistItem[]) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { checklist } })
@@ -181,13 +206,9 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
   }
 
   return (
-    <section aria-label="Checklist và việc nhỏ">
-      <SectionHead
-        title={<>Checklist và việc nhỏ{progress && <span data-progress className="ml-1.5 text-xs font-medium text-emerald-700">{progress.done}/{progress.total}</span>}</>}
-        hint={isSub ? 'Việc nhỏ kế thừa người xem từ việc mẹ.' : 'Checklist là bước nhỏ không có người phụ trách riêng. Việc nhỏ có người phụ trách, hạn và trạng thái riêng.'}
-      >
-        {!adding && <HeadButton onClick={() => setAdding(true)}><Plus size={14} /> Checklist</HeadButton>}
-        {!isSub && !addingSub && <HeadButton data-add-subtask onClick={() => setAddingSub(true)}><Plus size={14} /> Việc nhỏ</HeadButton>}
+    <section aria-label="Checklist">
+      <SectionHead title={<>Checklist{count(task.checklist.filter((c) => c.done).length, task.checklist.length)}</>} hint="Các bước cần làm của việc này, không giao riêng cho ai.">
+        {!adding && <HeadButton onClick={() => setAdding(true)}><Plus size={14} /> Thêm bước</HeadButton>}
       </SectionHead>
 
       {task.checklist.length > 0 && (
@@ -212,18 +233,6 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
         </ul>
       )}
 
-      {subs.length > 0 && (
-        <div>
-          <ul className="space-y-1">
-            {subs.map((s) => (
-              <SubtaskRow key={s.id} sub={s} url={url} onRemove={() => dispatch({ type: 'REMOVE_TASK', id: s.id })} />
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {addingSub && !isSub && <SubtaskAdder task={task} onDone={() => setAddingSub(false)} />}
-
       {adding ? (
         <div className="flex gap-2">
           <input
@@ -238,7 +247,7 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
               }
             }}
             onBlur={() => !draft.trim() && setAdding(false)}
-            placeholder="Thêm mục checklist, Enter để thêm"
+            placeholder="Bước cần làm, Enter để thêm"
             aria-label="Thêm mục checklist"
             className="h-8 min-w-0 flex-1 rounded border border-slate-300 px-2 text-sm"
           />

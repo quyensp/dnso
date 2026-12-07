@@ -10,7 +10,7 @@ import { Button } from '../../shared/ui/Button'
 import { PersonName } from '../people/PersonName'
 import { Drawer } from '../../shared/ui/Drawer'
 import { useToast } from '../../shared/ui/Toast'
-import { ChecklistSection } from './components/ChecklistSection'
+import { ChecklistSection, SubtaskSection } from './components/ChecklistSection'
 import { DependencyPanel } from './components/DependencyPanel'
 import { TaskChatTab } from './components/TaskChatTab'
 import { TaskDocs } from './components/TaskDocs'
@@ -334,13 +334,14 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
             <TaskDocs task={task} inputFirst={inputFirst} />
             {/* YK-059: hai cột khi cửa sổ đủ rộng; hẹp (ghép với chat, điện thoại) thì một cột. */}
             <div className="grid grid-cols-1 gap-x-5 gap-y-3 @xl:grid-cols-2">
-              <div className="min-w-0 space-y-3">
+              <div className="min-w-0 space-y-2">
                 <Description task={task} />
-                <ChecklistSection task={task} url={url} />
+                <SubtaskSection task={task} url={url} />
+                <DependencyPanel task={task} url={url} />
               </div>
               <div className="min-w-0 space-y-3">
+                <ChecklistSection task={task} url={url} />
                 <TaskResult task={task} />
-                <DependencyPanel task={task} url={url} />
               </div>
             </div>
           </div>
