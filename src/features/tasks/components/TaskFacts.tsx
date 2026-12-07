@@ -16,7 +16,7 @@ export function TaskFacts({ task, ctx, showStatus = true, oneLine = false, inter
     <div data-facts className={`flex items-center gap-x-2 gap-y-1 text-xs text-slate-600 ${oneLine ? 'flex-nowrap overflow-hidden whitespace-nowrap' : 'flex-wrap'}`}>
       <PersonName id={task.ownerId} variant="chip" size={20} interactive={interactive} />
       <span className={over ? 'font-semibold text-red-700' : ''}>
-        Hạn {formatDate(task.due)}
+        {task.due ? `Hạn ${formatDate(task.due)}` : 'Chưa có hạn'}
         {over && ' · Quá hạn'}
       </span>
       {showStatus && <Badge tone={STATUS_TONE[task.status]}>{STATUS_LABELS[task.status]}</Badge>}

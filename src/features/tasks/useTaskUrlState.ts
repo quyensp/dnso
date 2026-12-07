@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { parseLoc, serializeLoc, type Filters, type GroupMode } from './selectors'
+import { GROUP_LABELS, parseLoc, serializeLoc, type Filters, type GroupMode } from './selectors'
 
 export type ViewMode = 'bang' | 'lich' | 'gantt'
 export type GanttGroup = 'nguoi' | 'don-vi' | 'du-an'
@@ -23,7 +23,7 @@ export function useTaskUrlState() {
   const params = useMemo(() => new URLSearchParams(search), [search])
   const q = params.get('q') ?? ''
   const loc = params.get('loc') ?? ''
-  const nhom: GroupMode = params.get('nhom') === 'khong' ? 'khong' : 'du-an'
+  const nhom: GroupMode = (Object.keys(GROUP_LABELS) as GroupMode[]).find((m) => m === params.get('nhom')) ?? 'du-an'
   const viec = params.get('viec')
   /** Kiểu xem (R-103, R-120): bang | lich | gantt, vắng = Danh sách. */
   const xemRaw = params.get('xem')

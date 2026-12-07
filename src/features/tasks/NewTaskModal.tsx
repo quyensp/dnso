@@ -3,8 +3,10 @@ import { useRef, useState } from 'react'
 import { DEMO_NOW, ME } from '../../mock/demoToday'
 import { useDispatch, useStore } from '../../mock/store'
 import { projects } from '../../mock/projects'
-import type { ChecklistItem, Priority, Task } from '../../mock/types'
-import { addMinutes, formatDateTime, fromInputValue, isBefore, toInputValue } from '../../shared/format'
+import { personById } from '../../mock/directory'
+import { units } from '../../mock/units'
+import type { ChecklistItem, Priority, RepeatEvery, Task } from '../../mock/types'
+import { addMinutes, dayNumber, dayNumberOf, dayParts, formatDateTime, fromInputValue, isBefore, toInputValue } from '../../shared/format'
 import { Button } from '../../shared/ui/Button'
 import { DateTimeField } from '../../shared/ui/DateTimeField'
 import { Modal } from '../../shared/ui/Modal'
@@ -21,11 +23,13 @@ import { useDocViewer } from '../viewer/ViewerContext'
 import { ViewableRow } from '../viewer/ViewableRow'
 import { DependencyAdder, type NewRelation } from './components/DependencyAdder'
 import { PeopleMultiPicker, PeoplePicker } from './components/PeoplePicker'
+import { RichEditor } from './components/RichEditor'
+import { REPEAT_LABELS } from './repeat'
 import { leaveDueWarning } from '../hr/leaveRules'
 import { PRIORITY_LABELS, PRIORITY_ORDER } from './labels'
 import { describeRelationSentence, formatTaskId, validateTaskName } from './rules'
 
-type Group = 'time' | 'desc' | 'files' | 'project' | 'output' | 'people' | 'checklist' | 'deps'
+type Group = 'time' | 'repeat' | 'desc' | 'files' | 'project' | 'output' | 'people' | 'checklist' | 'deps'
 
 const GROUPS: { key: Group; label: string }[] = [
   { key: 'desc', label: 'Mô tả' },
@@ -36,6 +40,7 @@ const GROUPS: { key: Group; label: string }[] = [
   { key: 'checklist', label: 'Checklist' },
   { key: 'deps', label: 'Phụ thuộc' },
   { key: 'time', label: 'Thời gian' },
+  { key: 'repeat', label: 'Lặp lại' },
 ]
 
 const DEFAULT_DUE = `${toInputValue(DEMO_NOW).slice(0, 10)}T17:00`
@@ -46,6 +51,17 @@ const DUE_PRESETS: { label: string; minutes: number }[] = [
   { label: '1 ngày', minutes: 1440 },
   { label: '3 ngày', minutes: 4320 },
   { label: '1 tuần', minutes: 10080 },
+]
+/** YK-054: Thứ Sáu này, Cuối tháng (17:00). */
+const at17 = (dn: number) => {
+  const { y, m, d } = dayParts(dn)
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}T17:00`
+}
+const TODAY_N = dayNumber(DEMO_NOW)
+const DUE_DAYS: { label: string; value: string }[] = [
+  // Ngày 0 (01/01/1970) là thứ Năm, nên (n + 4) % 7 = 5 là thứ Sáu.
+  { label: 'Thứ Sáu này', value: at17(TODAY_N + ((5 - ((TODAY_N + 4) % 7) + 7) % 7)) },
+  { label: 'Cuối tháng', value: at17(dayNumberOf(dayParts(TODAY_N).y, dayParts(TODAY_N).m + 1, 1) - 1) },
 ]
 /** R-128: vai trò chọn được cho tệp đính kèm khi giao việc. */
 const FILE_ROLE_CHOICES: { value: 'DAU_VAO' | 'THAM_KHAO' | 'DANG_LAM'; label: string }[] = [
@@ -95,6 +111,12 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
   const [start, setStart] = useState(DEFAULT_START)
   const [preset, setPreset] = useState<string | null>(null)
   const [projectId, setProjectId] = useState('')
+  const [noDue, setNoDue] = useState(false)
+  const myUnit = personById.get(ME)?.unitId ?? ''
+  const [unitId, setUnitId] = useState(myUnit)
+  const [every, setEvery] = useState<RepeatEvery | ''>('')
+  const [until, setUntil] = useState('')
+  const [untilBad, setUntilBad] = useState(false)
   const [expectedOutput, setExpectedOutput] = useState('')
   const [followerIds, setFollowerIds] = useState<string[]>(prefill?.followerIds ?? [])
   const [items, setItems] = useState<string[]>([])
@@ -111,12 +133,15 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
 
   const leaveWarning = (dueIso: string) => leaveDueWarning(leaveRequests, ownerId, dueIso)
   const nameError = validateTaskName(name)
-  const pastDue = !!due && isBefore(fromInputValue(due), DEMO_NOW)
+  const pastDue = !noDue && !!due && isBefore(fromInputValue(due), DEMO_NOW)
   const dirty =
     name.trim() !== (prefill?.name ?? '') ||
     start !== DEFAULT_START ||
     ownerId !== ME ||
     due !== initialDue ||
+    noDue ||
+    unitId !== myUnit ||
+    every !== '' ||
     priority !== DEFAULT_PRIORITY ||
     description.trim() !== (prefill?.description ?? '').trim() ||
     projectId !== '' ||
@@ -162,7 +187,9 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
 
   const submit = () => {
     setTouched(true)
-    if (nameError || !due || dueBad || startBad) return
+    if (nameError || (!noDue && (!due || dueBad)) || startBad) return
+    const repeats = open.includes('repeat') && !!every && !noDue
+    if (repeats && untilBad) return
     const checklist: ChecklistItem[] = items.map((text, i) => ({ id: `c-${newId.slice(2)}-${i + 1}`, text, done: false }))
     const task: Task = {
       id: newId,
@@ -174,7 +201,9 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
       followerIds,
       status: 'MOI',
       priority,
-      due: fromInputValue(due),
+      due: noDue ? '' : fromInputValue(due),
+      unitId: unitId || undefined,
+      repeat: repeats ? { every: every as RepeatEvery, until: until ? fromInputValue(until) : undefined } : undefined,
       startDate: fromInputValue(start || DEFAULT_START),
       viewedBy: [],
       description: description.trim(),
@@ -264,7 +293,15 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
           />
           {touched && nameError && <p role="alert" className="mt-1 text-xs text-red-600">{nameError}</p>}
         </div>
-        <p className="text-xs text-slate-500">Giao lúc <strong className="text-slate-700">{formatDateTime(DEMO_NOW)}</strong></p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+          <span>Giao lúc <strong className="text-slate-700">{formatDateTime(DEMO_NOW)}</strong></span>
+          <label className="inline-flex min-w-0 items-center gap-1">
+            Đơn vị phụ trách
+            <select data-new-unit value={unitId} onChange={(e) => setUnitId(e.target.value)} className="h-7 min-w-0 max-w-64 rounded border border-slate-300 bg-white px-1 text-xs font-medium text-slate-700">
+              {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </label>
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <span className={label}>Phụ trách</span>
@@ -286,17 +323,44 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
                   onClick={() => {
                     setDue(toInputValue(addMinutes(DEMO_NOW, p.minutes)))
                     setPreset(p.label)
+                    setNoDue(false)
                   }}
                   className="rounded-full border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
                   {p.label}
                 </button>
               ))}
+              {DUE_DAYS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => {
+                    setDue(p.value)
+                    setPreset(p.label)
+                    setNoDue(false)
+                  }}
+                  className="rounded-full border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {p.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-pressed={noDue}
+                onClick={() => {
+                  setNoDue(!noDue)
+                  setPreset(null)
+                  setDueBad(false)
+                }}
+                className={`rounded-full border px-2.5 py-1 text-xs font-medium ${noDue ? 'border-indigo-600 bg-indigo-50 text-indigo-800' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}
+              >
+                Chưa có hạn
+              </button>
               {preset && due && <span className="text-xs font-medium text-indigo-700">→ {formatDateTime(fromInputValue(due))}</span>}
             </div>
-            <DateTimeField id="nt-due" value={due} onChange={(v) => { setDue(v); setPreset(null) }} onValidityChange={setDueBad} />
+            {!noDue && <DateTimeField id="nt-due" value={due} onChange={(v) => { setDue(v); setPreset(null) }} onValidityChange={setDueBad} />}
             {pastDue && <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Hạn đã qua</p>}
-            {!!due && !dueBad && leaveWarning(fromInputValue(due)) && <p data-leave-warning role="alert" className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">{leaveWarning(fromInputValue(due))}</p>}
+            {!noDue && !!due && !dueBad && leaveWarning(fromInputValue(due)) && <p data-leave-warning role="alert" className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">{leaveWarning(fromInputValue(due))}</p>}
           </div>
         </div>
 
@@ -321,15 +385,33 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
           <div>
             <label htmlFor="nt-start" className={label}>Bắt đầu</label>
             <DateTimeField id="nt-start" value={start} onChange={setStart} onValidityChange={setStartBad} />
-            {!!start && !!due && isBefore(fromInputValue(due), fromInputValue(start)) && (
+            {!noDue && !!start && !!due && isBefore(fromInputValue(due), fromInputValue(start)) && (
               <p className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Ngày bắt đầu sau hạn</p>
             )}
           </div>
         )}
+        {open.includes('repeat') && (
+          <div data-repeat-group>
+            <label htmlFor="nt-repeat" className={label}>Lặp lại</label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <select id="nt-repeat" value={every} onChange={(e) => setEvery(e.target.value as RepeatEvery | '')} className={input}>
+                <option value="">Không lặp</option>
+                {Object.entries(REPEAT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+              {every && (
+                <label className="flex items-center gap-2 text-xs text-slate-600">
+                  Đến
+                  <DateTimeField ariaLabel="Lặp đến ngày" value={until} onChange={setUntil} onValidityChange={setUntilBad} className="flex-1" />
+                </label>
+              )}
+            </div>
+            {every && <p className="mt-1 text-xs text-slate-500">{noDue ? 'Cần có hạn mới lặp được.' : 'Xong kỳ này thì hệ thống tạo việc kỳ sau. Để trống "Đến" nếu chưa biết ngày dừng.'}</p>}
+          </div>
+        )}
         {open.includes('desc') && (
           <div>
-            <label htmlFor="nt-desc" className={label}>Mô tả</label>
-            <textarea id="nt-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-md border border-slate-300 p-2 text-sm" />
+            <span className={label}>Mô tả</span>
+            <RichEditor id="nt-desc" label="Mô tả" value={description} onChange={setDescription} relatedIds={[...new Set([ownerId, ...followerIds])].filter((x) => x !== ME)} />
           </div>
         )}
         {open.includes('files') && (

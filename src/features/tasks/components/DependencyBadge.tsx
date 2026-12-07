@@ -25,7 +25,7 @@ export function DependencyBadge({ lines }: { lines: DepLine[] }) {
       {lines.map((l) => (
         <Badge key={l.text + (l.ownerId ?? '')} tone={l.text.startsWith('⏳') ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-800'} className="max-w-full">
           <span className="inline-flex min-w-0 items-center gap-1">
-            <span className="shrink-0">{l.text.trim()}</span>
+            <span className="max-w-48 truncate" title={l.text}>{l.text.trim()}</span>
             {l.ownerId && <PersonName id={l.ownerId} variant="inline" interactive={false} />}
           </span>
         </Badge>

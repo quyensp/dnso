@@ -14,7 +14,7 @@ import { isLeader, myRole, ROLE_LABELS, type Role } from '../roles/roles'
 import { PRIORITY_LABELS, PRIORITY_TONE } from '../tasks/labels'
 import { blockedByOf, blockingOutOf, firstLine, impactOf, isClosed, progressOf } from '../tasks/rules'
 import { GROUP_LABELS, LEAVE_STATUS_LABELS, TYPE_LABELS, describePeriod, formatAmount, isApproverOf, leaveBadgeLabel, upcomingLeaves } from '../hr/leaveRules'
-import { isOverdue, isPendingAcceptance, makeCtx, matchesFilters, relatedIdsOf, taskFlags, type Filters } from '../tasks/selectors'
+import { compareDue, dueBucket, isOverdue, isPendingAcceptance, isStuck, taskUnit, makeCtx, matchesFilters, relatedIdsOf, taskFlags, type Filters } from '../tasks/selectors'
 import type { Task } from '../../mock/types'
 
 const none: Filters = { scope: 'all', statuses: [], flags: [] }
@@ -128,7 +128,7 @@ export function HomePage() {
       .sort((a, b) => b.imp.count - a.imp.count || b.wait - a.wait || a.t.id.localeCompare(b.t.id))
       .slice(0, 5)
 
-  const mineOpen = tasks.filter((t) => t.ownerId === ME && !isClosed(t.status)).sort((a, b) => Date.parse(a.due) - Date.parse(b.due) || a.id.localeCompare(b.id))
+  const mineOpen = tasks.filter((t) => t.ownerId === ME && !isClosed(t.status)).sort((a, b) => compareDue(a, b) || a.id.localeCompare(b.id))
 
   const activity = useMemo(() => {
     const related = new Set(tasks.filter((t) => relatedIdsOf(t).includes(ME)).map((t) => t.id))
@@ -195,8 +195,6 @@ export function HomePage() {
   )
 
   const mineBlock = (title: string, limit: number, grouped: boolean) => {
-    const today = dayNumber(DEMO_NOW)
-    const bucket = (t: Task) => (isOverdue(t) ? 'Quá hạn' : dayNumber(t.due) === today ? 'Hôm nay' : dayNumber(t.due) <= today + 7 ? 'Trong 7 ngày tới' : 'Sau đó')
     const rows = mineOpen.slice(0, limit)
     const heads: string[] = []
     return (
@@ -205,7 +203,7 @@ export function HomePage() {
         <ul className="divide-y divide-slate-100">
           {rows.map((t) => {
             const p = progressOf(t, tasks)
-            const b = bucket(t)
+            const b = dueBucket(t)
             const showHead = grouped && !heads.includes(b)
             if (showHead) heads.push(b)
             return (
@@ -215,7 +213,7 @@ export function HomePage() {
                   {/* Mobile: tên việc một dòng riêng ở trên, mã và hạn xuống dòng dưới (không bị ép còn một chữ). */}
                   <span className="order-2 w-14 text-xs font-medium text-slate-500 md:order-none">{t.id}</span>
                   <span className="order-1 w-full min-w-0 text-sm font-medium md:order-none md:w-auto md:flex-1 md:truncate">{t.name}</span>
-                  <span className={`order-2 text-xs md:order-none ${isOverdue(t) ? 'font-semibold text-red-700' : 'text-slate-600'}`}>Hạn {formatDate(t.due)}{isOverdue(t) ? ' · Quá hạn' : ''}</span>
+                  <span className={`order-2 text-xs md:order-none ${isOverdue(t) ? 'font-semibold text-red-700' : 'text-slate-600'}`}>{t.due ? `Hạn ${formatDate(t.due)}` : 'Chưa có hạn'}{isOverdue(t) ? ' · Quá hạn' : ''}</span>
                   <span className="order-2 md:order-none"><Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge></span>
                   <span className="order-2 w-12 text-xs md:order-none text-slate-500">{p ? `${p.done}/${p.total}` : '—'}</span>
                 </button>
@@ -252,7 +250,7 @@ export function HomePage() {
   if (isLeader(role)) {
     const rows = units
       .map((u) => {
-        const mine = roots.filter((t) => unitOf(t) === u.id && !isClosed(t.status))
+        const mine = roots.filter((t) => taskUnit(t) === u.id && !isClosed(t.status))
         return { u, open: mine.length, overdue: mine.filter(isOverdue).length, blocked: mine.filter((t) => taskFlags(t, ctx).blocked).length }
       })
       .filter((r) => r.open > 0)
@@ -310,7 +308,7 @@ export function HomePage() {
     )
   } else if (role === 'TRUONG_PHONG') {
     const unitTasks = roots.filter((t) => unitOf(t) === myUnit)
-    const attention = unitTasks.filter((t) => !isClosed(t.status) && (isOverdue(t) || taskFlags(t, ctx).blocked)).sort((a, b) => Date.parse(a.due) - Date.parse(b.due))
+    const attention = unitTasks.filter((t) => !isClosed(t.status) && (isOverdue(t) || taskFlags(t, ctx).blocked)).sort(compareDue)
     const members = [...new Set(unitTasks.map((t) => t.ownerId))]
       .map((id) => {
         const mine = unitTasks.filter((t) => t.ownerId === id && !isClosed(t.status))
@@ -390,7 +388,14 @@ export function HomePage() {
                 </button>
               </li>
             ))}
-            {iWait.length === 0 && empty('Bạn không phải chờ ai.')}
+            {mineOpen.filter(isStuck).map((t) => (
+              <li key={t.id}>
+                <button type="button" data-i-stuck={t.id} onClick={() => open(t.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                  <strong>{t.id}</strong> chờ: {t.stuck!.note} · {daysSince(t.stuck!.since)} ngày
+                </button>
+              </li>
+            ))}
+            {iWait.length === 0 && !mineOpen.some(isStuck) && empty('Bạn không phải chờ ai.')}
           </ul>
         </Block>
         <Block id="nhac-toi" title="Nhắc tôi">

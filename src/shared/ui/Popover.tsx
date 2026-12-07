@@ -20,7 +20,7 @@ export function Popover({
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; max: number } | null>(null)
 
   const place = () => {
     const r = ref.current?.getBoundingClientRect()
@@ -28,7 +28,10 @@ export function Popover({
     const w = Math.min(width, window.innerWidth - 16)
     let left = align === 'right' ? r.right - w : r.left
     left = Math.max(8, Math.min(left, window.innerWidth - w - 8))
-    setPos((p) => (p && p.left === left && p.top === r.bottom + 4 ? p : { left, top: r.bottom + 4 }))
+    // Thiếu chỗ bên dưới thì mở lên trên.
+    const below = window.innerHeight - r.bottom - 12
+    const above = r.top - 12
+    setPos(below < 300 && above > below ? { left, bottom: window.innerHeight - r.top + 4, max: above } : { left, top: r.bottom + 4, max: below })
   }
 
   useLayoutEffect(() => {
@@ -70,8 +73,8 @@ export function Popover({
           <div
             ref={panel}
             data-popover-panel
-            style={{ width: Math.min(width, window.innerWidth - 16), left: pos.left, top: pos.top }}
-            className="fixed z-[70] rounded-lg border border-slate-200 bg-white p-3 shadow-lg"
+            style={{ width: Math.min(width, window.innerWidth - 16), left: pos.left, top: pos.top, bottom: pos.bottom, maxHeight: pos.max }}
+            className="fixed z-[70] overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 shadow-lg"
           >
             {children(() => setOpen(false))}
           </div>,

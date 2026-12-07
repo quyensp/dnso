@@ -1,7 +1,7 @@
 import { useTaskMenu } from '../taskMenu'
-import { ChevronDown, ChevronRight, SearchX } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Repeat, SearchX } from 'lucide-react'
 import { useState } from 'react'
-import { personById, personName, unitNameOfPerson } from '../../../mock/directory'
+import { personById, personName } from '../../../mock/directory'
 import type { Task } from '../../../mock/types'
 import { formatDate } from '../../../shared/format'
 import { Avatar } from '../../../shared/ui/Avatar'
@@ -11,8 +11,8 @@ import { Button } from '../../../shared/ui/Button'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { useIsMobile } from '../../../shared/useMediaQuery'
 import { PRIORITY_LABELS, PRIORITY_TONE, STATUS_LABELS, STATUS_TONE } from '../labels'
-import { progressOf } from '../rules'
-import { dependencyCell, isOverdue, type DataCtx, type Group, type Row } from '../selectors'
+import { isClosed, progressOf } from '../rules'
+import { dependencyCell, isOverdue, taskFlags, taskUnitName, type DataCtx, type Group, type Row, type TaskSort } from '../selectors'
 import type { TaskUrlState } from '../useTaskUrlState'
 import { DependencyBadge } from './DependencyBadge'
 import { COLUMN_LABELS, COLUMN_ORDER, type TaskColumn } from './TaskToolbar'
@@ -25,6 +25,9 @@ interface Props {
   url: TaskUrlState
   active: boolean
   highlightId: string | null
+  /** YK-052 */
+  sort: TaskSort | null
+  onSort: (s: TaskSort | null) => void
 }
 
 const WIDTHS: Record<TaskColumn, number> = { title: 320, owner: 190, due: 120, status: 120, priority: 100, deps: 230, code: 90, unit: 150, progress: 120, assigner: 160, followers: 150, start: 110 }
@@ -59,6 +62,7 @@ function FollowersCell({ ids }: { ids: string[] }) {
 
 function DueCell({ task }: { task: Task }) {
   const over = isOverdue(task)
+  if (!task.due) return <span className="text-slate-400">Chưa có hạn</span>
   return (
     <div className={over ? 'font-medium text-red-700' : ''}>
       {formatDate(task.due)}
@@ -67,7 +71,7 @@ function DueCell({ task }: { task: Task }) {
   )
 }
 
-export function TaskTable({ groups, ctx, columns, url, active, highlightId }: Props) {
+export function TaskTable({ groups, ctx, columns, url, active, highlightId, sort, onSort }: Props) {
   const mobile = useIsMobile()
   const [toggled, setToggled] = useState<Set<string>>(new Set())
   const cols = COLUMN_ORDER.filter((c) => c === 'title' || columns.includes(c))
@@ -129,7 +133,7 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId }: Pr
       <div className="space-y-4 px-3 py-3">
         {groups.map((g) => (
           <section key={g.id}>
-            {g.title && <h3 className="mb-2 text-sm font-semibold text-slate-700">{g.title}</h3>}
+            {g.title && <h3 className="mb-2 text-sm font-semibold text-slate-700">{g.title}{g.rows.length > 0 && <span className="ml-2 text-xs font-normal text-slate-500">{groupStats(g, ctx)}</span>}</h3>}
             {g.rows.length === 0 && <p className="rounded-md bg-white px-3 py-3 text-sm text-slate-500">{g.emptyLabel}</p>}
             <div className="space-y-2">
               {g.rows.flatMap(flatten).map(({ row, child }) => {
@@ -144,7 +148,7 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId }: Pr
                     className={`cursor-pointer rounded-lg border bg-white p-3 ${tm.isSelected(t.id) ? 'border-indigo-500 ring-1 ring-indigo-300' : 'border-slate-200'} ${child ? 'ml-4' : ''} ${row.muted ? 'opacity-60' : ''} ${highlightId === t.id ? 'row-flash' : ''}`}
                   >
                     <p className="text-sm font-semibold">{t.name}</p>
-                    <p className="flex flex-wrap items-center gap-x-1 text-xs text-slate-500">{t.id} · <PersonName id={t.ownerId} variant="inline" interactive={false} /> · Hạn {formatDate(t.due)}</p>
+                    <p className="flex flex-wrap items-center gap-x-1 text-xs text-slate-500">{t.id} · <PersonName id={t.ownerId} variant="inline" interactive={false} /> · {t.due ? `Hạn ${formatDate(t.due)}` : 'Chưa có hạn'}{t.repeat && !t.repeatNextId && <Repeat size={12} aria-label="Lặp lại" />}</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <Badge tone={STATUS_TONE[t.status]}>{STATUS_LABELS[t.status]}</Badge>
                       <Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge>
@@ -173,7 +177,8 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId }: Pr
       case 'title':
         return (
           <td key={c} className={`px-3 py-2 ${child ? 'pl-8' : ''}`}>
-            <p className="font-medium">{child && <span className="mr-1 text-slate-400">↳</span>}{t.name}</p>
+            <p className="font-medium">{child && <span className="mr-1 text-slate-400">↳</span>}{t.name}{t.repeat && !t.repeatNextId && <Repeat size={13} aria-label="Lặp lại" className="ml-1 inline text-indigo-600" />}</p>
+            {t.parentId && !child && <p className="text-xs text-slate-500">Việc nhỏ của {t.parentId}{ctx.byId.get(t.parentId) ? ` · ${ctx.byId.get(t.parentId)!.name}` : ''}</p>}
             {toggleBtn(row)}
           </td>
         )
@@ -191,7 +196,7 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId }: Pr
         return (
           <td key={c} className="px-3 py-2 text-slate-700">
             {c === 'code' && t.id}
-            {c === 'unit' && unitNameOfPerson(t.ownerId)}
+            {c === 'unit' && taskUnitName(t)}
             {c === 'progress' && <ProgressCell task={t} ctx={ctx} />}
             {c === 'assigner' && <PersonName id={t.assignerId} variant="chip" size={20} />}
             {c === 'followers' && <FollowersCell ids={t.followerIds} />}
@@ -212,8 +217,17 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId }: Pr
       <thead>
         <tr>
           {cols.map((c) => (
-            <th key={c} data-col={c} data-col-owner={c === anchorCol ? '' : undefined} className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 px-3 py-2 text-left text-xs font-semibold uppercase text-slate-600">
-              {COLUMN_LABELS[c]}
+            <th key={c} data-col={c} aria-sort={sort?.col === c ? (sort.desc ? 'descending' : 'ascending') : undefined} data-col-owner={c === anchorCol ? '' : undefined} className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 px-3 py-2 text-left text-xs font-semibold uppercase text-slate-600">
+              <button
+                type="button"
+                data-sort={c}
+                title="Bấm để sắp xếp"
+                onClick={() => onSort(sort?.col !== c ? { col: c, desc: false } : sort.desc ? null : { col: c, desc: true })}
+                className={`inline-flex items-center gap-0.5 text-left uppercase hover:text-indigo-700 ${sort?.col === c ? 'text-indigo-700' : ''}`}
+              >
+                {COLUMN_LABELS[c]}
+                {sort?.col === c && (sort.desc ? <ChevronDown size={13} /> : <ChevronUp size={13} />)}
+              </button>
             </th>
           ))}
           <th className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100" />
@@ -221,7 +235,7 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId }: Pr
       </thead>
       <tbody>
         {groups.map((g) => (
-          <GroupRows key={g.id} g={g} colSpan={colSpan}>
+          <GroupRows key={g.id} g={g} ctx={ctx} colSpan={colSpan}>
             {g.rows.flatMap(flatten).map(({ row, child }) => {
               const t = row.task
               return (
@@ -250,13 +264,22 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId }: Pr
   )
 }
 
-function GroupRows({ g, colSpan, children }: { g: Group; colSpan: number; children: React.ReactNode }) {
+/** YK-052: số việc đang mở, quá hạn, nghẽn của nhóm (tính cả việc nhỏ khớp). */
+function groupStats(g: Group, ctx: DataCtx): string {
+  const open = g.rows.flatMap((r) => [r, ...r.children]).filter((r) => !r.muted && !isClosed(r.task.status)).map((r) => r.task)
+  const over = open.filter(isOverdue).length
+  const stuck = open.filter((t) => taskFlags(t, ctx).blocked).length
+  return [`${open.length} đang mở`, over ? `${over} quá hạn` : '', stuck ? `${stuck} nghẽn` : ''].filter(Boolean).join(' · ')
+}
+
+function GroupRows({ g, ctx, colSpan, children }: { g: Group; ctx: DataCtx; colSpan: number; children: React.ReactNode }) {
   return (
     <>
       {g.title && (
         <tr>
           <td colSpan={colSpan} className="bg-slate-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
             {g.title} <span className="font-normal text-slate-400">· {g.rows.length}</span>
+            {g.rows.some((r) => [r, ...r.children].some((x) => !x.muted && !isClosed(x.task.status))) && <span data-group-stats className="ml-2 font-normal normal-case text-slate-500">{groupStats(g, ctx)}</span>}
           </td>
         </tr>
       )}

@@ -2,6 +2,7 @@ import { ArrowLeft, CheckCircle2, Maximize2, Minimize2, Plus, Undo2, X } from 'l
 import { useEffect, useRef, useState } from 'react'
 import { ME } from '../../mock/demoToday'
 import { projectById } from '../../mock/directory'
+import { units } from '../../mock/units'
 import { useDispatch, useLookups, useStore } from '../../mock/store'
 import type { DocRole, Task } from '../../mock/types'
 import { useIsMobile } from '../../shared/useMediaQuery'
@@ -16,6 +17,9 @@ import { TaskDocs } from './components/TaskDocs'
 import { TaskLeaveNotes } from './components/TaskLeaveNotes'
 import { TaskPropertyBar } from './components/TaskPropertyBar'
 import { TaskResult } from './components/TaskResult'
+import { RichEditor, RichView } from './components/RichEditor'
+import { relatedIdsOf, taskUnit } from './selectors'
+import { validateTaskName } from './rules'
 import { draftFromFile, dragHasFiles } from './chatFiles'
 import { ROLE_LABELS } from './labels'
 import { useDrafts } from './useComposerDraft'
@@ -65,7 +69,7 @@ function Description({ task }: { task: Task }) {
     return (
       <section aria-label="Mô tả" className="space-y-2">
         <h3 className="text-sm font-semibold text-slate-800">Mô tả</h3>
-        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={4} aria-label="Mô tả" className="w-full rounded border border-slate-300 p-2 text-sm" />
+        <RichEditor autoFocus label="Mô tả" value={draft} onChange={setDraft} relatedIds={relatedIdsOf(task)} />
         <div className="flex gap-2">
           <Button size="sm" variant="primary" onClick={save}>Lưu</Button>
           <Button size="sm" onClick={() => { setDraft(task.description); setEditing(false) }}>Huỷ</Button>
@@ -83,12 +87,53 @@ function Description({ task }: { task: Task }) {
   return (
     <section aria-label="Mô tả" className="space-y-1">
       <h3 className="text-sm font-semibold text-slate-800">Mô tả</h3>
-      <p className={`text-sm text-slate-700 ${open ? '' : 'line-clamp-2'}`}>{task.description}</p>
+      <RichView value={task.description} className={`text-sm text-slate-700 ${open ? '' : 'max-h-20 overflow-hidden'}`} />
       <div className="flex gap-3 text-xs">
         <button type="button" className="text-indigo-700 underline" onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem thêm'}</button>
         <button type="button" className="text-slate-600 underline" onClick={() => { setDraft(task.description); setEditing(true) }}>Sửa</button>
       </div>
     </section>
+  )
+}
+
+/** YK-050: bấm vào tên để sửa; Enter lưu, Esc bỏ. */
+function TaskTitle({ task }: { task: Task }) {
+  const dispatch = useDispatch()
+  const [draft, setDraft] = useState<string | null>(null)
+  if (draft === null) {
+    return (
+      <h2 className="text-lg font-semibold leading-snug">
+        <button type="button" data-edit-title title="Bấm để sửa tên" onClick={() => setDraft(task.name)} className="-mx-1 cursor-text rounded px-1 text-left hover:bg-slate-100">
+          {task.name}
+        </button>
+      </h2>
+    )
+  }
+  const error = validateTaskName(draft)
+  const save = () => {
+    if (!error && draft.trim() !== task.name) dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { name: draft.trim() } })
+    setDraft(null)
+  }
+  return (
+    <div>
+      <input
+        autoFocus
+        aria-label="Tên việc"
+        aria-invalid={!!error}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && !error) e.currentTarget.blur()
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            setDraft(null)
+          }
+        }}
+        className={`w-full rounded border px-1 text-lg font-semibold leading-snug ${error ? 'border-red-500' : 'border-slate-300'}`}
+      />
+      {error && <p role="alert" className="mt-1 text-xs text-red-600">{error}</p>}
+    </div>
   )
 }
 
@@ -251,8 +296,18 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
             <p className="text-xs text-slate-500">
               {task.id}
               {project ? ` · ${project.name}` : ' · Không thuộc dự án'}
+              {' · '}
+              <select
+                aria-label="Đơn vị phụ trách"
+                title="Đơn vị phụ trách"
+                value={taskUnit(task) ?? ''}
+                onChange={(e) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { unitId: e.target.value } })}
+                className="max-w-full cursor-pointer rounded border-0 bg-transparent p-0 text-xs text-slate-500 hover:text-indigo-700"
+              >
+                {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              </select>
             </p>
-            <h2 className="text-lg font-semibold leading-snug">{task.name}</h2>
+            <TaskTitle key={task.id} task={task} />
             {parent && (
               <button type="button" onClick={() => url.openTask(parent.id, true)} className="mt-1 text-xs text-indigo-700 hover:underline">
                 Việc nhỏ của {parent.id} · {parent.name}

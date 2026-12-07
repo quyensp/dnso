@@ -22,6 +22,7 @@ export function dayNumber(iso: string): number {
 }
 
 export function formatDate(iso: string): string {
+  if (!iso) return 'chưa có'
   const p = parts(iso)
   return `${pad(p.d)}/${pad(p.m)}/${p.y}`
 }
@@ -32,11 +33,13 @@ export function formatShortDate(iso: string): string {
 }
 
 export function formatDateTime(iso: string): string {
+  if (!iso) return 'chưa có'
   const p = parts(iso)
   return `${pad(p.d)}/${pad(p.m)}/${p.y} ${pad(p.hh)}:${pad(p.mm)}`
 }
 
 export function toInputValue(iso: string): string {
+  if (!iso) return ''
   const p = parts(iso)
   return `${p.y}-${pad(p.m)}-${pad(p.d)}T${pad(p.hh)}:${pad(p.mm)}`
 }

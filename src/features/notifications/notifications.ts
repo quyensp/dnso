@@ -1,3 +1,4 @@
+import { mentionsPerson } from '../../shared/rich/richText'
 import { DEMO_NOW, ME } from '../../mock/demoToday'
 import { baselineNotifications } from '../../mock/notifications'
 import type { LeaveRequest } from '../../mock/leaveRequests'
@@ -50,6 +51,9 @@ export function buildNotifications(tasks: Task[], messages: Message[], fired: st
   for (const t of tasks) {
     if (t.status === 'CHO_DUYET' && t.approverId === ME) {
       out.push({ id: `du-${t.id}`, kind: 'DUYET', taskId: t.id, text: `${t.id} đang chờ bạn duyệt`, at: DEMO_NOW, urgent: true })
+    }
+    if (t.assignerId !== ME && mentionsPerson(t.description, ME)) {
+      out.push({ id: `md-${t.id}`, kind: 'NHAC', taskId: t.id, actorId: t.assignerId, text: `nhắc bạn trong mô tả ${t.id} · ${t.name}`, at: DEMO_NOW, urgent: true })
     }
     if (t.ownerId === ME && isOverdue(t)) {
       out.push({ id: `qh-${t.id}`, kind: 'QUA_HAN', taskId: t.id, text: `${t.id} đã quá hạn (hạn ${formatDate(t.due)})`, at: t.due, urgent: true })

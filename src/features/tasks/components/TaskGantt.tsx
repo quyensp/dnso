@@ -1,7 +1,7 @@
 import { useTaskMenu } from '../taskMenu'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DEMO_NOW } from '../../../mock/demoToday'
-import { personById, personName, projectById, unitById } from '../../../mock/directory'
+import { personName, projectById, unitById } from '../../../mock/directory'
 import { useStore } from '../../../mock/store'
 import type { Task } from '../../../mock/types'
 import { isLeaveAbsence } from '../../hr/leaveRules'
@@ -12,7 +12,7 @@ import { useIsMobile } from '../../../shared/useMediaQuery'
 import { weekdayIndex, taskSpan } from '../calendar'
 import { BAR_TONE } from '../labels'
 import { isActiveBlocking, isClosed } from '../rules'
-import { isOverdue, type DataCtx } from '../selectors'
+import { isOverdue, taskUnit, type DataCtx } from '../selectors'
 import type { GanttGroup, TaskUrlState } from '../useTaskUrlState'
 import { TaskFacts } from './TaskFacts'
 
@@ -42,7 +42,7 @@ export function ganttGroups(tasks: Task[], by: GanttGroup): { key: string; label
   const keyOf = (t: Task): [string, string] => {
     if (by === 'nguoi') return [t.ownerId, personName(t.ownerId)]
     if (by === 'don-vi') {
-      const u = personById.get(t.ownerId)?.unitId ?? ''
+      const u = taskUnit(t) ?? ''
       return [u, unitById.get(u)?.name ?? u]
     }
     return [t.projectId ?? '-', t.projectId ? (projectById.get(t.projectId)?.name ?? t.projectId) : 'Không thuộc dự án']
@@ -214,10 +214,10 @@ export function TaskGantt({ tasks, ctx, url, groups }: { tasks: Task[]; ctx: Dat
                     <button
                       type="button"
                       data-gantt-bar={t.id}
-                      title={`${t.id} · ${t.name}`}
+                      title={`${t.id} · ${t.name}${t.due ? '' : ' · chưa có hạn'}`}
                       {...tm.hostProps(t.id)}
                       onClick={() => url.openTask(t.id)}
-                      className={`absolute truncate rounded px-1.5 text-left text-[11px] font-medium ${BAR_TONE[t.status]} ${isOverdue(t) ? 'border border-red-500' : ''}`}
+                      className={`absolute truncate rounded px-1.5 text-left text-[11px] font-medium ${BAR_TONE[t.status]} ${isOverdue(t) ? 'border border-red-500' : ''} ${t.due ? '' : 'border border-dashed border-slate-500 opacity-70'}`}
                       style={{ left: x1, width: w, top: (ROW_H - BAR_H) / 2, height: BAR_H }}
                     >
                       {t.id}

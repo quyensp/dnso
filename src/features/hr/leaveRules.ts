@@ -270,6 +270,7 @@ export function leaveBadgeLabel(rs: LeaveRequest[]): string {
 
 /** Cảnh báo khi hạn việc rơi vào ngày nghỉ của người phụ trách; chọn vẫn được (R-144a). */
 export function leaveDueWarning(requests: LeaveRequest[], personId: string, dueIso: string): string | null {
+  if (!dueIso) return null
   const r = leaveOnDay(requests, personId, dayNumber(dueIso))
   return r ? `${personById.get(personId)?.name ?? personId} có đơn nghỉ ${leaveSpanLabel(r).replace('Nghỉ ', '')} (${r.id}): hạn việc rơi vào ngày nghỉ.` : null
 }

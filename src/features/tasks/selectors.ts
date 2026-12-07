@@ -1,10 +1,12 @@
 import { DEMO_NOW, ME } from '../../mock/demoToday'
+import { personName, unitById } from '../../mock/directory'
 import { projects } from '../../mock/projects'
 import { people } from '../../mock/people'
-import type { Dependency, Message, StatusCode, Task, TaskDoc } from '../../mock/types'
-import { isBefore, normalize } from '../../shared/format'
+import type { Dependency, Message, Priority, StatusCode, Task, TaskDoc } from '../../mock/types'
+import { dayNumber, isBefore, normalize } from '../../shared/format'
 import { searchPeople } from '../people/search'
-import { blockedByOf, blockingOutOf, isClosed, toTaskMap, type TaskMap } from './rules'
+import { PRIORITY_ORDER, STATUS_ORDER } from './labels'
+import { blockedByOf, blockingOutOf, isClosed, progressOf, toTaskMap, type TaskMap } from './rules'
 
 export type Scope = 'all' | 'own' | 'assigned' | 'follow' | 'approve' | 'unit'
 export type Flag = 'overdue' | 'blocked' | 'blocking'
@@ -19,6 +21,35 @@ export interface Filters {
   unit?: string
   /** Việc Hoàn thành có Output chính, nghiệm thu "Chưa" (Kết quả chờ nghiệm thu, R-135). */
   accept?: boolean
+  /** YK-051 */
+  project?: string
+  priority?: Priority
+  /** 'hom-nay' | '7-ngay' | 'khong-han' | 'YYYY-MM-DD..YYYY-MM-DD' (một đầu có thể trống). */
+  due?: string
+}
+
+export const NO_PROJECT = 'none'
+export const DUE_LABELS: Record<string, string> = { 'hom-nay': 'Hôm nay', '7-ngay': '7 ngày tới', 'khong-han': 'Chưa có hạn' }
+const DUE_RANGE = /^(\d{4}-\d{2}-\d{2})?\.\.(\d{4}-\d{2}-\d{2})?$/
+export const parseDueRange = (due?: string): { from: string; to: string } | null => {
+  const m = due ? DUE_RANGE.exec(due) : null
+  return m ? { from: m[1] ?? '', to: m[2] ?? '' } : null
+}
+const vnDate = (d: string) => (d ? d.split('-').reverse().join('/') : '…')
+export function dueFilterLabel(due: string): string {
+  const r = parseDueRange(due)
+  return r ? `${vnDate(r.from)} – ${vnDate(r.to)}` : (DUE_LABELS[due] ?? due)
+}
+function matchesDue(t: Task, due: string): boolean {
+  if (due === 'khong-han') return !t.due
+  if (!t.due) return false
+  const d = dayNumber(t.due)
+  const today = dayNumber(DEMO_NOW)
+  if (due === 'hom-nay') return d === today
+  if (due === '7-ngay') return d >= today && d <= today + 7
+  const r = parseDueRange(due)
+  const day = (s: string) => dayNumber(`${s}T12:00:00+07:00`)
+  return !r || ((!r.from || d >= day(r.from)) && (!r.to || d <= day(r.to)))
 }
 
 export const EMPTY_FILTERS: Filters = { scope: 'all', statuses: [], flags: [] }
@@ -49,6 +80,9 @@ export function parseLoc(loc: string | null): Filters {
     const [k, v] = token.split(':')
     if (k === 'owner' && v) f.owner = v
     if (k === 'unit' && v) f.unit = v
+    if (k === 'prj' && (v === NO_PROJECT || projects.some((p) => p.id === v))) f.project = v
+    if (k === 'pri' && PRIORITY_ORDER.includes(v as Priority)) f.priority = v as Priority
+    if (k === 'due' && v && (v in DUE_LABELS || DUE_RANGE.test(v))) f.due = v
     if (k === 'acc' && v === 'cho') f.accept = true
     if (k === 'scope' && SCOPES.includes(v as Scope)) f.scope = v as Scope
     else if (k === 'st' && STATUSES.includes(v as StatusCode) && !f.statuses.includes(v as StatusCode)) f.statuses.push(v as StatusCode)
@@ -64,11 +98,14 @@ export function serializeLoc(f: Filters): string {
   for (const fl of f.flags) tokens.push(`flag:${fl}`)
   if (f.owner) tokens.push(`owner:${f.owner}`)
   if (f.unit) tokens.push(`unit:${f.unit}`)
+  if (f.project) tokens.push(`prj:${f.project}`)
+  if (f.priority) tokens.push(`pri:${f.priority}`)
+  if (f.due) tokens.push(`due:${f.due}`)
   if (f.accept) tokens.push('acc:cho')
   return tokens.join(',')
 }
 
-export const countFilters = (f: Filters): number => (f.scope !== 'all' ? 1 : 0) + f.statuses.length + f.flags.length + (f.owner ? 1 : 0) + (f.unit ? 1 : 0) + (f.accept ? 1 : 0)
+export const countFilters = (f: Filters): number => (f.scope !== 'all' ? 1 : 0) + f.statuses.length + f.flags.length + (f.owner ? 1 : 0) + (f.unit ? 1 : 0) + (f.accept ? 1 : 0) + (f.project ? 1 : 0) + (f.priority ? 1 : 0) + (f.due ? 1 : 0)
 
 /** R-25 */
 export const isOverdue = (t: Task): boolean => !isClosed(t.status) && isBefore(t.due, DEMO_NOW)
@@ -88,6 +125,20 @@ export const isPendingAcceptance = (t: Task, taskDocs: TaskDoc[]): boolean =>
   t.status === 'HOAN_THANH' && t.outputAcceptance === 'CHUA' && taskDocs.some((td) => td.taskId === t.id && td.primary)
 
 const personUnit = (id: string): string | undefined => people.find((p) => p.id === id)?.unitId
+
+/** YK-046: đơn vị phụ trách của việc; không ghi thì theo người phụ trách. */
+export const taskUnit = (t: Task): string | undefined => t.unitId ?? personUnit(t.ownerId)
+export const taskUnitName = (t: Task): string => unitById.get(taskUnit(t) ?? '')?.name ?? ''
+
+/** Việc mẹ, việc nhỏ, hạn: chưa có hạn xếp cuối (YK-054). */
+export const compareDue = (a: Task, b: Task): number => {
+  const x = a.due ? Date.parse(a.due) : Infinity
+  const y = b.due ? Date.parse(b.due) : Infinity
+  return x < y ? -1 : x > y ? 1 : 0
+}
+
+/** YK-057: báo nghẽn còn hiệu lực. */
+export const isStuck = (t: Task): boolean => !!t.stuck && !isClosed(t.status)
 
 export function matchesScope(t: Task, scope: Scope): boolean {
   switch (scope) {
@@ -109,7 +160,7 @@ export function matchesScope(t: Task, scope: Scope): boolean {
 export function taskFlags(t: Task, ctx: DataCtx) {
   return {
     overdue: isOverdue(t),
-    blocked: blockedByOf(t.id, ctx.deps, ctx.byId).length > 0,
+    blocked: isStuck(t) || blockedByOf(t.id, ctx.deps, ctx.byId).length > 0,
     blocking: blockingOutOf(t.id, ctx.deps, ctx.byId).length > 0,
   }
 }
@@ -124,7 +175,10 @@ export function matchesQuery(t: Task, q: string): boolean {
 export function matchesFilters(t: Task, f: Filters, q: string, ctx: DataCtx): boolean {
   if (!matchesScope(t, f.scope)) return false
   if (f.owner && t.ownerId !== f.owner) return false
-  if (f.unit && personUnit(t.ownerId) !== f.unit) return false
+  if (f.unit && taskUnit(t) !== f.unit) return false
+  if (f.project && (t.projectId ?? NO_PROJECT) !== f.project) return false
+  if (f.priority && t.priority !== f.priority) return false
+  if (f.due && !matchesDue(t, f.due)) return false
   if (f.accept && !isPendingAcceptance(t, ctx.taskDocs)) return false
   if (f.statuses.length && !f.statuses.includes(t.status)) return false
   if (f.flags.length) {
@@ -149,10 +203,41 @@ export function compareTasks(a: Task, b: Task): number {
   const oa = isOverdue(a) ? 0 : 1
   const ob = isOverdue(b) ? 0 : 1
   if (oa !== ob) return oa - ob
-  const da = new Date(a.due).getTime()
-  const db = new Date(b.due).getTime()
-  if (da !== db) return da - db
-  return a.id.localeCompare(b.id)
+  return compareDue(a, b) || a.id.localeCompare(b.id)
+}
+
+/** YK-052: sắp theo cột khi bấm tiêu đề; chưa có hạn luôn ở cuối. */
+export interface TaskSort {
+  col: string
+  desc: boolean
+}
+export function sorter(sort: TaskSort | null, ctx: DataCtx): (a: Task, b: Task) => number {
+  if (!sort) return compareTasks
+  const ratio = (t: Task) => {
+    const p = progressOf(t, ctx.tasks)
+    return p ? p.done / p.total : -1
+  }
+  const text = (g: (t: Task) => string) => (a: Task, b: Task) => g(a).localeCompare(g(b), 'vi')
+  const num = (g: (t: Task) => number) => (a: Task, b: Task) => g(a) - g(b)
+  const by: Record<string, (a: Task, b: Task) => number> = {
+    title: text((t) => t.name),
+    owner: text((t) => personName(t.ownerId).split(' ').reverse().join(' ')),
+    assigner: text((t) => personName(t.assignerId).split(' ').reverse().join(' ')),
+    due: compareDue,
+    status: num((t) => STATUS_ORDER.indexOf(t.status)),
+    priority: num((t) => PRIORITY_ORDER.indexOf(t.priority)),
+    deps: num((t) => dependencyCell(t, ctx).length),
+    code: text((t) => t.id),
+    unit: text(taskUnitName),
+    progress: num(ratio),
+    followers: num((t) => t.followerIds.length),
+    start: num((t) => Date.parse(t.startDate)),
+  }
+  const cmp = by[sort.col] ?? compareTasks
+  return (a, b) => {
+    if (sort.col === 'due' && !a.due !== !b.due) return a.due ? -1 : 1
+    return (sort.desc ? -1 : 1) * cmp(a, b) || a.id.localeCompare(b.id)
+  }
 }
 
 export interface Row {
@@ -169,14 +254,28 @@ export interface Group {
   emptyLabel?: string
 }
 
-export type GroupMode = 'du-an' | 'khong'
+export type GroupMode = 'du-an' | 'han' | 'nguoi' | 'khong'
+export const GROUP_LABELS: Record<GroupMode, string> = { 'du-an': 'Theo dự án', han: 'Theo hạn', nguoi: 'Theo người', khong: 'Không nhóm' }
+/** Theo hạn, Theo người: việc nhỏ có hạn và người riêng nên là dòng riêng, không lồng dưới việc mẹ (YK-052). */
+export const isFlatGroup = (m: GroupMode): boolean => m === 'han' || m === 'nguoi'
 
-export function buildList(ctx: DataCtx, f: Filters, q: string, mode: GroupMode) {
+/** Nhóm hạn dùng chung cho Danh sách và Tổng quan. */
+export const DUE_BUCKETS = ['Quá hạn', 'Hôm nay', 'Trong 7 ngày tới', 'Sau đó', 'Chưa có hạn'] as const
+export function dueBucket(t: Task): (typeof DUE_BUCKETS)[number] {
+  if (!t.due) return 'Chưa có hạn'
+  if (isOverdue(t)) return 'Quá hạn'
+  const d = dayNumber(t.due)
+  const today = dayNumber(DEMO_NOW)
+  return d <= today ? 'Hôm nay' : d <= today + 7 ? 'Trong 7 ngày tới' : 'Sau đó'
+}
+
+export function buildList(ctx: DataCtx, f: Filters, q: string, mode: GroupMode, sort: TaskSort | null = null) {
+  const cmp = sorter(sort, ctx)
   const active = countFilters(f) > 0 || q.trim().length > 0
   const matches = new Set(ctx.tasks.filter((t) => matchesFilters(t, f, q, ctx)).map((t) => t.id))
   const roots: Row[] = []
-  for (const t of [...ctx.tasks].filter((x) => !x.parentId).sort(compareTasks)) {
-    const subs = ctx.tasks.filter((x) => x.parentId === t.id).sort(compareTasks)
+  for (const t of [...ctx.tasks].filter((x) => !x.parentId).sort(cmp)) {
+    const subs = ctx.tasks.filter((x) => x.parentId === t.id).sort(cmp)
     const children = (active ? subs.filter((s) => matches.has(s.id)) : subs).map((s) => ({
       task: s,
       muted: false,
@@ -190,6 +289,18 @@ export function buildList(ctx: DataCtx, f: Filters, q: string, mode: GroupMode) 
   const matchCount = matches.size
   const matched = ctx.tasks.filter((t) => matches.has(t.id))
   const matchRoots = ctx.tasks.filter((t) => !t.parentId && matches.has(t.id)).length
+  if (isFlatGroup(mode)) {
+    const flat: Row[] = [...matched].sort(cmp).map((task) => ({ task, muted: false, children: [] }))
+    const CLOSED = 'Đã đóng'
+    const keyOf = (t: Task) => (mode === 'nguoi' ? t.ownerId : isClosed(t.status) ? CLOSED : dueBucket(t))
+    const keys = mode === 'nguoi'
+      ? [...new Set(matched.map((t) => t.ownerId))].sort((a, b) => personName(a).split(' ').reverse().join(' ').localeCompare(personName(b).split(' ').reverse().join(' '), 'vi'))
+      : [...DUE_BUCKETS, CLOSED]
+    const flatGroups: Group[] = keys
+      .map((k) => ({ id: k, title: mode === 'nguoi' ? personName(k) : k, rows: flat.filter((r) => keyOf(r.task) === k) }))
+      .filter((g) => g.rows.length > 0)
+    return { groups: flatGroups, matchCount, matchRoots, active, matched }
+  }
   if (mode === 'khong') {
     return { groups: [{ id: 'all', title: '', rows: roots }] as Group[], matchCount, matchRoots, active, matched }
   }
@@ -224,6 +335,7 @@ export function dependencyCell(t: Task, ctx: DataCtx): DepLine[] {
   } else if (waits.length >= 2) {
     out.push({ text: `⏳ Chờ ${waits.length} việc` })
   }
+  if (isStuck(t)) out.push({ text: `⏳ Chờ: ${t.stuck!.note}` })
   if (blocks.length > 0) out.push({ text: `⛔ Gây nghẽn ${blocks.length} việc` })
   return out
 }

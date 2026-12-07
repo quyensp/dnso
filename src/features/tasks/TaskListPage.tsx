@@ -18,7 +18,8 @@ import { TaskTable } from './components/TaskTable'
 import { COLUMN_ORDER, DEFAULT_COLUMNS, TaskToolbar, ViewSummary, type TaskColumn } from './components/TaskToolbar'
 import { DISABLED_TIP } from './labels'
 import { NewTaskModal } from './NewTaskModal'
-import { buildList, makeCtx, matchesFilters, pinnedCounts } from './selectors'
+import { exportTasks } from './exportExcel'
+import { buildList, isFlatGroup, makeCtx, matchesFilters, pinnedCounts, type TaskSort } from './selectors'
 import { TaskDetailPanel } from './TaskDetailPanel'
 import { queryString, useTaskUrlState } from './useTaskUrlState'
 
@@ -34,6 +35,13 @@ function readColumns(): TaskColumn[] {
   if (!raw) return DEFAULT_COLUMNS
   const set = new Set(raw.split(','))
   return COLUMN_ORDER.filter((c) => c === 'title' || set.has(c))
+}
+
+/** YK-052: cột đang sắp xếp, nhớ trong phiên. */
+const SORT_KEY = 'sp007.tasks.sort'
+function readSort(): TaskSort | null {
+  const [col, dir] = (readSession(SORT_KEY) ?? '').split(':')
+  return COLUMN_ORDER.some((c) => c === col) ? { col, desc: dir === 'desc' } : null
 }
 
 /** SCR-P-TASK-001. Danh sách luôn mounted; panel là overlay anh em (R-15). */
@@ -57,10 +65,18 @@ export function TaskListPage() {
   /** Cột Đã huỷ của Bảng đang mở? (quyết định số đếm của Bảng) */
   const [cancelledOpen, setCancelledOpen] = useState(false)
 
+  const [sort, setSortState] = useState<TaskSort | null>(readSort)
+  const setSort = (s: TaskSort | null) => {
+    setSortState(s)
+    writeSession(SORT_KEY, s ? `${s.col}:${s.desc ? 'desc' : 'asc'}` : '')
+  }
+
   const ctx = useMemo(() => makeCtx(tasks, dependencies, taskDocs), [tasks, dependencies, taskDocs])
-  const list = useMemo(() => buildList(ctx, url.filters, url.q, url.nhom), [ctx, url.filters, url.q, url.nhom])
+  const list = useMemo(() => buildList(ctx, url.filters, url.q, url.nhom, sort), [ctx, url.filters, url.q, url.nhom, sort])
   const ganttGrouped = useMemo(() => ganttGroups(list.matched, url.gom), [list.matched, url.gom])
-  const cards = useMemo(() => statCards(url.xem, ctx, url.filters, url.q, ganttGrouped.length, cancelledOpen), [url.xem, ctx, url.filters, url.q, ganttGrouped.length, cancelledOpen])
+  const cards = useMemo(() => statCards(url.xem, ctx, url.filters, url.q, ganttGrouped.length, cancelledOpen, isFlatGroup(url.nhom)), [url.xem, ctx, url.filters, url.q, ganttGrouped.length, cancelledOpen, url.nhom])
+  /** Việc khớp theo đúng thứ tự đang hiện ở Danh sách (xuất Excel, chọn dải bằng Shift). */
+  const shown = useMemo(() => list.groups.flatMap((g) => g.rows.flatMap((r) => [r, ...r.children])).filter((r) => !r.muted).map((r) => r.task), [list])
   const pinned = useMemo(() => pinnedCounts(ctx), [ctx])
 
   // R-115: nhớ kiểu xem + lọc dùng gần nhất trong phiên (không kèm việc đang mở). Layout effect để ghi xong trước khi người dùng kịp bấm đi chỗ khác.
@@ -127,8 +143,25 @@ export function TaskListPage() {
                 </Button>
               )}
             >
-              {() => (
+              {(close) => (
                 <ul>
+                  <li>
+                    <button
+                      type="button"
+                      data-export-excel
+                      disabled={shown.length === 0}
+                      onClick={() => {
+                        close()
+                        exportTasks(shown, columns, ctx).then(
+                          (name) => toast({ title: `Đã xuất ${shown.length} việc`, detail: name }),
+                          () => toast({ title: 'Chưa xuất được Excel, thử lại' }),
+                        )
+                      }}
+                      className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 disabled:text-slate-400"
+                    >
+                      Xuất Excel ({shown.length} việc)
+                    </button>
+                  </li>
                   {['Nhập từ Excel', 'Kết nối trợ lý AI'].map((x) => (
                     <li key={x}>
                       <button type="button" disabled title={DISABLED_TIP} className="w-full cursor-not-allowed rounded px-2 py-1.5 text-left text-sm text-slate-400">
@@ -142,11 +175,11 @@ export function TaskListPage() {
           </span>
         </div>
         <div className="mt-2 md:[padding-right:var(--panel-pad,0px)]">
-          <ViewSummary url={url} cards={cards} total={displayedCount(url.xem, ctx, url.filters, url.q, cancelledOpen)} onApply={url.setFilters} />
+          <ViewSummary url={url} cards={cards} total={displayedCount(url.xem, ctx, url.filters, url.q, cancelledOpen, isFlatGroup(url.nhom))} onApply={url.setFilters} />
         </div>
       </div>
       <div className="relative min-h-0 flex-1">
-        <TaskMenuProvider url={url} order={list.matched.map((x) => x.id)}>
+        <TaskMenuProvider url={url} order={url.xem ? list.matched.map((x) => x.id) : shown.map((x) => x.id)}>
         <div ref={scrollRef} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)} className="h-full overflow-auto pb-24">
           {url.xem === 'lich' ? (
             <TaskCalendar tasks={list.matched} ctx={ctx} url={url} onNewTask={(iso) => { setNewDue(iso); setNewOpen(true) }} />
@@ -155,7 +188,7 @@ export function TaskListPage() {
           ) : url.xem === 'gantt' ? (
             <TaskGantt tasks={list.matched} ctx={ctx} url={url} groups={ganttGrouped} />
           ) : (
-            <TaskTable groups={list.groups} ctx={ctx} columns={columns} url={url} active={list.active} highlightId={highlightId} />
+            <TaskTable groups={list.groups} ctx={ctx} columns={columns} url={url} active={list.active} highlightId={highlightId} sort={sort} onSort={setSort} />
           )}
         </div>
         </TaskMenuProvider>

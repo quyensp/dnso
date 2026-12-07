@@ -1,14 +1,19 @@
 import { ExternalLink, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { ChecklistItem, Task } from '../../../mock/types'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
 import { MoreButton, useContextMenu } from '../../../shared/ui/ContextMenu'
 import { useToast } from '../../../shared/ui/Toast'
+import { PersonName } from '../../people/PersonName'
+import { formatShortDate, fromInputValue, toInputValue } from '../../../shared/format'
+import { DateTimeField } from '../../../shared/ui/DateTimeField'
 import { STATUS_LABELS, STATUS_TONE } from '../labels'
-import { buildSubtask, formatTaskId, progressOf } from '../rules'
+import { buildSubtask, formatTaskId, progressOf, subtaskBase, validateTaskName } from '../rules'
+import { isOverdue } from '../selectors'
 import type { TaskUrlState } from '../useTaskUrlState'
+import { PeoplePicker } from './PeoplePicker'
 
 interface RowProps {
   item: ChecklistItem
@@ -83,6 +88,8 @@ function SubtaskRow({ sub, url, onRemove }: { sub: Task; url: TaskUrlState; onRe
       <button type="button" onClick={() => url.openTask(sub.id, true)} className="flex min-w-0 flex-1 items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1.5 text-left text-sm hover:bg-slate-50">
         <span className="font-medium text-slate-500">{sub.id}</span>
         <span className="min-w-0 flex-1 truncate">{sub.name}</span>
+        <span className="hidden max-w-36 truncate text-xs text-slate-600 sm:block"><PersonName id={sub.ownerId} variant="inline" interactive={false} /></span>
+        {sub.due && <span className={`shrink-0 text-xs ${isOverdue(sub) ? 'font-semibold text-red-700' : 'text-slate-500'}`}>{formatShortDate(sub.due)}</span>}
         <Badge tone={STATUS_TONE[sub.status]}>{STATUS_LABELS[sub.status]}</Badge>
       </button>
       <MoreButton cm={cm} label="Thao tác với việc nhỏ" />
@@ -99,11 +106,60 @@ function SubtaskRow({ sub, url, onRemove }: { sub: Task; url: TaskUrlState; onRe
   )
 }
 
+/** YK-055: thêm việc nhỏ ngay trong chi tiết: tên, người, hạn; Enter để thêm tiếp. */
+function SubtaskAdder({ task, onDone }: { task: Task; onDone: () => void }) {
+  const { nextTaskNum } = useStore()
+  const dispatch = useDispatch()
+  const [name, setName] = useState('')
+  const [ownerId, setOwnerId] = useState(task.ownerId)
+  const [due, setDue] = useState(toInputValue(task.due))
+  const [bad, setBad] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const error = name.trim() ? validateTaskName(name) : null
+  const ok = !!name.trim() && !error && !bad
+  const add = () => {
+    if (!ok) return
+    dispatch({ type: 'ADD_TASK', task: { ...subtaskBase(task, formatTaskId(nextTaskNum), name.trim(), false), ownerId, due: due ? fromInputValue(due) : '' } })
+    setName('')
+    input.current?.focus()
+  }
+  return (
+    <div data-subtask-adder className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
+      <input
+        ref={input}
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) add()
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            onDone()
+          }
+        }}
+        placeholder="Tên việc nhỏ, Enter để thêm"
+        aria-label="Tên việc nhỏ"
+        className="h-9 w-full rounded border border-slate-300 bg-white px-2 text-sm"
+      />
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <PeoplePicker label="Phụ trách việc nhỏ" value={ownerId} onChange={setOwnerId} className="max-w-52 bg-white" />
+        <DateTimeField ariaLabel="Hạn việc nhỏ" value={due} onChange={setDue} onValidityChange={setBad} className="w-48 bg-white" />
+        <span className="ml-auto flex gap-2">
+          <Button size="sm" onClick={onDone}>Xong</Button>
+          <Button size="sm" variant="primary" disabled={!ok} onClick={add}>Thêm</Button>
+        </span>
+      </div>
+    </div>
+  )
+}
+
 export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState }) {
   const { tasks, nextTaskNum } = useStore()
   const dispatch = useDispatch()
   const toast = useToast()
   const [adding, setAdding] = useState(false)
+  const [addingSub, setAddingSub] = useState(false)
   const [draft, setDraft] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
 
@@ -178,6 +234,8 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
         </div>
       )}
 
+      {addingSub && !isSub && <SubtaskAdder task={task} onDone={() => setAddingSub(false)} />}
+
       {adding || task.checklist.length > 0 ? (
         <div className="flex gap-2">
           <input
@@ -192,11 +250,19 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
           />
           <Button size="sm" onClick={addItem} disabled={!draft.trim()}>Thêm</Button>
         </div>
-      ) : (
-        <Button size="sm" onClick={() => setAdding(true)}>
-          <Plus size={14} /> Thêm checklist
-        </Button>
-      )}
+      ) : null}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        {!adding && task.checklist.length === 0 && (
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <Plus size={14} /> Thêm checklist
+          </Button>
+        )}
+        {!isSub && !addingSub && (
+          <Button size="sm" data-add-subtask onClick={() => setAddingSub(true)}>
+            <Plus size={14} /> Thêm việc nhỏ
+          </Button>
+        )}
+      </div>
     </section>
   )
 }

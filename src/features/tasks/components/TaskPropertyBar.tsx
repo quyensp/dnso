@@ -1,9 +1,9 @@
-import { CalendarClock, CalendarCheck, ChevronDown, Flag, Users } from 'lucide-react'
+import { CalendarClock, CalendarCheck, ChevronDown, Flag, Plus, Repeat, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import { personById } from '../../../mock/directory'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { Priority, StatusCode, Task } from '../../../mock/types'
-import { formatDateTime, formatShortDateTime, fromInputValue, isBefore, toInputValue } from '../../../shared/format'
+import { formatDate, formatDateTime, formatShortDateTime, fromInputValue, isBefore, toInputValue } from '../../../shared/format'
 import { Avatar } from '../../../shared/ui/Avatar'
 import { PersonName } from '../../people/PersonName'
 import { Badge } from '../../../shared/ui/Badge'
@@ -13,7 +13,8 @@ import { Popover } from '../../../shared/ui/Popover'
 import { PRIORITY_LABELS, PRIORITY_ORDER, PRIORITY_TONE, STATUS_LABELS, STATUS_ORDER, STATUS_TONE } from '../labels'
 import { isOverdue } from '../selectors'
 import { progressOf, statusPatch } from '../rules'
-import { PeoplePicker } from './PeoplePicker'
+import { REPEAT_LABELS } from '../repeat'
+import { PeopleList, PeoplePicker } from './PeoplePicker'
 
 function DueChip({ task }: { task: Task }) {
   const dispatch = useDispatch()
@@ -39,6 +40,19 @@ function DueChip({ task }: { task: Task }) {
         <div className="space-y-2">
           <DateTimeField ariaLabel="Hạn" value={value} onChange={setValue} onValidityChange={setBad} />
           <div className="flex justify-end gap-2">
+            {task.due && (
+              <button
+                type="button"
+                data-clear-due
+                className="mr-auto text-xs text-slate-600 underline"
+                onClick={() => {
+                  dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { due: '' } })
+                  close()
+                }}
+              >
+                Bỏ hạn
+              </button>
+            )}
             <Button size="sm" onClick={close}>Huỷ</Button>
             <Button
               size="sm"
@@ -100,8 +114,44 @@ function StartChip({ task }: { task: Task }) {
   )
 }
 
-/** R-105: bấm số người liên quan → vai trò + Đã xem lúc … / Chưa xem. */
+/** YK-053: việc lặp lại; dừng lặp ngay tại đây. */
+function RepeatChip({ task }: { task: Task }) {
+  const dispatch = useDispatch()
+  const r = task.repeat
+  if (!r || task.repeatNextId) return null
+  return (
+    <Popover
+      width={250}
+      trigger={({ toggle }) => (
+        <button type="button" data-repeat-chip onClick={toggle} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
+          <Repeat size={15} /> {REPEAT_LABELS[r.every]}
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="space-y-2 text-sm">
+          <p>Xong việc này thì hệ thống tạo việc kỳ sau{r.until ? `, đến hết ${formatDate(r.until)}` : ''}.</p>
+          {!task.due && <p className="text-xs text-amber-800">Việc chưa có hạn nên chưa lặp được.</p>}
+          <Button
+            size="sm"
+            onClick={() => {
+              dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { repeat: undefined } })
+              close()
+            }}
+          >
+            Dừng lặp
+          </Button>
+        </div>
+      )}
+    </Popover>
+  )
+}
+
+/** R-105: bấm số người liên quan → vai trò + Đã xem lúc … / Chưa xem. YK-050: thêm, gỡ người theo dõi. */
 function RelatedPeople({ task }: { task: Task }) {
+  const dispatch = useDispatch()
+  const [adding, setAdding] = useState(false)
+  const setFollowers = (followerIds: string[]) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { followerIds } })
   const roles: { role: string; id: string }[] = [
     { role: "Phụ trách", id: task.ownerId },
     { role: "Người giao", id: task.assignerId },
@@ -116,9 +166,9 @@ function RelatedPeople({ task }: { task: Task }) {
   return (
     <Popover
       align="right"
-      width={300}
+      width={330}
       trigger={({ toggle }) => (
-        <button type="button" aria-label="Người liên quan" onClick={toggle} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
+        <button type="button" aria-label="Người liên quan" onClick={() => { setAdding(false); toggle() }} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
           <Users size={15} /> {others.length}
           <span className="flex items-center -space-x-1.5">
             {others.slice(0, 4).map((o) => (
@@ -129,6 +179,7 @@ function RelatedPeople({ task }: { task: Task }) {
       )}
     >
       {() => (
+        <>
         <ul aria-label="Người liên quan" className="space-y-2">
           {others.map((o) => (
             <li key={o.id} className="flex items-center gap-2 text-sm">
@@ -139,9 +190,22 @@ function RelatedPeople({ task }: { task: Task }) {
               <span className={o.viewedAt ? "text-xs text-emerald-700" : "text-xs text-slate-400"}>
                 {o.viewedAt ? "Đã xem " + formatShortDateTime(o.viewedAt) : "Chưa xem"}
               </span>
+              {task.followerIds.includes(o.id) ? (
+                <button type="button" aria-label={`Gỡ ${personById.get(o.id)?.name ?? o.id} khỏi người theo dõi`} title="Gỡ khỏi người theo dõi" onClick={() => setFollowers(task.followerIds.filter((x) => x !== o.id))} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
+                  <X size={14} />
+                </button>
+              ) : <span className="w-[22px] shrink-0" />}
             </li>
           ))}
         </ul>
+        <div className="mt-2 border-t border-slate-100 pt-2">
+          {adding ? (
+            <PeopleList selected={others.map((o) => o.id)} onPick={(id) => { if (!others.some((o) => o.id === id)) setFollowers([...task.followerIds, id]); setAdding(false) }} />
+          ) : (
+            <Button size="sm" onClick={() => setAdding(true)}><Plus size={14} /> Thêm người theo dõi</Button>
+          )}
+        </div>
+        </>
       )}
     </Popover>
   )
@@ -202,6 +266,7 @@ export function TaskPropertyBar({ task }: { task: Task }) {
       <PeoplePicker label="Phụ trách" value={task.ownerId} onChange={(id) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { ownerId: id } })} />
       <StartChip task={task} />
       <DueChip task={task} />
+      <RepeatChip task={task} />
       <OptionChip<Priority>
         ariaLabel="Ưu tiên"
         label={PRIORITY_LABELS[task.priority]}

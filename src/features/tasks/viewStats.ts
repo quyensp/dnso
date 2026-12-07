@@ -24,8 +24,8 @@ const toggleFlag = (f: Filters, flag: Flag): Filters => ({
  * Danh sách: chưa lọc chỉ hiện việc gốc (việc nhỏ gập); đang lọc thì việc nhỏ khớp mở sẵn thành dòng nên tính cả việc nhỏ.
  * Bảng, Lịch, Gantt: mọi việc khớp (kể cả việc nhỏ) đều là một thẻ / một thanh.
  */
-export function displayedCount(view: ViewMode | null, ctx: DataCtx, f: Filters, q: string, cancelledShown = true): number {
-  const all = view !== null || countFilters(f) > 0 || q.trim().length > 0
+export function displayedCount(view: ViewMode | null, ctx: DataCtx, f: Filters, q: string, cancelledShown = true, flat = false): number {
+  const all = view !== null || flat || countFilters(f) > 0 || q.trim().length > 0
   // Bảng: cột Đã huỷ thu gọn mặc định nên không có thẻ nào của cột này được vẽ.
   const hide = view === 'bang' && !cancelledShown
   return ctx.tasks.filter((t) => (all || !t.parentId) && !(hide && t.status === 'DA_HUY') && matchesFilters(t, f, q, ctx)).length
@@ -36,8 +36,8 @@ export function displayedCount(view: ViewMode | null, ctx: DataCtx, f: Filters, 
  * Danh sách · Bảng · Lịch: Đang mở · Bị chặn · Quá hạn. Gantt: Việc trong khoảng · Nhóm · Đang quá hạn.
  * Số trên thẻ = số việc khớp nếu bật thẻ đó cùng với lọc và tìm hiện tại.
  */
-export function statCards(view: ViewMode | null, ctx: DataCtx, f: Filters, q: string, ganttGroups: number, cancelledShown = true): StatCard[] {
-  const count = (flt: Filters) => displayedCount(view, ctx, flt, q, cancelledShown)
+export function statCards(view: ViewMode | null, ctx: DataCtx, f: Filters, q: string, ganttGroups: number, cancelledShown = true, flat = false): StatCard[] {
+  const count = (flt: Filters) => displayedCount(view, ctx, flt, q, cancelledShown, flat)
   const open = (): StatCard => {
     const on = sameSet(f.statuses, OPEN_STATUSES)
     const next = { ...f, statuses: on ? [] : OPEN_STATUSES }

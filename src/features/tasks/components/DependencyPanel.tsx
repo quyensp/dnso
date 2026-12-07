@@ -1,7 +1,9 @@
-import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ExternalLink, Hourglass, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { Dependency, DepType, Task } from '../../../mock/types'
+import { DEMO_NOW } from '../../../mock/demoToday'
+import { daysSince } from '../../../shared/format'
 import { Button } from '../../../shared/ui/Button'
 import { MoreButton, useContextMenu } from '../../../shared/ui/ContextMenu'
 import { DEP_LABELS, DEP_ORDER } from '../labels'
@@ -16,9 +18,11 @@ import {
   toTaskMap,
   validateRelation,
 } from '../rules'
+import { isStuck } from '../selectors'
 import type { TaskUrlState } from '../useTaskUrlState'
 import { DepTypeBadge, toneClass } from './DependencyBadge'
 import { DependencyAdder } from './DependencyAdder'
+import { StuckDialog } from './StuckDialog'
 
 function RelationRow({ dep, task, url }: { dep: Dependency; task: Task; url: TaskUrlState }) {
   const { tasks, dependencies } = useStore()
@@ -121,6 +125,7 @@ export function DependencyPanel({ task, url }: { task: Task; url: TaskUrlState }
   const { tasks, dependencies } = useStore()
   const dispatch = useDispatch()
   const [adding, setAdding] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const byId = toTaskMap(tasks)
   const rows = dependencies.filter((d) => d.waitingId === task.id || d.blockerId === task.id)
   const impact = impactOf(task.id, dependencies, byId)
@@ -132,6 +137,12 @@ export function DependencyPanel({ task, url }: { task: Task; url: TaskUrlState }
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
           Gây nghẽn {impact.count} việc của {impact.people} người
         </p>
+      )}
+      {isStuck(task) && (
+        <div data-stuck className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span className="min-w-0 flex-1 break-words"><strong>⏳ Chờ:</strong> {task.stuck!.note} <span className="text-xs">· {daysSince(task.stuck!.since)} ngày</span></span>
+          <Button size="sm" onClick={() => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { stuck: undefined } })}>Gỡ báo nghẽn</Button>
+        </div>
       )}
       {rows.length > 0 && (
         <ul className="space-y-2">
@@ -150,10 +161,18 @@ export function DependencyPanel({ task, url }: { task: Task; url: TaskUrlState }
           }}
         />
       ) : (
-        <Button size="sm" onClick={() => setAdding(true)}>
-          <Plus size={14} /> Thêm phụ thuộc
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <Plus size={14} /> Thêm phụ thuộc
+          </Button>
+          {!isStuck(task) && !isClosed(task.status) && (
+            <Button size="sm" onClick={() => setReporting(true)}>
+              <Hourglass size={14} /> Báo nghẽn
+            </Button>
+          )}
+        </div>
       )}
+      {reporting && <StuckDialog onClose={() => setReporting(false)} onSave={(note) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { stuck: { note, since: DEMO_NOW } } })} />}
     </section>
   )
 }

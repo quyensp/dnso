@@ -42,8 +42,11 @@ export const dueAt17 = (dn: number): string => dueOnDay(fromInputValue('2000-01-
  * R-138: Lịch là công cụ. Hai chế độ: Theo hạn (mặc định, chip ở ngày hạn, kéo để đổi hạn) và Khoảng thời gian (thanh
  * startDate → due). Tuần (mặc định) / Tháng. Bấm ô trống → Giao việc với hạn ngày đó 17:00.
  */
-export function TaskCalendar({ tasks, ctx, url, onNewTask }: { tasks: Task[]; ctx: DataCtx; url: TaskUrlState; onNewTask: (dueIso: string) => void }) {
+export function TaskCalendar({ tasks: allTasks, ctx, url, onNewTask }: { tasks: Task[]; ctx: DataCtx; url: TaskUrlState; onNewTask: (dueIso: string) => void }) {
   const tm = useTaskMenu()
+  // Việc chưa có hạn không nằm trên lịch (YK-054).
+  const tasks = useMemo(() => allTasks.filter((t) => t.due), [allTasks])
+  const noDue = allTasks.length - tasks.length
   const mobile = useIsMobile()
   const dispatch = useDispatch()
   const toast = useToast()
@@ -104,6 +107,7 @@ export function TaskCalendar({ tasks, ctx, url, onNewTask }: { tasks: Task[]; ct
       <h2 data-cal-label className="min-w-[8rem] text-center text-base font-semibold">{label}</h2>
       <Button size="sm" aria-label={span === 'tuan' ? 'Tuần sau' : 'Tháng sau'} onClick={() => move(1)}><ChevronRight size={15} /></Button>
       <Button size="sm" onClick={() => setAnchor(today)}>Hôm nay</Button>
+      {noDue > 0 && <span data-no-due className="text-xs text-slate-500">{noDue} việc chưa có hạn không hiện trên lịch</span>}
       <span className="ml-auto flex flex-wrap items-center gap-2">
         {seg<Mode>(mode, setMode, [['han', 'Theo hạn'], ['khoang', 'Khoảng thời gian']], 'Chế độ lịch')}
         {seg<Span>(span, setSpan, [['tuan', 'Tuần'], ['thang', 'Tháng']], 'Khoảng xem')}

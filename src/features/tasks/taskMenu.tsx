@@ -14,7 +14,8 @@ import { searchPeople } from '../people/search'
 import { people } from '../../mock/people'
 import { PRIORITY_LABELS, PRIORITY_ORDER, STATUS_LABELS, STATUS_ORDER } from './labels'
 import { blockedByOf, formatTaskId, statusPatch, subtaskBase } from './rules'
-import { relatedIdsOf } from './selectors'
+import { StuckDialog } from './components/StuckDialog'
+import { isStuck, relatedIdsOf } from './selectors'
 import type { TaskUrlState } from './useTaskUrlState'
 import { makeCtx } from './selectors'
 
@@ -52,6 +53,7 @@ type Dlg =
   | { kind: 'owner'; ids: string[] }
   | { kind: 'due'; ids: string[] }
   | { kind: 'subtask'; id: string }
+  | { kind: 'stuck'; id: string }
   | { kind: 'cancel'; ids: string[] }
   | { kind: 'blocked'; ids: string[]; to: StatusCode; by: string }
 
@@ -140,6 +142,7 @@ export function TaskMenuProvider({ url, order, children }: { url: TaskUrlState; 
           { label: 'Hôm nay 17:00', onClick: () => apply(ids, () => ({ due: day(0) }), 'Đã đổi hạn sang hôm nay') },
           { label: 'Ngày mai 17:00', onClick: () => apply(ids, () => ({ due: day(1) }), 'Đã đổi hạn sang ngày mai') },
           { label: 'Tuần sau 17:00', onClick: () => apply(ids, () => ({ due: day(7) }), 'Đã đổi hạn sang tuần sau') },
+          { label: 'Chưa có hạn', onClick: () => apply(ids, () => ({ due: '' }), 'Đã bỏ hạn') },
           { label: 'Chọn ngày…', onClick: () => setDlg({ kind: 'due', ids }) },
         ],
       },
@@ -154,6 +157,9 @@ export function TaskMenuProvider({ url, order, children }: { url: TaskUrlState; 
               sub: [
                 { label: 'Thêm việc nhỏ', disabled: !!first.parentId, reason: 'Việc nhỏ chỉ một cấp', onClick: () => setDlg({ kind: 'subtask', id: first.id }) },
                 { label: 'Thêm phụ thuộc', onClick: () => { url.openTask(first.id); toast({ title: 'Dùng khối Phụ thuộc trong panel để thêm quan hệ' }) } },
+                isStuck(first)
+                  ? { label: 'Gỡ báo nghẽn', onClick: () => apply(ids, () => ({ stuck: undefined }), `Đã gỡ báo nghẽn ${first.id}`) }
+                  : { label: 'Báo nghẽn…', disabled: allClosed, reason: 'Việc đã đóng', onClick: () => setDlg({ kind: 'stuck', id: first.id }) },
                 { label: 'Sao chép mã việc', onClick: async () => toast({ title: (await copyText(first.id)) ? `Đã sao chép ${first.id}` : 'Bôi đen để sao chép' }) },
                 { label: 'Sao chép liên kết', shortcut: 'Ctrl+Shift+C', onClick: async () => toast({ title: (await copyText(`${window.location.origin}/giao-viec?viec=${first.id}`)) ? 'Đã sao chép liên kết' : 'Bôi đen để sao chép' }) },
               ],
@@ -218,6 +224,7 @@ export function TaskMenuProvider({ url, order, children }: { url: TaskUrlState; 
       {menu && <PopupAt x={menu.x} y={menu.y} items={itemsFor(menu.ids)} onClose={() => setMenu(null)} />}
       {dlg?.kind === 'owner' && <OwnerDialog onClose={() => setDlg(null)} onPick={(pid) => apply(dlg.ids, () => ({ ownerId: pid }), `Đã đổi người phụ trách ${dlg.ids.length > 1 ? `${dlg.ids.length} việc` : dlg.ids[0]}`)} />}
       {dlg?.kind === 'due' && <DueDialog onClose={() => setDlg(null)} onPick={(iso) => apply(dlg.ids, () => ({ due: iso }), `Đã đổi hạn ${dlg.ids.length > 1 ? `${dlg.ids.length} việc` : dlg.ids[0]}`)} />}
+      {dlg?.kind === 'stuck' && <StuckDialog onClose={() => setDlg(null)} onSave={(note) => apply([dlg.id], () => ({ stuck: { note, since: DEMO_NOW } }), `Đã báo nghẽn ${dlg.id}`)} />}
       {dlg?.kind === 'subtask' && (
         <SubtaskDialog
           onClose={() => setDlg(null)}

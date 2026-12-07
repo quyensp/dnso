@@ -1,6 +1,7 @@
 export type StatusCode = 'MOI' | 'DANG_LAM' | 'CHO_DUYET' | 'HOAN_THANH' | 'DA_HUY'
 export type Priority = 'THAP' | 'BINH_THUONG' | 'CAO' | 'KHAN'
 export type DepType = 'CHAN_CUNG' | 'MOC' | 'SONG_SONG' | 'HAU_KIEM'
+export type RepeatEvery = 'NGAY' | 'TUAN' | 'THANG'
 export type DocRole = 'DAU_VAO' | 'DANG_LAM' | 'KET_QUA' | 'THAM_KHAO' | 'CHUA_PHAN_LOAI'
 export type DocSource = 'VIEC' | 'TRAO_DOI'
 export type Acceptance = 'CHUA' | 'DAT' | 'KHONG_DAT'
@@ -52,7 +53,7 @@ export interface Task {
   followerIds: string[]
   status: StatusCode
   priority: Priority
-  /** ISO 8601 với offset +07:00 */
+  /** ISO 8601 với offset +07:00; rỗng = chưa có hạn (YK-054). */
   due: string
   /** Ngày bắt đầu (R-104). */
   startDate: string
@@ -62,6 +63,14 @@ export interface Task {
   expectedOutput: string
   checklist: ChecklistItem[]
   outputAcceptance: Acceptance
+  /** Đơn vị phụ trách (YK-046); không có thì theo đơn vị của người phụ trách. */
+  unitId?: string
+  /** Báo nghẽn vì chờ bên ngoài (YK-057). */
+  stuck?: { note: string; since: string }
+  /** Lặp lại (YK-053). */
+  repeat?: { every: RepeatEvery; until?: string; anchorDay?: number }
+  /** Việc của kỳ sau, đã sinh khi kỳ này xong. */
+  repeatNextId?: string
 }
 
 export interface Dependency {

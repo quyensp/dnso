@@ -12,7 +12,8 @@ import { isPersona } from '../features/roles/roles'
 import { readSession, writeSession } from '../shared/useSessionState'
 import { kindFromName } from '../features/tasks/docRules'
 import type { DraftFile } from '../features/tasks/useComposerDraft'
-import { fakeDocName, messageAt } from '../features/tasks/rules'
+import { nextOccurrence } from '../features/tasks/repeat'
+import { fakeDocName, formatTaskId, messageAt } from '../features/tasks/rules'
 import { persistUpload } from '../features/viewer/fileStore'
 
 export interface StoreState {
@@ -190,6 +191,24 @@ const pushMessage = (state: StoreState, m: Partial<Message> & { text: string }):
   nextMinute: state.nextMinute + 1,
 })
 
+/** YK-053: xong một kỳ thì sinh kỳ sau; mở lại (hoặc Hoàn tác) thì bỏ kỳ sau nếu chưa ai làm. */
+function settleRepeat(state: StoreState, before: Task): StoreState {
+  const t = state.tasks.find((x) => x.id === before.id)!
+  if (before.status === t.status) return state
+  const child = t.repeatNextId ? state.tasks.find((x) => x.id === t.repeatNextId) : undefined
+  if (t.status === 'HOAN_THANH' && t.repeat && !child) {
+    const id = formatTaskId(state.nextTaskNum)
+    const made = nextOccurrence(t, id)
+    if (!made) return state
+    return { ...state, tasks: [...state.tasks.map((x) => (x.id === t.id ? { ...x, repeatNextId: id } : x)), made], nextTaskNum: state.nextTaskNum + 1 }
+  }
+  if (before.status === 'HOAN_THANH' && child && child.status === 'MOI' && child.viewedBy.length === 0) {
+    const cleaned = reducer(state, { type: 'REMOVE_TASK', id: child.id })
+    return { ...cleaned, tasks: cleaned.tasks.map((x) => (x.id === t.id ? { ...x, repeatNextId: undefined } : x)) }
+  }
+  return state
+}
+
 function reducer(state: StoreState, action: StoreAction): StoreState {
   switch (action.type) {
     case 'RESET':
@@ -198,8 +217,12 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
       return isPersona(action.personId) ? { ...state, meId: action.personId } : state
     case 'ADD_TASK':
       return { ...state, tasks: [...state.tasks, action.task], nextTaskNum: state.nextTaskNum + 1 }
-    case 'UPDATE_TASK':
-      return { ...state, tasks: state.tasks.map((t) => (t.id === action.id ? { ...t, ...action.patch } : t)) }
+    case 'UPDATE_TASK': {
+      const before = state.tasks.find((t) => t.id === action.id)
+      const next = { ...state, tasks: state.tasks.map((t) => (t.id === action.id ? { ...t, ...action.patch } : t)) }
+      if (!before) return next
+      return settleRepeat(next, before)
+    }
     case 'ADD_DEP':
       return {
         ...state,

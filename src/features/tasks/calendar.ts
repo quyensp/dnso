@@ -1,4 +1,5 @@
 import { dayNumber, dayNumberOf, dayParts } from '../../shared/format'
+import { DEMO_NOW } from '../../mock/demoToday'
 import type { Task } from '../../mock/types'
 
 /** Thứ Hai = 0 … Chủ nhật = 6. 1970-01-01 là thứ Năm. */
@@ -35,6 +36,8 @@ export const dueDay = (t: Task): number => dayNumber(t.due)
 /** Khoảng ngày của một việc: từ startDate tới due (đảo lại nếu bắt đầu sau hạn). */
 export function taskSpan(t: Task): { start: number; end: number } {
   const s = dayNumber(t.startDate)
+  // Chưa có hạn (YK-054): kéo tới hôm nay.
+  if (!t.due) return { start: s, end: Math.max(s, dayNumber(DEMO_NOW)) }
   const e = dayNumber(t.due)
   return s <= e ? { start: s, end: e } : { start: e, end: e }
 }

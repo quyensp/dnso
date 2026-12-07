@@ -1,12 +1,16 @@
 import { ChevronDown, Eye, Filter, Hourglass, Search, ShieldCheck, UserCheck, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { personById } from '../../../mock/directory'
-import type { StatusCode } from '../../../mock/types'
+import { personById, projectById, unitById } from '../../../mock/directory'
+import { people } from '../../../mock/people'
+import { projects } from '../../../mock/projects'
+import { units } from '../../../mock/units'
+import type { Priority, StatusCode } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
 import { Popover } from '../../../shared/ui/Popover'
 import { myRole } from '../../roles/roles'
-import { STATUS_LABELS, STATUS_ORDER } from '../labels'
-import { FLAG_LABELS, SCOPE_LABELS, countFilters, type Flag, type Scope, type Filters } from '../selectors'
+import { PRIORITY_LABELS, PRIORITY_ORDER, STATUS_LABELS, STATUS_ORDER } from '../labels'
+import { DateTimeField } from '../../../shared/ui/DateTimeField'
+import { DUE_LABELS, FLAG_LABELS, GROUP_LABELS, NO_PROJECT, SCOPE_LABELS, countFilters, dueFilterLabel, parseDueRange, type Flag, type GroupMode, type Scope, type Filters } from '../selectors'
 import type { StatCard } from '../viewStats'
 import type { GanttGroup, TaskUrlState } from '../useTaskUrlState'
 import { GANTT_GROUP_LABELS } from './TaskGantt'
@@ -131,7 +135,7 @@ export function TaskToolbar({ url, pinned, columns, onColumnsChange, showColumns
         : pin(approveOn, 'Chờ tôi duyệt', pinned.approve, <ShieldCheck size={15} />, () => url.setFilters({ ...filters, scope: approveOn ? 'all' : 'approve' }))}
       {pin(blockedOn, 'Điểm nghẽn', pinned.blocked, <Hourglass size={15} />, () => url.setFilters({ ...filters, flags: toggle<Flag>(filters.flags, 'blocked') }))}
       <Popover
-        width={300}
+        width={540}
         trigger={({ toggle: t }) => (
           <Button size="sm" onClick={t} className="shrink-0 whitespace-nowrap">
             <Filter size={15} /> Bộ lọc{n > 0 ? ` (${n})` : ''}
@@ -139,7 +143,8 @@ export function TaskToolbar({ url, pinned, columns, onColumnsChange, showColumns
         )}
       >
         {() => (
-          <div className="space-y-3 text-sm">
+          <div className="grid gap-4 text-sm sm:grid-cols-2">
+            <div className="space-y-3">
             <fieldset>
               <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Phạm vi</legend>
               {(Object.keys(SCOPE_LABELS) as Scope[]).filter((s) => s !== 'unit' || role === 'TRUONG_PHONG').map((s) => (
@@ -167,6 +172,8 @@ export function TaskToolbar({ url, pinned, columns, onColumnsChange, showColumns
                 </label>
               ))}
             </fieldset>
+            </div>
+            <MoreFilters url={url} />
           </div>
         )}
       </Popover>
@@ -223,12 +230,11 @@ export function TaskToolbar({ url, pinned, columns, onColumnsChange, showColumns
             )}
             <fieldset>
               <legend className="mb-1 text-xs font-semibold uppercase text-slate-500">Nhóm theo</legend>
-              <label className="flex items-center gap-2 py-0.5">
-                <input type="radio" name="nhom" checked={url.nhom === 'du-an'} onChange={() => url.setGroup('du-an')} /> Theo dự án
-              </label>
-              <label className="flex items-center gap-2 py-0.5">
-                <input type="radio" name="nhom" checked={url.nhom === 'khong'} onChange={() => url.setGroup('khong')} /> Không nhóm
-              </label>
+              {(Object.keys(GROUP_LABELS) as GroupMode[]).map((m) => (
+                <label key={m} className="flex items-center gap-2 py-0.5">
+                  <input type="radio" name="nhom" checked={url.nhom === m} onChange={() => url.setGroup(m)} /> {GROUP_LABELS[m]}
+                </label>
+              ))}
             </fieldset>
             {showColumns && (url.xem ?? 'danh-sach') === 'danh-sach' && (
               <fieldset data-col-chooser>
@@ -266,6 +272,48 @@ export function TaskToolbar({ url, pinned, columns, onColumnsChange, showColumns
   )
 }
 
+/** YK-051: lọc theo người, đơn vị, dự án, hạn, ưu tiên. */
+function MoreFilters({ url }: { url: TaskUrlState }) {
+  const { filters } = url
+  const set = (p: Partial<Filters>) => url.setFilters({ ...filters, ...p })
+  const range = parseDueRange(filters.due)
+  const [picking, setPicking] = useState(!!range)
+  const setRange = (p: { from?: string; to?: string }) => {
+    const r = { from: range?.from ?? '', to: range?.to ?? '', ...p }
+    set({ due: r.from || r.to ? `${r.from}..${r.to}` : undefined })
+  }
+  const legend = 'mb-1 block text-xs font-semibold uppercase text-slate-500'
+  const pick = (name: string, value: string | undefined, all: string, options: [string, string][], onPick: (v: string | undefined) => void) => (
+    <label className="block">
+      <span className={legend}>{name}</span>
+      <select aria-label={`Lọc ${name}`} value={value ?? ''} onChange={(e) => onPick(e.target.value || undefined)} className="h-8 w-full rounded border border-slate-300 bg-white px-1.5 text-sm">
+        <option value="">{all}</option>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
+  )
+  const sorted = [...people].sort((a, b) => a.name.split(' ').reverse().join(' ').localeCompare(b.name.split(' ').reverse().join(' '), 'vi'))
+  return (
+    <div data-more-filters className="space-y-3">
+      {pick('Phụ trách', filters.owner, 'Mọi người', sorted.map((p) => [p.id, p.name]), (owner) => set({ owner }))}
+      {pick('Đơn vị', filters.unit, 'Mọi đơn vị', units.map((u) => [u.id, u.name]), (unit) => set({ unit }))}
+      {pick('Dự án', filters.project, 'Mọi dự án', [...projects.map((p): [string, string] => [p.id, p.name]), [NO_PROJECT, 'Không thuộc dự án']], (project) => set({ project }))}
+      {pick('Hạn', range || picking ? 'khoang' : filters.due, 'Mọi hạn', [...Object.entries(DUE_LABELS), ['khoang', 'Chọn ngày…']], (v) => {
+        setPicking(v === 'khoang')
+        set({ due: v === 'khoang' ? undefined : v })
+      })}
+      {(picking || range) && (
+        <div data-due-range className="space-y-1.5">
+          <DateTimeField ariaLabel="Hạn từ ngày" value={range?.from ? `${range.from}T00:00` : ''} onChange={(v) => setRange({ from: v.slice(0, 10) })} />
+          <DateTimeField ariaLabel="Hạn đến ngày" value={range?.to ? `${range.to}T23:59` : ''} onChange={(v) => setRange({ to: v.slice(0, 10) })} />
+          <p className="text-xs text-slate-500">Từ ngày, đến ngày. Tính trọn ngày.</p>
+        </div>
+      )}
+      {pick('Ưu tiên', filters.priority, 'Mọi mức', [...PRIORITY_ORDER].reverse().map((p) => [p, PRIORITY_LABELS[p]]), (v) => set({ priority: v as Priority | undefined }))}
+    </div>
+  )
+}
+
 /** Chip lọc đang bật (tìm, phạm vi, trạng thái, cờ, người, phòng). */
 export function activeChips(url: TaskUrlState): { key: string; label: string; remove: () => void }[] {
   const { filters } = url
@@ -276,7 +324,10 @@ export function activeChips(url: TaskUrlState): { key: string; label: string; re
   }
   for (const f of filters.flags) chips.push({ key: `fl-${f}`, label: FLAG_LABELS[f], remove: () => url.setFilters({ ...filters, flags: filters.flags.filter((x) => x !== f) }) })
   if (filters.owner) chips.push({ key: 'owner', label: `Phụ trách: ${personById.get(filters.owner)?.name ?? filters.owner}`, remove: () => url.setFilters({ ...filters, owner: undefined }) })
-  if (filters.unit) chips.push({ key: 'unit', label: `Phòng: ${filters.unit}`, remove: () => url.setFilters({ ...filters, unit: undefined }) })
+  if (filters.unit) chips.push({ key: 'unit', label: `Đơn vị: ${unitById.get(filters.unit)?.name ?? filters.unit}`, remove: () => url.setFilters({ ...filters, unit: undefined }) })
+  if (filters.project) chips.push({ key: 'prj', label: filters.project === NO_PROJECT ? 'Không thuộc dự án' : `Dự án: ${projectById.get(filters.project)?.name ?? filters.project}`, remove: () => url.setFilters({ ...filters, project: undefined }) })
+  if (filters.due) chips.push({ key: 'due', label: `Hạn: ${dueFilterLabel(filters.due)}`, remove: () => url.setFilters({ ...filters, due: undefined }) })
+  if (filters.priority) chips.push({ key: 'pri', label: `Ưu tiên: ${PRIORITY_LABELS[filters.priority]}`, remove: () => url.setFilters({ ...filters, priority: undefined }) })
   if (filters.accept) chips.push({ key: 'acc', label: 'Kết quả chờ nghiệm thu', remove: () => url.setFilters({ ...filters, accept: undefined }) })
   if (url.q.trim()) chips.push({ key: 'q', label: `Tìm: "${url.q.trim()}"`, remove: () => url.setQuery('') })
   return chips
