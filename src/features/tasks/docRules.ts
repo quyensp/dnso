@@ -1,4 +1,6 @@
+import { personById } from '../../mock/directory'
 import type { Doc, DocRole, Task, TaskDoc } from '../../mock/types'
+import { isLeader, roleOf } from '../roles/roles'
 
 /** YK-081 */
 export const CAPTION_MAX = 100
@@ -18,7 +20,9 @@ export function migrateTaskDocs(list: TaskDoc[]): TaskDoc[] {
 const isDoer = (t: Task, me: string) => t.ownerId === me || !!t.coOwnerIds?.includes(me) || !!t.helperIds?.includes(me)
 /** Chỉ người phụ trách, đồng phụ trách chốt tệp làm kết quả. */
 export const canFinalize = (t: Task, me: string) => t.ownerId === me || !!t.coOwnerIds?.includes(me)
-const canMove = (t: Task, me: string) => isDoer(t, me) || t.assignerId === me || t.approverId === me
+const isMember = (t: Task, me: string) => isDoer(t, me) || t.assignerId === me || t.approverId === me
+/** YK-086: cả lãnh đạo và trưởng phòng của đơn vị phụ trách, để sắp lại tài liệu được mà không phải là người làm. */
+const canMove = (t: Task, me: string) => isMember(t, me) || isLeader(roleOf(me)) || (roleOf(me) === 'TRUONG_PHONG' && (t.unitId ?? personById.get(t.ownerId)?.unitId) === personById.get(me)?.unitId)
 /** Người giao, người duyệt đánh giá tệp Kết quả. */
 export const canReviewDoc = (t: Task, me: string) => t.ownerId !== me && (t.assignerId === me || t.approverId === me)
 /** Việc đã nghiệm thu thì khoá nhóm Kết quả. */
@@ -34,8 +38,8 @@ export function moveBlock(t: Task, me: string, from: DocRole, to: DocRole): stri
   if (to === 'KET_QUA' && !canFinalize(t, me)) return 'Chỉ người phụ trách chốt kết quả'
   return null
 }
-/** Gỡ tệp khỏi việc: cùng quyền với chuyển nhóm. */
-export const removeBlock = (t: Task, me: string, role: DocRole) => (canMove(t, me) ? (resultLocked(t) && role === 'KET_QUA' ? 'Kết quả đã nghiệm thu' : null) : 'Bạn không tham gia việc này')
+/** Gỡ tệp khỏi việc: chỉ người tham gia việc. */
+export const removeBlock = (t: Task, me: string, role: DocRole) => (isMember(t, me) ? (resultLocked(t) && role === 'KET_QUA' ? 'Kết quả đã nghiệm thu' : null) : 'Bạn không tham gia việc này')
 
 export type DocSort = 'time' | 'name'
 

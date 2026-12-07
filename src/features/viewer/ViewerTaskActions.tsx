@@ -1,13 +1,16 @@
-import { Check, MessageSquare, PencilLine } from 'lucide-react'
+import { Check, FolderInput, MessageSquare, PencilLine } from 'lucide-react'
 import { useState } from 'react'
 import { ME } from '../../mock/demoToday'
 import { personName } from '../../mock/directory'
 import { useDispatch, useStore } from '../../mock/store'
 import type { Doc } from '../../mock/types'
 import { Button } from '../../shared/ui/Button'
+import { PopupAt, type MenuItem } from '../../shared/ui/ContextMenu'
 import { Modal } from '../../shared/ui/Modal'
 import { useToast } from '../../shared/ui/Toast'
-import { canReviewDoc, resultLocked } from '../tasks/docRules'
+import { MOVE_ROLES, useMoveDocs } from '../docs/useMoveDocs'
+import { canReviewDoc, moveBlock, resultLocked } from '../tasks/docRules'
+import { ROLE_LABELS } from '../tasks/labels'
 import { canSeeTask } from '../tasks/selectors'
 
 const btn = 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded px-2 text-sm font-medium'
@@ -18,6 +21,8 @@ export function ViewerTaskActions({ doc, heading }: { doc: Doc; heading?: string
   const dispatch = useDispatch()
   const toast = useToast()
   const [open, setOpen] = useState<'send' | 'fix' | null>(null)
+  const move = useMoveDocs()
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
   const [text, setText] = useState('')
   const [withPos, setWithPos] = useState(true)
   const [pick, setPick] = useState('')
@@ -33,6 +38,12 @@ export function ViewerTaskActions({ doc, heading }: { doc: Doc; heading?: string
   const latest = !docs.some((d) => d.seriesId === doc.seriesId && d.version > doc.version && taskDocs.some((td) => td.docId === d.id))
   const rev = latest ? links.find((l) => l.td.role === 'KET_QUA' && canReviewDoc(l.task, ME) && !resultLocked(l.task)) : undefined
   const state = links.find((l) => l.td.review)?.td.review
+  // YK-086: chuyển nhóm ngay khi đang xem; tệp gắn nhiều việc thì chọn việc trước.
+  const moveItems = ({ td, task }: (typeof links)[number]): MenuItem[] =>
+    MOVE_ROLES.filter((r) => r !== td.role).map((r) => {
+      const reason = moveBlock(task, ME, td.role, r)
+      return { label: r === 'KET_QUA' ? 'Kết quả (chốt)' : ROLE_LABELS[r], onClick: () => move([{ task, docId: doc.id }], r), disabled: !!reason, reason: reason ?? undefined }
+    })
   const close = () => {
     setOpen(null)
     setText('')
@@ -59,6 +70,20 @@ export function ViewerTaskActions({ doc, heading }: { doc: Doc; heading?: string
       {rev && rev.td.review?.result !== 'DAT' && <button type="button" data-review-ok onClick={pass} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`}><Check size={16} /> Đạt</button>}
       {rev && <button type="button" data-review-fix onClick={() => setOpen('fix')} className={`${btn} bg-amber-400 text-slate-900 hover:bg-amber-300`}><PencilLine size={16} /> Cần sửa</button>}
       <button type="button" data-viewer-send onClick={() => setOpen('send')} aria-label="Gửi vào trao đổi" title="Gửi vào trao đổi" className={`${btn} text-slate-100 hover:bg-white/10`}><MessageSquare size={16} /> <span className="hidden xl:inline">Gửi vào trao đổi</span></button>
+      <button
+        type="button"
+        data-viewer-move
+        aria-haspopup="menu"
+        title={`Đang ở nhóm ${ROLE_LABELS[links[0].td.role]}`}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          setMenuAt({ x: r.left, y: r.bottom + 4 })
+        }}
+        className={`${btn} text-slate-100 hover:bg-white/10`}
+      >
+        <FolderInput size={16} /> Chuyển sang
+      </button>
+      {menuAt && <PopupAt {...menuAt} onClose={() => setMenuAt(null)} items={links.length === 1 ? moveItems(links[0]) : links.map((l) => ({ label: `${l.task.id} · ${ROLE_LABELS[l.td.role]}`, sub: moveItems(l) }))} />}
       {open && (
         <Modal
           title={open === 'send' ? 'Gửi vào trao đổi' : 'Cần sửa'}

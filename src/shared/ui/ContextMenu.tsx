@@ -1,5 +1,5 @@
 import { ChevronRight, MoreHorizontal } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 /**
@@ -38,6 +38,26 @@ export function tidyItems(items: MenuItem[]): MenuItem[] {
 }
 
 const actionable = (items: MenuItem[]) => items.filter((i) => !isSep(i))
+
+/** Mục con bật sang phải; hết chỗ thì sang trái, sát đáy thì đẩy lên. */
+function Flyout({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLUListElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    if (r.right > window.innerWidth - 8) {
+      el.style.left = 'auto'
+      el.style.right = '100%'
+    }
+    if (r.bottom > window.innerHeight - 8) el.style.top = `${window.innerHeight - 8 - r.bottom - 4}px`
+  }, [])
+  return (
+    <ul ref={ref} role="menu" className="absolute -top-1 left-full min-w-[12rem] rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
+      {children}
+    </ul>
+  )
+}
 
 function Popup({ x, y, items, header, onClose }: { x: number; y: number; items: MenuItem[]; header?: (close: () => void) => ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -78,10 +98,24 @@ function Popup({ x, y, items, header, onClose }: { x: number; y: number; items: 
     }
   }, [onClose])
 
+  const hover = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(hover.current), [])
+  // Chuột: mục con bật ra bên cạnh; cảm ứng hoặc màn hẹp: xổ xuống dưới.
+  const flyout = window.matchMedia('(hover: hover) and (min-width: 640px)').matches
+
   const row = (it: MenuItem, nested: boolean, idx: number) => {
     if (isSep(it)) return <li key={`sep-${idx}`} role="separator" className="my-1 border-t border-slate-200" />
     return (
-      <li key={it.label} role="none">
+      <li
+        key={it.label}
+        role="none"
+        className="relative"
+        // YK-086: rê chuột là mở mục con; chờ một nhịp để di chuột chéo sang mục con không bị đóng.
+        onMouseEnter={nested || !flyout ? undefined : () => {
+          window.clearTimeout(hover.current)
+          hover.current = window.setTimeout(() => setOpenSub(it.sub ? it.label : null), 150)
+        }}
+      >
         <button
           type="button"
           role="menuitem"
@@ -89,20 +123,23 @@ function Popup({ x, y, items, header, onClose }: { x: number; y: number; items: 
           title={it.disabled ? it.reason : undefined}
           onClick={() => {
             if (it.sub) {
-              setOpenSub(openSub === it.label ? null : it.label)
+              setOpenSub(!flyout && openSub === it.label ? null : it.label)
               return
             }
             onClose()
             it.onClick?.()
           }}
-          className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent ${nested ? 'pl-8' : ''} ${it.danger ? 'text-red-700' : 'text-slate-800'}`}
+          className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent ${nested && !flyout ? 'pl-8' : ''} ${it.danger ? 'text-red-700' : 'text-slate-800'}`}
         >
           {it.icon}
-          <span className="flex-1">{it.label}</span>
+          <span className="flex-1">
+            {it.label}
+            {it.disabled && it.reason && <span className="block text-xs">{it.reason}</span>}
+          </span>
           {it.shortcut && <kbd className="ml-4 text-xs font-normal text-slate-400">{it.shortcut}</kbd>}
-          {it.sub && <ChevronRight size={14} className={openSub === it.label ? 'rotate-90' : ''} />}
+          {it.sub && <ChevronRight size={14} className={!flyout && openSub === it.label ? 'rotate-90' : ''} />}
         </button>
-        {it.sub && openSub === it.label && <ul role="menu">{tidyItems(it.sub).map((s, i) => row(s, true, i))}</ul>}
+        {it.sub && openSub === it.label && (flyout ? <Flyout>{tidyItems(it.sub).map((s, i) => row(s, true, i))}</Flyout> : <ul role="menu">{tidyItems(it.sub).map((s, i) => row(s, true, i))}</ul>)}
       </li>
     )
   }
