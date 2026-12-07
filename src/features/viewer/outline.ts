@@ -53,7 +53,7 @@ export function outlineFromDom(root: HTMLElement): OutlineItem[] {
   }
   const styled: OutlineItem[] = []
   const guessed: OutlineItem[] = []
-  for (const el of root.querySelectorAll<HTMLElement>('h1, h2, h3, p')) {
+  for (const el of root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, p')) {
     const text = clean(el.textContent ?? '')
     if (text.length < 2 || el.closest('header, footer')) continue
     if (el.tagName !== 'P') {

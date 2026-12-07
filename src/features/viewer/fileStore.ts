@@ -99,6 +99,31 @@ export async function downloadItem(item: { id: string; name: string; fileKey?: s
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/** In PDF: nạp bản gốc vào khung ẩn rồi mở hộp in (đủ trang, chữ nét); không được thì mở tab mới. */
+export function printPdf(file: Blob): void {
+  const url = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }))
+  const frame = document.createElement('iframe')
+  frame.setAttribute('aria-hidden', 'true')
+  frame.tabIndex = -1
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0'
+  frame.onload = () =>
+    window.setTimeout(() => {
+      try {
+        frame.contentWindow!.focus()
+        frame.contentWindow!.print()
+      } catch {
+        openBlobInNewTab(file)
+      }
+    }, 300)
+  frame.src = url
+  document.body.appendChild(frame)
+  // Hộp in của PDF không báo khi đóng; dọn khung sau 10 phút.
+  window.setTimeout(() => {
+    frame.remove()
+    URL.revokeObjectURL(url)
+  }, 600_000)
+}
+
 /** Mở tệp thật trong tab mới; URL được thu hồi sau 60 giây. */
 export function openBlobInNewTab(file: Blob): boolean {
   const url = URL.createObjectURL(file)

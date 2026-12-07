@@ -1,4 +1,4 @@
-import { ExternalLink, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ExternalLink, ListPlus, Pencil, Plus, Trash2, Unlink } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { ChecklistItem, Task } from '../../../mock/types'
@@ -14,6 +14,7 @@ import { STATUS_LABELS, STATUS_TONE } from '../labels'
 import { buildSubtask, formatTaskId, subtaskBase, validateTaskName } from '../rules'
 import { isOverdue } from '../selectors'
 import type { TaskUrlState } from '../useTaskUrlState'
+import { PickChildrenDialog, useReparent } from './ParentDialogs'
 import { PeoplePicker } from './PeoplePicker'
 import { HeadButton, SectionHead } from './SectionHead'
 
@@ -72,8 +73,10 @@ function ChecklistRow({ item: c, editing, canConvert, onToggle, onStartEdit, onS
 /** Một việc nhỏ có menu (R-101): Mở · Xoá việc nhỏ (có xác nhận như gỡ phụ thuộc). */
 function SubtaskRow({ sub, url, onRemove }: { sub: Task; url: TaskUrlState; onRemove: () => void }) {
   const [confirming, setConfirming] = useState(false)
+  const { detach } = useReparent()
   const cm = useContextMenu(() => [
     { label: 'Mở', icon: <ExternalLink size={14} />, onClick: () => url.openTask(sub.id, true) },
+    { label: 'Tách thành việc riêng', icon: <Unlink size={14} />, onClick: () => detach([sub.id]) },
     { label: 'Xoá việc nhỏ', icon: <Trash2 size={14} />, danger: true, onClick: () => setConfirming(true) },
   ])
   return (
@@ -155,12 +158,14 @@ export function SubtaskSection({ task, url }: { task: Task; url: TaskUrlState })
   const { tasks } = useStore()
   const dispatch = useDispatch()
   const [adding, setAdding] = useState(false)
+  const [picking, setPicking] = useState(false)
   if (task.parentId) return null
   const subs = tasks.filter((t) => t.parentId === task.id)
   const live = subs.filter((t) => t.status !== 'DA_HUY')
   return (
     <section aria-label="Việc nhỏ" className="space-y-1">
       <SectionHead title={<>Việc nhỏ{count(live.filter((t) => t.status === 'HOAN_THANH').length, live.length)}</>} hint="Phần việc giao cho từng người, có người phụ trách, hạn và trạng thái riêng.">
+        <HeadButton data-pick-children title="Đưa việc đã có vào đây" onClick={() => setPicking(true)}><ListPlus size={14} /> Chọn việc có sẵn</HeadButton>
         {!adding && <HeadButton data-add-subtask onClick={() => setAdding(true)}><Plus size={14} /> Thêm việc nhỏ</HeadButton>}
       </SectionHead>
       {subs.length > 0 && (
@@ -170,6 +175,7 @@ export function SubtaskSection({ task, url }: { task: Task; url: TaskUrlState })
           ))}
         </ul>
       )}
+      {picking && <PickChildrenDialog parent={task} onClose={() => setPicking(false)} />}
       {adding && <SubtaskAdder task={task} onDone={() => setAdding(false)} />}
     </section>
   )

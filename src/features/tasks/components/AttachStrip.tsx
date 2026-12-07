@@ -15,6 +15,7 @@ const BADGES: Record<string, { label: string; bg: string; name: string }> = {
   excel: { label: 'X', bg: '#217346', name: 'Excel' },
   ppt: { label: 'P', bg: '#C43E1C', name: 'PowerPoint' },
   pdf: { label: 'PDF', bg: '#D93025', name: 'PDF' },
+  md: { label: 'MD', bg: '#475569', name: 'Markdown' },
 }
 
 function familyOf(kind: string): string {
@@ -27,7 +28,8 @@ function familyOf(kind: string): string {
   if (['ZIP', 'RAR', '7Z', 'TAR', 'GZ'].includes(k)) return 'archive'
   if (['MP4', 'MOV', 'AVI', 'MKV', 'WEBM'].includes(k)) return 'video'
   if (['MP3', 'WAV', 'M4A', 'OGG'].includes(k)) return 'audio'
-  if (['TXT', 'MD', 'JSON', 'LOG', 'XML'].includes(k)) return 'text'
+  if (k === 'MD') return 'md'
+  if (['TXT', 'JSON', 'LOG', 'XML'].includes(k)) return 'text'
   return 'other'
 }
 

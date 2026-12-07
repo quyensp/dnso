@@ -1,5 +1,5 @@
 /** R-149: nhóm hiển thị theo loại tệp. */
-export type ViewKind = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'image' | 'text' | 'other'
+export type ViewKind = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'image' | 'md' | 'text' | 'other'
 
 export function viewKind(kind: string): ViewKind {
   const k = kind.toUpperCase()
@@ -8,7 +8,8 @@ export function viewKind(kind: string): ViewKind {
   if (k === 'XLSX' || k === 'XLS' || k === 'CSV' || k === 'ODS') return 'xlsx'
   if (k === 'PPTX' || k === 'PPT' || k === 'ODP') return 'pptx'
   if (['PNG', 'JPG', 'JPEG', 'GIF', 'WEBP', 'BMP', 'SVG'].includes(k)) return 'image'
-  if (['TXT', 'MD', 'JSON', 'LOG', 'XML'].includes(k)) return 'text'
+  if (k === 'MD') return 'md'
+  if (['TXT', 'JSON', 'LOG', 'XML'].includes(k)) return 'text'
   return 'other'
 }
 
@@ -18,6 +19,7 @@ export const KIND_LABELS: Record<ViewKind, string> = {
   xlsx: 'Bảng tính',
   pptx: 'Bản trình chiếu',
   image: 'Hình ảnh',
+  md: 'Tài liệu Markdown',
   text: 'Văn bản thuần',
   other: 'Tệp khác',
 }

@@ -14,6 +14,7 @@ import { searchPeople } from '../people/search'
 import { people } from '../../mock/people'
 import { PRIORITY_LABELS, PRIORITY_ORDER, STATUS_LABELS, STATUS_ORDER } from './labels'
 import { blockedByOf, formatTaskId, statusPatch, subtaskBase } from './rules'
+import { PickParentDialog, useReparent } from './components/ParentDialogs'
 import { StuckDialog } from './components/StuckDialog'
 import { isStuck, relatedIdsOf } from './selectors'
 import type { TaskUrlState } from './useTaskUrlState'
@@ -54,6 +55,7 @@ type Dlg =
   | { kind: 'due'; ids: string[] }
   | { kind: 'subtask'; id: string }
   | { kind: 'stuck'; id: string }
+  | { kind: 'parent'; ids: string[] }
   | { kind: 'cancel'; ids: string[] }
   | { kind: 'blocked'; ids: string[]; to: StatusCode; by: string }
 
@@ -69,6 +71,7 @@ export function TaskMenuProvider({ url, order, children }: { url: TaskUrlState; 
   const fired = useRef(false)
   const ctx = useMemo(() => makeCtx(tasks, dependencies), [tasks, dependencies])
   const byId = ctx.byId
+  const reparent = useReparent()
 
   const select = useCallback(
     (id: string, e: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }) => {
@@ -126,6 +129,13 @@ export function TaskMenuProvider({ url, order, children }: { url: TaskUrlState; 
     const cnt = (s: string) => (one ? s : `${s} ${n} việc`)
     const related = relatedIdsOf(first).slice(0, 5)
     const allClosed = ids.every((id) => ['HOAN_THANH', 'DA_HUY'].includes(byId.get(id)?.status ?? ''))
+    // YK-065: gom việc vào việc cha, hoặc tách ra.
+    const noMove = reparent.blockReason(ids)
+    const inParent = ids.filter((id) => byId.get(id)?.parentId)
+    const pickParent = () => setDlg({ kind: 'parent', ids })
+    const parentItem: MenuItem = inParent.length
+      ? { label: 'Việc cha', sub: [{ label: 'Đưa vào việc khác…', disabled: !!noMove, reason: noMove ?? undefined, onClick: pickParent }, { label: 'Tách ra', onClick: () => { reparent.detach(inParent); setSelected([]) } }] }
+      : { label: one ? 'Đưa vào việc khác…' : `Đưa ${n} việc vào việc khác…`, disabled: !!noMove, reason: noMove ?? undefined, onClick: pickParent }
     return [
       ...(one ? [{ label: 'Mở', shortcut: 'Enter', onClick: () => url.openTask(first.id) }, { separator: true as const }] : []),
       { label: cnt('Đổi trạng thái'), sub: STATUS_ORDER.filter((s) => s !== first.status || !one).map((s) => ({ label: STATUS_LABELS[s], onClick: () => moveStatus(ids, s) })) },
@@ -147,14 +157,14 @@ export function TaskMenuProvider({ url, order, children }: { url: TaskUrlState; 
         ],
       },
       { label: cnt('Ưu tiên'), sub: PRIORITY_ORDER.map((p: Priority) => ({ label: PRIORITY_LABELS[p], onClick: () => apply(ids, () => ({ priority: p }), `Đã đổi ưu tiên sang ${PRIORITY_LABELS[p]}`) })) },
+      { separator: true as const },
+      parentItem,
       ...(one
         ? [
-            { separator: true as const },
-            { label: 'Nhắn người phụ trách', onClick: () => window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: { personId: first.ownerId } })) },
-            { separator: true as const },
             {
               label: 'Thêm',
               sub: [
+                { label: 'Nhắn người phụ trách', onClick: () => window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: { personId: first.ownerId } })) },
                 { label: 'Thêm việc nhỏ', disabled: !!first.parentId, reason: 'Việc nhỏ chỉ một cấp', onClick: () => setDlg({ kind: 'subtask', id: first.id }) },
                 { label: 'Thêm phụ thuộc', onClick: () => { url.openTask(first.id); toast({ title: 'Dùng khối Phụ thuộc trong panel để thêm quan hệ' }) } },
                 isStuck(first)
@@ -224,6 +234,7 @@ export function TaskMenuProvider({ url, order, children }: { url: TaskUrlState; 
       {menu && <PopupAt x={menu.x} y={menu.y} items={itemsFor(menu.ids)} onClose={() => setMenu(null)} />}
       {dlg?.kind === 'owner' && <OwnerDialog onClose={() => setDlg(null)} onPick={(pid) => apply(dlg.ids, () => ({ ownerId: pid }), `Đã đổi người phụ trách ${dlg.ids.length > 1 ? `${dlg.ids.length} việc` : dlg.ids[0]}`)} />}
       {dlg?.kind === 'due' && <DueDialog onClose={() => setDlg(null)} onPick={(iso) => apply(dlg.ids, () => ({ due: iso }), `Đã đổi hạn ${dlg.ids.length > 1 ? `${dlg.ids.length} việc` : dlg.ids[0]}`)} />}
+      {dlg?.kind === 'parent' && <PickParentDialog ids={dlg.ids} onClose={() => setDlg(null)} onDone={() => setSelected([])} />}
       {dlg?.kind === 'stuck' && <StuckDialog onClose={() => setDlg(null)} onSave={(note) => apply([dlg.id], () => ({ stuck: { note, since: DEMO_NOW } }), `Đã báo nghẽn ${dlg.id}`)} />}
       {dlg?.kind === 'subtask' && (
         <SubtaskDialog

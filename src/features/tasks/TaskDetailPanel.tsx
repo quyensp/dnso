@@ -1,3 +1,4 @@
+import { PickParentDialog, useReparent } from './components/ParentDialogs'
 import { ArrowLeft, CheckCircle2, Maximize2, Minimize2, Pencil, Plus, Undo2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ME } from '../../mock/demoToday'
@@ -151,7 +152,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   const { taskById } = useLookups()
   const mobile = useIsMobile()
   const [expanded, setExpanded] = useState(false)
-  const { messages } = useStore()
+  const { messages, tasks } = useStore()
   const drafts = useDrafts()
   const toast = useToast()
   /** R-127: đang kéo tệp qua panel (hiện vùng thả theo vai trò) và ảnh dán chờ xác nhận. */
@@ -161,6 +162,8 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   /** R-84: chip tệp trong tin → sang Chi tiết rồi cuộn tới nhóm chứa tệp. */
   const [pendingDoc, setPendingDoc] = useState<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const [pickingParent, setPickingParent] = useState(false)
+  const { detach } = useReparent()
   const id = url.viec ?? ''
   const task = taskById.get(id)
   const prev = url.previous ? taskById.get(url.previous) : undefined
@@ -244,6 +247,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
     )
   }
 
+  const hasSubs = tasks.some((t) => t.parentId === task.id)
   const parent = task.parentId ? taskById.get(task.parentId) : undefined
   const project = task.projectId ? projectById.get(task.projectId) : undefined
   /** R-136: người làm (không phải người giao/duyệt) thấy Đầu vào trước Kết quả; lãnh đạo và người giao thấy Kết quả ngay dưới dải thuộc tính. */
@@ -319,10 +323,18 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
               </select>
             </p>
             <TaskTitle key={task.id} task={task} />
+            {!parent && !hasSubs && (
+              <button type="button" data-put-parent onClick={() => setPickingParent(true)} className="mt-0.5 text-xs text-slate-500 hover:text-indigo-700 hover:underline">+ Đưa vào việc cha</button>
+            )}
+            {pickingParent && <PickParentDialog ids={[task.id]} onClose={() => setPickingParent(false)} />}
             {parent && (
+             <span className="flex items-baseline gap-2">
               <button type="button" onClick={() => url.openTask(parent.id, true)} className="mt-1 text-xs text-indigo-700 hover:underline">
                 Việc nhỏ của {parent.id} · {parent.name}
               </button>
+              <button type="button" onClick={() => setPickingParent(true)} className="shrink-0 text-xs text-slate-500 hover:underline">Đổi</button>
+              <button type="button" onClick={() => detach([task.id])} className="shrink-0 text-xs text-slate-500 hover:underline">Tách ra</button>
+             </span>
             )}
            </div>
            <RelatedPeople task={task} />

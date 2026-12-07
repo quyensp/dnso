@@ -393,7 +393,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
               <span className={label}>Tệp đính kèm ({fileRows.length}/{MAX_FILES})</span>
               <AttachMenu onFiles={addFiles} />
             </div>
-            <FileDropZone legacyAttr={false} onFiles={addFiles} error={overLimit ? `Tối đa ${MAX_FILES} tệp mỗi lần; các tệp thừa đã bị bỏ qua.` : null} />
+            <FileDropZone legacyAttr={false} label="Kéo thả tệp vào đây hoặc Chọn tệp (ưu tiên .md)" onFiles={addFiles} error={overLimit ? `Tối đa ${MAX_FILES} tệp mỗi lần; các tệp thừa đã bị bỏ qua.` : null} />
             <ul className="space-y-1.5">
               {fileRows.map((f) => (
                 <ViewableRow key={f.key} data-file-row={f.name} onView={() => viewRow(f.key)} onRemove={() => setFileRows(fileRows.filter((x) => x.key !== f.key))} className="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs">

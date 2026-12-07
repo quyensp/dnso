@@ -26,13 +26,14 @@ import { useContextMenu, type MenuItem } from '../../shared/ui/ContextMenu'
 import { useToast } from '../../shared/ui/Toast'
 import { isTopmostModal } from '../../shared/ui/topmost'
 import { FileKindIcon } from '../tasks/components/AttachStrip'
-import { downloadItem, loadRealFile, openBlobInNewTab } from './fileStore'
+import { downloadItem, loadRealFile, openBlobInNewTab, printPdf } from './fileStore'
 import { InfoPanel } from './InfoPanel'
 import type { ViewerEntry } from './items'
 import { PT } from './pdf'
 import { viewKind } from './kinds'
 import { outlineFromDom, outlineFromPdf, type OutlineItem } from './outline'
 import { Loading, parseSheets, RealDocx, RealImage, RealText } from './renderers/RealRenderers'
+import { RealMarkdown } from './renderers/RealMarkdown'
 import { RealPdf } from './renderers/RealPdf'
 import { SheetGrid } from './renderers/SheetGrid'
 import { SynthPage } from './renderers/SynthPages'
@@ -143,13 +144,14 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
     }
   }, [file, vk])
 
-  type Mode = 'loading' | 'synth-paged' | 'synth-slides' | 'synth-sheet' | 'synth-image' | 'unsupported' | 'real-pdf' | 'real-image' | 'real-text' | 'real-docx' | 'real-sheet' | 'real-pptx' | 'real-error'
+  type Mode = 'loading' | 'synth-paged' | 'synth-slides' | 'synth-sheet' | 'synth-image' | 'unsupported' | 'real-pdf' | 'real-image' | 'real-md' | 'real-text' | 'real-docx' | 'real-sheet' | 'real-pptx' | 'real-error'
   const mode: Mode = useMemo(() => {
     if (real.status === 'loading') return 'loading'
     if (file) {
       if (realError) return 'real-error'
       if (vk === 'pdf') return 'real-pdf'
       if (vk === 'image') return 'real-image'
+      if (vk === 'md') return 'real-md'
       if (vk === 'text') return 'real-text'
       if (vk === 'docx') return doc.kind === 'DOCX' ? 'real-docx' : 'real-error'
       if (vk === 'xlsx') return realSheets ? 'real-sheet' : 'loading'
@@ -169,8 +171,8 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
 
   const hasPages = mode === 'synth-paged' || mode === 'synth-slides' || mode === 'real-docx' || mode === 'real-pdf'
   const hasZoom = !['loading', 'unsupported', 'real-pptx', 'real-error'].includes(mode)
-  const hasFit = hasZoom && mode !== 'synth-sheet' && mode !== 'real-sheet' && mode !== 'real-text'
-  const hasSearch = ['synth-paged', 'synth-slides', 'synth-sheet', 'real-text', 'real-docx', 'real-pdf', 'real-sheet'].includes(mode)
+  const hasFit = hasZoom && mode !== 'synth-sheet' && mode !== 'real-sheet' && mode !== 'real-text' && mode !== 'real-md'
+  const hasSearch = ['synth-paged', 'synth-slides', 'synth-sheet', 'real-text', 'real-md', 'real-docx', 'real-pdf', 'real-sheet'].includes(mode)
   const hasRail = hasPages || outline.length > 0
   const showRail = hasRail && (railOpen ?? !mobile)
   const showOutline = outline.length > 0 && (railTab === 'outline' || !hasPages)
@@ -187,7 +189,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
   }, [tick, mode])
 
   useEffect(() => {
-    if ((mode === 'synth-paged' || mode === 'real-docx') && content.current) setOutline(outlineFromDom(content.current))
+    if ((mode === 'synth-paged' || mode === 'real-docx' || mode === 'real-md') && content.current) setOutline(outlineFromDom(content.current))
     else if (mode !== 'real-pdf') setOutline([])
   }, [tick, mode])
   useEffect(() => {
@@ -265,7 +267,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
 
   const onScroll = () => {
     const sc = scroller.current
-    if (!sc || !hasPages) return
+    if (!sc || !hasRail) return
     const top = sc.getBoundingClientRect().top + sc.clientHeight * 0.35
     const pages = Array.from(sc.querySelectorAll<HTMLElement>('[data-vpage]'))
     let cur = 1
@@ -293,9 +295,9 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
 
   const download = () => void downloadItem(doc, toast)
   const print = () => {
-    // PDF: mở bản gốc để in đủ trang.
+    // PDF: in bản gốc để đủ trang.
     if (mode === 'real-pdf') {
-      if (file && !openBlobInNewTab(file)) toast({ title: 'Trình duyệt đã chặn cửa sổ mới' })
+      if (file) printPdf(file)
       return
     }
     if (mode === 'unsupported' || mode === 'real-error' || mode === 'loading') {
@@ -406,6 +408,8 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
         return <ImagePlaceholder doc={doc} />
       case 'real-image':
         return <RealImage file={file!} name={doc.name} onReady={bump} />
+      case 'real-md':
+        return <RealMarkdown file={file!} onReady={bump} onError={realError_} />
       case 'real-text':
         return <RealText file={file!} kind={doc.kind} onReady={bump} />
       case 'real-docx':

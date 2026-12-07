@@ -64,6 +64,9 @@ Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.
 - **Mục lục trong trình xem (YK-063)**: Word và PDF có cột Mục lục bên trái (Heading / bookmark, không có thì nhận theo chữ đậm và cách đánh số). PDF vẽ bằng pdf.js.
 - **Vai trò (YK-064)**: Đồng phụ trách, Phối hợp, Theo dõi là ba vai trò độc lập (`coOwnerIds`, `helperIds`, `followerIds`).
 
+- **Gom việc (YK-065)**: chuột phải một hoặc nhiều việc → Đưa vào việc khác… (chọn việc cha hoặc tạo mới), Tách ra; trong chi tiết việc cha: Chọn việc có sẵn. Một cấp.
+- **Tệp .md (YK-066)**: xem có định dạng (react-markdown, không chạy HTML), có Mục lục. **In (YK-067)**: nút In trong trình xem; PDF in thẳng bản gốc.
+
 Deep link kiểm thêm: `/giao-viec?viec=T-007` (panel mở sẵn, Đóng vẫn ở trong app), `/giao-viec?viec=T-007&tab=trao-doi` (mở thẳng tab Trao đổi), `/giao-viec?xem=lich` (Lịch), `/nhan-tin?hoi-thoai=C-07` và `/giao-viec?viec=T-999` ("Không tìm thấy việc T-999").
 
 Danh mục đơn vị trong `src/mock/units.ts` là **tạm** (mã chuẩn đề xuất, Human sẽ chuẩn hoá). Người, việc và tài liệu chỉ trỏ bằng mã đơn vị.
