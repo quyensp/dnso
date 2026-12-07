@@ -15,7 +15,7 @@ import { GANTT_GROUP_LABELS } from './TaskGantt'
 export const VIEW_NAMES = { 'danh-sach': 'Danh sách', bang: 'Bảng', lich: 'Lịch', gantt: 'Gantt' } as const
 
 /**
- * YK-046: mọi cột bảng Danh sách hiện được ("Cột hiển thị" trong Hiển thị, kiểu chọn cột ở menu xem của Jira/Asana).
+ * YK-048: mọi cột bảng Danh sách hiện được ("Cột hiển thị" trong Hiển thị, kiểu chọn cột ở menu xem của Jira/Asana).
  * Thứ tự ở đây là thứ tự cột trong bảng. "Công việc" luôn hiện, không tắt được.
  */
 export type TaskColumn = 'title' | 'owner' | 'due' | 'status' | 'priority' | 'deps' | 'code' | 'unit' | 'progress' | 'assigner' | 'followers' | 'start'

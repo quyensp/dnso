@@ -49,7 +49,7 @@ export const PAIR_GAP = 12
 export const PAIR_EDGE = 16
 
 /**
- * YK-045: nút chat nổi tròn 52px ở góc dưới–phải (cách mép 16px) giữ riêng một cột bên phải.
+ * YK-047: nút chat nổi tròn 52px ở góc dưới–phải (cách mép 16px) giữ riêng một cột bên phải.
  * Mọi cửa sổ nổi mặc định (khung chat, panel việc, ghép cặp) kết thúc trước cột này: mép phải = vw − RIGHT_RESERVE.
  * Bong bóng chat thu nhỏ xếp trong cùng cột, ngay trên nút (kiểu Messenger).
  */

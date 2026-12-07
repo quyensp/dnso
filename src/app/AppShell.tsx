@@ -76,7 +76,7 @@ export function AppShell() {
   const [serverDown, setServerDown] = useState(false)
   const [bellOpen, setBellOpen] = useState(false)
   const [msgOpen, setMsgOpen] = useState(false)
-  /** Danh sách hội thoại nhanh mở từ nút trên thanh trên hay từ nút chat nổi (YK-045). */
+  /** Danh sách hội thoại nhanh mở từ nút trên thanh trên hay từ nút chat nổi (YK-047). */
   const [msgAnchor, setMsgAnchor] = useState<'top' | 'launcher'>('top')
   const [dock, dockDispatch] = useReducer(dockReducer, EMPTY_DOCK)
   const unreadMsgs = useUnreadMessageCount()
@@ -229,7 +229,7 @@ export function AppShell() {
     setMsgAnchor('top')
     setMsgOpen((o) => !o)
   }
-  /** YK-045: nút chat nổi: bấm mở/đóng cùng danh sách, neo phía trên nút. */
+  /** YK-047: nút chat nổi: bấm mở/đóng cùng danh sách, neo phía trên nút. */
   const onLauncher = () => {
     setBellOpen(false)
     if (msgOpen && msgAnchor !== 'launcher') {
@@ -250,7 +250,7 @@ export function AppShell() {
       }}
     />
   )
-  // YK-045: ẩn nút chat nổi ở trang Nhắn tin (như Bitrix24) và trên điện thoại khi sheet danh sách / sheet chat đang mở.
+  // YK-047: ẩn nút chat nổi ở trang Nhắn tin (như Bitrix24) và trên điện thoại khi sheet danh sách / sheet chat đang mở.
   const lastChat = dock.chats[dock.chats.length - 1]
   const mobileChatOpen = mobile && !!lastChat && !dock.min.includes(lastChat)
   const mobileChatMin = mobile && !!lastChat && dock.min.includes(lastChat)

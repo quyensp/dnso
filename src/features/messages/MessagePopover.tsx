@@ -24,7 +24,7 @@ export function MessagePopover({
   onClose: () => void
   onPick: (c: Conversation) => void
   onOpenPage: () => void
-  /** 'above': neo phía trên nút chat nổi góc dưới–phải (YK-045). */
+  /** 'above': neo phía trên nút chat nổi góc dưới–phải (YK-047). */
   placement?: 'below' | 'above'
 }) {
   const { conversations, messages } = useStore()

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { LAUNCHER_EDGE, LAUNCHER_SIZE } from '../../shared/ui/windowLayout'
 
 /**
- * YK-045: nút chat nổi tròn góc dưới–phải (kiểu Bitrix24 / Messenger), số tin chưa đọc trên nút.
+ * YK-047: nút chat nổi tròn góc dưới–phải (kiểu Bitrix24 / Messenger), số tin chưa đọc trên nút.
  * Bấm mở cùng danh sách hội thoại nhanh như nút "Tin nhắn" trên thanh trên, neo phía trên nút.
  * Desktop: cố định phải 16 / đáy 16, giữ riêng cột bên phải (windowLayout.RIGHT_RESERVE).
  * Mobile: nằm trên thanh điều hướng dưới (hoặc trên thanh chat thu nhỏ).

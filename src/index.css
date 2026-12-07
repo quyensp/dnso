@@ -40,7 +40,7 @@ body[data-float="min-m"] .toast-stack {
   bottom: 8rem;
 }
 
-/* YK-045: mobile, toast nằm trên nút chat nổi (nút ở đáy 72px, hoặc 116px khi có thanh chat thu nhỏ). */
+/* YK-047: mobile, toast nằm trên nút chat nổi (nút ở đáy 72px, hoặc 116px khi có thanh chat thu nhỏ). */
 @media (max-width: 767px) {
   body:has([data-chat-launcher-wrap]) .toast-stack {
     bottom: 8.5rem;

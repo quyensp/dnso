@@ -26,7 +26,7 @@ const VIEW_TITLES = { 'danh-sach': 'Danh sách công việc', bang: 'Bảng côn
 
 export const LAST_VIEW_KEY = 'sp007.tasks.last'
 
-/** YK-046: cột hiển thị của Danh sách, nhớ trong phiên (sessionStorage). */
+/** YK-048: cột hiển thị của Danh sách, nhớ trong phiên (sessionStorage). */
 const COLUMNS_KEY = 'sp007.tasks.cols'
 
 function readColumns(): TaskColumn[] {

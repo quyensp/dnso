@@ -25,9 +25,9 @@ function measure(): Layout {
   const btn = document.querySelector('[data-primary-action]')?.getBoundingClientRect()
   const top = btn ? Math.round(btn.bottom + 8) : Math.round(main.y + 8)
   const owner = document.querySelector('[data-col-owner]')?.getBoundingClientRect()
-  // Danh sách: mép trái = mép trái cột Phụ trách (ẩn thì cột đầu sau Công việc, YK-046). Bảng/Lịch/Gantt: chừa ≥ 360px bên trái.
+  // Danh sách: mép trái = mép trái cột Phụ trách (ẩn thì cột đầu sau Công việc, YK-048). Bảng/Lịch/Gantt: chừa ≥ 360px bên trái.
   let left = owner && owner.width > 0 ? owner.left : main.x + 360
-  // YK-045: mép phải dừng trước cột nút chat nổi, thẳng hàng với khung chat; nút không che nút đáy panel.
+  // YK-047: mép phải dừng trước cột nút chat nổi, thẳng hàng với khung chat; nút không che nút đáy panel.
   left = Math.min(left, vw - RIGHT_RESERVE - MIN_W)
   const def: Rect = { x: Math.round(left), y: top, w: Math.round(vw - RIGHT_RESERVE - left), h: Math.max(MIN_H, Math.round(vh - BOTTOM - top)) }
   const stats = document.querySelector('[data-view-stats]')?.getBoundingClientRect()

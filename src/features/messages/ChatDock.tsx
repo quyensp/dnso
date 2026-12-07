@@ -51,7 +51,7 @@ function ChatWindow({
   const [stored, save, reset] = useStoredRect(`sp007.win.chat.${conv.id}`)
   const vh = window.innerHeight
   const h = Math.min(WIN_H, vh - 80)
-  // Mặc định dưới–phải, sát trái cột nút chat nổi (YK-045); khung mới xếp sang TRÁI khung cũ (cách 12px).
+  // Mặc định dưới–phải, sát trái cột nút chat nổi (YK-047); khung mới xếp sang TRÁI khung cũ (cách 12px).
   const def: Rect = { x: window.innerWidth - RIGHT_RESERVE - WIN_W - slot * (WIN_W + GAP), y: vh - EDGE - h, w: WIN_W, h }
   const base = forced ?? (stored ? clampRect(stored, MIN_W, MIN_H) : def)
   // Thu nhỏ tại chỗ: giữ đáy cửa sổ, chỉ còn thanh tiêu đề 48px.
@@ -121,7 +121,7 @@ function ChatWindow({
 
 /**
  * R-119: các cửa sổ chat nổi. Mặc định dưới–phải (phải, đáy cách 16px), khung thứ 2, 3 xếp
- * tiếp sang trái cách 12px; khung thứ 4 đẩy khung cũ nhất thành bong bóng avatar trong cột nút chat nổi (YK-045). Khi panel việc mở, chat ghép cặp bên phải panel.
+ * tiếp sang trái cách 12px; khung thứ 4 đẩy khung cũ nhất thành bong bóng avatar trong cột nút chat nổi (YK-047). Khi panel việc mở, chat ghép cặp bên phải panel.
  * Mobile: một sheet toàn màn.
  */
 export function ChatDock({ dock, dispatch, onExpand, launcherShown }: { dock: DockState; dispatch: (a: DockAction) => void; onExpand: (id: string) => void; launcherShown: boolean }) {
@@ -168,7 +168,7 @@ export function ChatDock({ dock, dispatch, onExpand, launcherShown }: { dock: Do
   }
 
   const pair = paired && lay.panelBase ? pairedRects(lay.panelBase, window.innerWidth).chat : null
-  // YK-045: bong bóng luôn xếp trong cột nút chat nổi, ngay trên nút (kiểu Messenger), cả khi ghép cặp;
+  // YK-047: bong bóng luôn xếp trong cột nút chat nổi, ngay trên nút (kiểu Messenger), cả khi ghép cặp;
   // nút ẩn (trang Nhắn tin) thì bong bóng xuống sát đáy.
   const bubbleStyle: React.CSSProperties = {
     right: LAUNCHER_EDGE + (LAUNCHER_SIZE - BUBBLE) / 2,

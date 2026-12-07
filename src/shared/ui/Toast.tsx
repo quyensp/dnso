@@ -14,7 +14,7 @@ interface ToastItem extends ToastInput {
 const ToastCtx = createContext<(t: ToastInput) => void>(() => {})
 const ClearCtx = createContext<() => void>(() => {})
 
-/** YK-045: desktop toast nằm bên trái cột nút chat nổi (right 80px), không che nút và bong bóng; mobile xem index.css. */
+/** YK-047: desktop toast nằm bên trái cột nút chat nổi (right 80px), không che nút và bong bóng; mobile xem index.css. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
   const counter = useRef(0)

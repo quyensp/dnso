@@ -20,7 +20,7 @@ import { COLUMN_LABELS, COLUMN_ORDER, type TaskColumn } from './TaskToolbar'
 interface Props {
   groups: Group[]
   ctx: DataCtx
-  /** YK-046: các cột đang bật (luôn có 'title'). */
+  /** YK-048: các cột đang bật (luôn có 'title'). */
   columns: TaskColumn[]
   url: TaskUrlState
   active: boolean
