@@ -22,9 +22,9 @@ export const VIEW_NAMES = { 'danh-sach': 'Danh sách', bang: 'Bảng', lich: 'L�
  * YK-048: mọi cột bảng Danh sách hiện được ("Cột hiển thị" trong Hiển thị, kiểu chọn cột ở menu xem của Jira/Asana).
  * Thứ tự ở đây là thứ tự cột trong bảng. "Công việc" luôn hiện, không tắt được.
  */
-export type TaskColumn = 'title' | 'owner' | 'due' | 'status' | 'priority' | 'deps' | 'code' | 'unit' | 'progress' | 'assigner' | 'followers' | 'start'
+export type TaskColumn = 'title' | 'owner' | 'due' | 'status' | 'priority' | 'deps' | 'code' | 'unit' | 'progress' | 'assigner' | 'coOwners' | 'helpers' | 'followers' | 'start'
 
-export const COLUMN_ORDER: TaskColumn[] = ['title', 'owner', 'due', 'status', 'priority', 'deps', 'code', 'unit', 'progress', 'assigner', 'followers', 'start']
+export const COLUMN_ORDER: TaskColumn[] = ['title', 'owner', 'due', 'status', 'priority', 'deps', 'code', 'unit', 'progress', 'assigner', 'coOwners', 'helpers', 'followers', 'start']
 
 export const COLUMN_LABELS: Record<TaskColumn, string> = {
   title: 'Công việc',
@@ -37,7 +37,9 @@ export const COLUMN_LABELS: Record<TaskColumn, string> = {
   unit: 'Đơn vị',
   progress: 'Tiến độ',
   assigner: 'Người giao',
-  followers: 'Người phối hợp',
+  coOwners: 'Đồng phụ trách',
+  helpers: 'Phối hợp',
+  followers: 'Theo dõi',
   start: 'Ngày bắt đầu',
 }
 

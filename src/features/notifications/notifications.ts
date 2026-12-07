@@ -36,7 +36,8 @@ export function buildNotifications(tasks: Task[], messages: Message[], fired: st
   for (const m of messages) {
     if (m.authorId === ME) continue
     const mine = m.mentionIds.includes(ME)
-    const followed = !!m.taskId && !!byId.get(m.taskId)?.followerIds.includes(ME)
+    const mt = m.taskId ? byId.get(m.taskId) : undefined
+    const followed = !!mt && [...(mt.coOwnerIds ?? []), ...(mt.helperIds ?? []), ...mt.followerIds].includes(ME)
     if (!mine && !followed) continue
     out.push({
       id: `${mine ? 'nh' : 'tm'}-${m.id}`,

@@ -105,7 +105,7 @@ export function PeoplePicker({
   )
 }
 
-export function PeopleMultiPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+export function PeopleMultiPicker({ value, onChange, label = 'người' }: { value: string[]; onChange: (ids: string[]) => void; label?: string }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {value.map((id) => (
@@ -118,8 +118,8 @@ export function PeopleMultiPicker({ value, onChange }: { value: string[]; onChan
       ))}
       <Popover
         trigger={({ toggle }) => (
-          <button type="button" onClick={toggle} className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-slate-300 px-2 text-xs text-slate-600 hover:bg-slate-50">
-            <Plus size={12} /> Thêm
+          <button type="button" aria-label={`Thêm ${label}`} onClick={toggle} className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-slate-300 px-2 text-xs text-slate-600 hover:bg-slate-50">
+            <Plus size={12} /> {value.length === 0 && 'Thêm'}
           </button>
         )}
       >

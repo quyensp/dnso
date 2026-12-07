@@ -22,6 +22,8 @@ function cellText(c: TaskColumn, t: Task, ctx: DataCtx): string {
       return p ? `${p.done}/${p.total}` : ''
     }
     case 'assigner': return personName(t.assignerId)
+    case 'coOwners': return (t.coOwnerIds ?? []).map(personName).join(', ')
+    case 'helpers': return (t.helperIds ?? []).map(personName).join(', ')
     case 'followers': return t.followerIds.map(personName).join(', ')
     case 'start': return formatDate(t.startDate)
   }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Sheet } from '../synth'
 
 /** URL tạm cho một Blob; thu hồi khi đổi tệp hoặc đóng trình xem. */
@@ -18,13 +18,6 @@ export function useObjectUrl(file: Blob | undefined): string | null {
 
 export function Loading({ text = 'Đang mở tệp…' }: { text?: string }) {
   return <p role="status" className="mx-auto mt-16 w-fit rounded-md bg-white/90 px-4 py-2 text-sm text-slate-700">{text}</p>
-}
-
-/** PDF thật: trình xem gốc của trình duyệt. */
-export function RealPdf({ file, name, frameRef }: { file: File; name: string; frameRef: RefObject<HTMLIFrameElement> }) {
-  const url = useObjectUrl(file)
-  if (!url) return <Loading />
-  return <iframe ref={frameRef} title={`Xem ${name}`} src={url} className="h-full w-full border-0 bg-white" />
 }
 
 /** Ảnh thật. */

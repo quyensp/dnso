@@ -50,6 +50,9 @@ export interface Task {
   ownerId: string
   assignerId: string
   approverId?: string
+  /** YK-064: ba vai trò độc lập. Đồng phụ trách: cùng chịu trách nhiệm; Phối hợp: cùng làm; Theo dõi (followerIds): chỉ nắm tình hình. */
+  coOwnerIds?: string[]
+  helperIds?: string[]
   followerIds: string[]
   status: StatusCode
   priority: Priority
@@ -122,6 +125,10 @@ export interface Message {
   docId?: string
   replyToId?: string
   mentionIds: string[]
+  /** YK-062: tài liệu của việc được tag trong câu (@Ten_tep). */
+  docMentionIds?: string[]
+  /** YK-062: tin tự đăng khi thêm tệp vào việc. */
+  fileNotice?: boolean
   ackIds: string[]
   /** Việc nhỏ đã tạo từ tin này (R-85). */
   fromSubtaskId?: string

@@ -2,13 +2,13 @@ import { DEMO_NOW, ME } from '../../mock/demoToday'
 import { personName, unitById } from '../../mock/directory'
 import { projects } from '../../mock/projects'
 import { people } from '../../mock/people'
-import type { Dependency, Message, Priority, StatusCode, Task, TaskDoc } from '../../mock/types'
+import type { Dependency, Doc, Message, Priority, StatusCode, Task, TaskDoc } from '../../mock/types'
 import { dayNumber, isBefore, normalize } from '../../shared/format'
 import { searchPeople } from '../people/search'
 import { PRIORITY_ORDER, STATUS_ORDER } from './labels'
 import { blockedByOf, blockingOutOf, isClosed, progressOf, toTaskMap, type TaskMap } from './rules'
 
-export type Scope = 'all' | 'own' | 'assigned' | 'follow' | 'approve' | 'unit'
+export type Scope = 'all' | 'own' | 'assigned' | 'help' | 'follow' | 'approve' | 'unit'
 export type Flag = 'overdue' | 'blocked' | 'blocking'
 
 export interface Filters {
@@ -58,6 +58,7 @@ export const SCOPE_LABELS: Record<Scope, string> = {
   all: 'Tất cả',
   own: 'Tôi phụ trách',
   assigned: 'Công việc tôi giao',
+  help: 'Tôi phối hợp',
   follow: 'Tôi theo dõi',
   approve: 'Chờ tôi duyệt',
   unit: 'Phòng tôi',
@@ -145,7 +146,9 @@ export function matchesScope(t: Task, scope: Scope): boolean {
     case 'unit':
       return personUnit(t.ownerId) === personUnit(ME)
     case 'own':
-      return t.ownerId === ME
+      return t.ownerId === ME || !!t.coOwnerIds?.includes(ME)
+    case 'help':
+      return !!t.helperIds?.includes(ME)
     case 'assigned':
       return t.assignerId === ME && t.ownerId !== ME
     case 'follow':
@@ -230,6 +233,8 @@ export function sorter(sort: TaskSort | null, ctx: DataCtx): (a: Task, b: Task) 
     code: text((t) => t.id),
     unit: text(taskUnitName),
     progress: num(ratio),
+    coOwners: num((t) => t.coOwnerIds?.length ?? 0),
+    helpers: num((t) => t.helperIds?.length ?? 0),
     followers: num((t) => t.followerIds.length),
     start: num((t) => Date.parse(t.startDate)),
   }
@@ -354,11 +359,23 @@ export interface MentionCandidate {
   name: string
   title: string
   related: boolean
+  /** YK-062: có giá trị khi mục này là tài liệu của việc (id là mã tài liệu). */
+  docKind?: string
 }
 
-/** Người liên quan của việc: phụ trách, người giao, người duyệt, theo dõi (R-83). */
+/** YK-062: tài liệu của việc để tag bằng @, bản mới nhất của mỗi tài liệu, lọc theo chữ gõ. */
+export function docCandidates(docs: Doc[], taskDocs: TaskDoc[], taskId: string, query: string): MentionCandidate[] {
+  const own = docs.filter((d) => taskDocs.some((td) => td.taskId === taskId && td.docId === d.id))
+  const latest = own.filter((d) => !own.some((x) => x.seriesId === d.seriesId && x.version > d.version))
+  const q = normalize(query).replace(/_/g, ' ')
+  return latest
+    .filter((d) => normalize(`${d.name} ${d.caption}`).replace(/_/g, ' ').includes(q))
+    .map((d) => ({ id: d.id, name: d.name, title: d.caption, related: true, docKind: d.kind }))
+}
+
+/** Người liên quan của việc: phụ trách, người giao, người duyệt, đồng phụ trách, phối hợp, theo dõi (R-83, YK-064). */
 export const relatedIdsOf = (task: Task): string[] =>
-  [...new Set([task.ownerId, task.assignerId, task.approverId, ...task.followerIds].filter((x): x is string => !!x))]
+  [...new Set([task.ownerId, task.assignerId, task.approverId, ...(task.coOwnerIds ?? []), ...(task.helperIds ?? []), ...task.followerIds].filter((x): x is string => !!x))]
 
 /** R-83: người liên quan trước, rồi mọi người; lọc theo chữ sau @ (bỏ dấu, không phân biệt hoa thường). */
 export function mentionCandidates(relatedIds: string[], query: string): MentionCandidate[] {

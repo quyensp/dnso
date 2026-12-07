@@ -1,5 +1,8 @@
 import { PersonName } from '../../people/PersonName'
 import type { MentionCandidate } from '../selectors'
+import { FileKindIcon } from './AttachStrip'
+
+const groupOf = (c: MentionCandidate) => (c.docKind ? 'Tệp của việc' : c.related ? 'Liên quan đến việc' : 'Mọi người')
 
 /** R-83: danh sách @ nổi phía trên ô soạn. Phím điều khiển do MessageComposer xử lý. */
 export function MentionPicker({
@@ -17,8 +20,8 @@ export function MentionPicker({
     <ul role="listbox" aria-label="Nhắc tên" className="absolute bottom-full left-0 right-0 z-10 mb-1 max-h-56 overflow-y-auto rounded-lg border border-slate-300 bg-white py-1 shadow-lg">
       {items.map((c, i) => (
         <li key={c.id} role="option" aria-selected={i === index}>
-          {(i === 0 || items[i - 1].related !== c.related) && (
-            <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase text-slate-400">{c.related ? 'Liên quan đến việc' : 'Mọi người'}</p>
+          {(i === 0 || groupOf(items[i - 1]) !== groupOf(c)) && (
+            <p className="px-3 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase text-slate-400">{groupOf(c)}</p>
           )}
           <button
             type="button"
@@ -30,7 +33,14 @@ export function MentionPicker({
             onMouseEnter={() => onHover(i)}
             className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${i === index ? 'bg-indigo-50' : ''}`}
           >
-            <PersonName id={c.id} variant="chip" size={26} interactive={false} />
+            {c.docKind ? (
+              <>
+                <FileKindIcon kind={c.docKind} size={20} />
+                <span className="truncate">{c.name}</span>
+              </>
+            ) : (
+              <PersonName id={c.id} variant="chip" size={26} interactive={false} />
+            )}
           </button>
         </li>
       ))}

@@ -6,7 +6,7 @@ import { useDispatch, useStore } from '../../../mock/store'
 import { Button } from '../../../shared/ui/Button'
 import { draftFromPasted } from '../chatFiles'
 import { activeMention, firstLine, insertMention } from '../rules'
-import { mentionCandidates, type MentionCandidate } from '../selectors'
+import { docCandidates, mentionCandidates, type MentionCandidate } from '../selectors'
 import type { ComposerDraft, DraftFile } from '../useComposerDraft'
 import { AttachMenu } from './AttachMenu'
 import { PersonName } from '../../people/PersonName'
@@ -30,7 +30,7 @@ export function MessageComposer({
   onSent: () => void
 }) {
   const dispatch = useDispatch()
-  const { nextMsgNum } = useStore()
+  const { nextMsgNum, docs, taskDocs } = useStore()
   const { text, picked, files, replyTo, quote } = draft
   const [caret, setCaret] = useState(text.length)
   const setText = (v: string) => onDraft({ text: v })
@@ -38,12 +38,22 @@ export function MessageComposer({
   const [dismissed, setDismissed] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
 
-  const mention = dismissed ? null : activeMention(text, caret)
-  const candidates = useMemo(() => (mention ? mentionCandidates(relatedIds, mention.query) : []), [relatedIds, mention])
+  const taskId = 'taskId' in target ? target.taskId : undefined
+  const active = dismissed ? null : activeMention(text, caret)
+  // Tên vừa chọn xong thì thôi gợi ý, để Enter gửi tin.
+  const mention = active && picked.some((c) => active.query.startsWith(`${c.name} `)) ? null : active
+  const query = mention?.query
+  const candidates = useMemo(() => {
+    if (query === undefined) return []
+    const persons = mentionCandidates(relatedIds, query)
+    const files = taskId ? docCandidates(docs, taskDocs, taskId, query) : []
+    // YK-062: chưa gõ chữ thì tệp của việc đứng sau người liên quan, trước "Mọi người".
+    if (query.trim()) return [...persons, ...files]
+    return [...persons.filter((c) => c.related), ...files, ...persons.filter((c) => !c.related)]
+  }, [relatedIds, query, taskId, docs, taskDocs])
   const pickerOpen = candidates.length > 0
   // R-125: gửi được tệp không kèm chữ.
   const canSend = text.trim().length > 0 || files.length > 0
-  const taskId = 'taskId' in target ? target.taskId : undefined
 
   const addFiles = (more: DraftFile[]) => onDraft({ files: [...files, ...more] })
 
@@ -68,9 +78,11 @@ export function MessageComposer({
     if (!canSend) return
     const body = text.trim()
     // chỉ giữ người còn được nhắc trong nội dung cuối cùng
-    const mentionIds = picked.filter((c) => body.includes(`@${c.name}`)).map((c) => c.id)
+    const kept = picked.filter((c) => body.includes(`@${c.name}`))
+    const mentionIds = kept.filter((c) => !c.docKind).map((c) => c.id)
+    const docMentionIds = kept.filter((c) => c.docKind).map((c) => c.id)
     const messageId = `M-${String(nextMsgNum).padStart(2, '0')}`
-    dispatch({ type: 'SEND_MESSAGE', ...target, text: body, replyToId: replyTo?.id, quote: quote ?? undefined, mentionIds, files })
+    dispatch({ type: 'SEND_MESSAGE', ...target, text: body, replyToId: replyTo?.id, quote: quote ?? undefined, mentionIds, docMentionIds, files })
     // R-125: thanh tiến độ giả khoảng 1 giây (Đang tải → Đã gửi).
     if (files.length > 0) window.setTimeout(() => dispatch({ type: 'SETTLE_UPLOADS', messageId }), 1000)
     onDraft({ text: '', picked: [], files: [], replyTo: null, quote: null })
@@ -140,7 +152,7 @@ export function MessageComposer({
           value={text}
           rows={2}
           aria-label="Soạn tin nhắn"
-          placeholder="Nhập tin nhắn, @ để nhắc tên"
+          placeholder={taskId ? 'Nhập tin nhắn, @ để nhắc tên hoặc tag tệp' : 'Nhập tin nhắn, @ để nhắc tên'}
           className="max-h-32 min-h-[44px] min-w-0 flex-1 resize-none rounded border border-slate-300 px-2 py-1.5 text-sm"
           onChange={(e) => {
             setText(e.target.value)

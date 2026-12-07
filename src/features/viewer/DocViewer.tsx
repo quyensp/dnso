@@ -29,8 +29,11 @@ import { FileKindIcon } from '../tasks/components/AttachStrip'
 import { downloadItem, loadRealFile, openBlobInNewTab } from './fileStore'
 import { InfoPanel } from './InfoPanel'
 import type { ViewerEntry } from './items'
+import { PT } from './pdf'
 import { viewKind } from './kinds'
-import { Loading, parseSheets, RealDocx, RealImage, RealPdf, RealText } from './renderers/RealRenderers'
+import { outlineFromDom, outlineFromPdf, type OutlineItem } from './outline'
+import { Loading, parseSheets, RealDocx, RealImage, RealText } from './renderers/RealRenderers'
+import { RealPdf } from './renderers/RealPdf'
 import { SheetGrid } from './renderers/SheetGrid'
 import { SynthPage } from './renderers/SynthPages'
 import { SynthSlide } from './renderers/SynthSlides'
@@ -97,7 +100,6 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
   const vk = viewKind(doc.kind)
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const frame = useRef<HTMLIFrameElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
   const [real, setReal] = useState<RealState>(doc.fileKey ? { status: 'loading' } : { status: 'none' })
   const [realSheets, setRealSheets] = useState<Sheet[] | null>(null)
@@ -113,6 +115,10 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
   const [tick, setTick] = useState(0)
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
+  // YK-063: mục lục (tiêu đề) của Word/PDF.
+  const [outline, setOutline] = useState<OutlineItem[]>([])
+  const [activeHead, setActiveHead] = useState(-1)
+  const [railTab, setRailTab] = useState<'outline' | 'pages'>('outline')
   const bump = useCallback(() => setTick((t) => t + 1), [])
   const realError_ = useCallback(() => setRealError(true), [])
 
@@ -161,11 +167,13 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
   const slides = useMemo(() => (mode === 'synth-slides' || mode === 'real-pptx' ? synthSlides(doc) : null), [mode, doc])
   const sheets = useMemo(() => (mode === 'synth-sheet' ? synthSheets(doc) : mode === 'real-sheet' ? realSheets : null), [mode, doc, realSheets])
 
-  const hasPages = mode === 'synth-paged' || mode === 'synth-slides' || mode === 'real-docx'
-  const hasZoom = !['loading', 'real-pdf', 'unsupported', 'real-pptx', 'real-error'].includes(mode)
+  const hasPages = mode === 'synth-paged' || mode === 'synth-slides' || mode === 'real-docx' || mode === 'real-pdf'
+  const hasZoom = !['loading', 'unsupported', 'real-pptx', 'real-error'].includes(mode)
   const hasFit = hasZoom && mode !== 'synth-sheet' && mode !== 'real-sheet' && mode !== 'real-text'
-  const hasSearch = ['synth-paged', 'synth-slides', 'synth-sheet', 'real-text', 'real-docx', 'real-sheet'].includes(mode)
-  const showRail = hasPages && (railOpen ?? !mobile)
+  const hasSearch = ['synth-paged', 'synth-slides', 'synth-sheet', 'real-text', 'real-docx', 'real-pdf', 'real-sheet'].includes(mode)
+  const hasRail = hasPages || outline.length > 0
+  const showRail = hasRail && (railOpen ?? !mobile)
+  const showOutline = outline.length > 0 && (railTab === 'outline' || !hasPages)
 
   const search = useDocSearch(content, scroller, searchOpen ? query : '', tick + sheetIdx)
 
@@ -177,6 +185,35 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
   useLayoutEffect(() => {
     setPageCount(scroller.current?.querySelectorAll('[data-vpage]').length ?? 0)
   }, [tick, mode])
+
+  useEffect(() => {
+    if ((mode === 'synth-paged' || mode === 'real-docx') && content.current) setOutline(outlineFromDom(content.current))
+    else if (mode !== 'real-pdf') setOutline([])
+  }, [tick, mode])
+  useEffect(() => {
+    if (mode !== 'real-pdf' || !file) return
+    let alive = true
+    outlineFromPdf(file)
+      .then((o) => alive && setOutline(o))
+      .catch(() => undefined) // không đọc được mục lục thì vẫn xem tệp bình thường
+    return () => {
+      alive = false
+    }
+  }, [mode, file])
+
+  /** Vị trí hiện tại của tiêu đề trên màn hình. */
+  const headTop = (h: OutlineItem): number => {
+    if (h.el) return h.el.getBoundingClientRect().top
+    const pg = scroller.current?.querySelectorAll<HTMLElement>('[data-vpage]')[h.page - 1]
+    return pg ? pg.getBoundingClientRect().top + (h.top ?? 0) * PT * zoomRef.current : Infinity
+  }
+  const goHead = (i: number) => {
+    const h = outline[i]
+    const sc = scroller.current
+    if (sc) sc.scrollTop += headTop(h) - sc.getBoundingClientRect().top - 8
+    setActiveHead(i)
+    if (mobile) setRailOpen(false)
+  }
 
   // Vừa chiều rộng / Vừa trang / tự động (≤100%).
   const recompute = useCallback(() => {
@@ -235,6 +272,12 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
     pages.forEach((p, i) => {
       if (p.getBoundingClientRect().top <= top) cur = i + 1
     })
+    const line = sc.getBoundingClientRect().top + 80
+    let head = -1
+    outline.forEach((h, i) => {
+      if (headTop(h) <= line) head = i
+    })
+    setActiveHead(head)
     if (cur !== page) {
       setPage(cur)
       setPageText(String(cur))
@@ -250,15 +293,10 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
 
   const download = () => void downloadItem(doc, toast)
   const print = () => {
+    // PDF: mở bản gốc để in đủ trang.
     if (mode === 'real-pdf') {
-      try {
-        frame.current?.contentWindow?.focus()
-        frame.current?.contentWindow?.print()
-        return
-      } catch {
-        if (file) openBlobInNewTab(file)
-        return
-      }
+      if (file && !openBlobInNewTab(file)) toast({ title: 'Trình duyệt đã chặn cửa sổ mới' })
+      return
     }
     if (mode === 'unsupported' || mode === 'real-error' || mode === 'loading') {
       toast({ title: 'Loại tệp này chưa in được trong trình xem', detail: 'Tải về rồi in bằng ứng dụng tương ứng.' })
@@ -332,13 +370,13 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
             { label: 'Thu nhỏ', icon: <Minus size={14} />, onClick: () => stepZoom(-1) },
           ]
         : []),
-      ...(hasFit || hasPages
+      ...(hasFit || hasRail
         ? [
             {
               label: 'Thêm',
               sub: [
                 ...(hasFit ? [{ label: 'Vừa chiều rộng', onClick: () => setFit('width') }, { label: 'Vừa trang', onClick: () => setFit('page') }] : []),
-                ...(hasPages ? [{ label: showRail ? 'Ẩn hình thu nhỏ' : 'Hiện hình thu nhỏ', onClick: () => setRailOpen(!showRail) }] : []),
+                ...(hasRail ? [{ label: `${showRail ? 'Ẩn' : 'Hiện'} ${outline.length ? 'mục lục' : 'hình thu nhỏ'}`, onClick: () => setRailOpen(!showRail) }] : []),
               ],
             },
           ]
@@ -384,7 +422,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
       case 'unsupported':
         return <Unsupported doc={doc} onDownload={download} />
       case 'real-pdf':
-        return null
+        return <RealPdf file={file!} onReady={bump} onError={realError_} />
     }
   }
 
@@ -417,7 +455,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
     </>
   )
 
-  const showToolbar = hasZoom || hasPages || hasSearch
+  const showToolbar = hasZoom || hasRail || hasSearch
   const pct = `${Math.round(zoom * 100)}%`
 
   return (
@@ -467,9 +505,9 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
             </div>
           ) : (
             <>
-              {hasPages && !mobile && (
-                <button type="button" className={`${tb} ${showRail ? 'bg-white/15' : ''}`} aria-pressed={showRail} onClick={() => setRailOpen(!showRail)} aria-label={showRail ? 'Ẩn hình thu nhỏ' : 'Hiện hình thu nhỏ'} title="Hình thu nhỏ">
-                  <PanelLeft size={16} />
+              {hasRail && !mobile && (
+                <button type="button" className={`${tb} ${showRail ? 'bg-white/15' : ''}`} aria-pressed={showRail} onClick={() => setRailOpen(!showRail)} aria-label={`${showRail ? 'Ẩn' : 'Hiện'} ${outline.length ? 'mục lục' : 'hình thu nhỏ'}`} title={outline.length ? 'Mục lục' : 'Hình thu nhỏ'}>
+                  <PanelLeft size={16} /> {outline.length > 0 && <span className="hidden lg:inline">Mục lục</span>}
                 </button>
               )}
               {hasPages && pageCount > 0 && (
@@ -520,8 +558,27 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
       {/* Thân */}
       <div className="relative flex min-h-0 flex-1" data-print-flow>
         {showRail && (
-          <nav data-viewer-chrome data-viewer-rail aria-label="Hình thu nhỏ các trang" className={`shrink-0 overflow-y-auto bg-slate-800/90 p-3 ${mobile ? 'absolute inset-y-0 left-0 z-10 w-40 shadow-xl' : 'w-44'}`}>
-            <ol className="flex flex-col items-center gap-3">
+          <nav data-viewer-chrome data-viewer-rail aria-label={showOutline ? 'Mục lục' : 'Hình thu nhỏ các trang'} className={`flex shrink-0 flex-col ${mobile ? 'absolute inset-y-0 left-0 z-10 bg-slate-800 shadow-xl' : 'bg-slate-800/90'} ${showOutline ? 'w-64' : mobile ? 'w-40' : 'w-44'}`}>
+            {outline.length > 0 && hasPages && (
+              <div role="tablist" aria-label="Kiểu điều hướng" className="flex shrink-0 gap-1 border-b border-white/10 p-1.5">
+                {([['outline', 'Mục lục'], ['pages', 'Trang']] as const).map(([k, label]) => (
+                  <button key={k} type="button" role="tab" aria-selected={railTab === k} onClick={() => setRailTab(k)} className={`h-7 flex-1 rounded text-sm ${railTab === k ? 'bg-white/15 font-semibold text-white' : 'text-slate-300 hover:bg-white/10'}`}>{label}</button>
+                ))}
+              </div>
+            )}
+            {showOutline ? (
+              <ol data-viewer-outline className="min-h-0 flex-1 overflow-y-auto p-1.5">
+                {outline.map((h, i) => (
+                  <li key={i}>
+                    <button type="button" aria-current={i === activeHead ? 'location' : undefined} title={h.text} onClick={() => goHead(i)} style={{ paddingLeft: 8 + (h.level - 1) * 14 }} className={`flex w-full items-baseline gap-2 rounded py-1 pr-2 text-left text-[13px] leading-snug ${i === activeHead ? 'bg-indigo-500/40 text-white' : 'text-slate-200 hover:bg-white/10'} ${h.level === 1 ? 'font-semibold' : ''}`}>
+                      <span className="line-clamp-2 min-w-0 flex-1">{h.text}</span>
+                      {(pageCount > 1 || !h.el) && <span className="shrink-0 text-xs font-normal tabular-nums text-slate-400">{h.page}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+            <ol className="flex min-h-0 flex-1 overflow-y-auto p-3 flex-col items-center gap-3">
               {railItems.map((t, i) => (
                 <li key={i}>
                   <button
@@ -538,6 +595,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
                 </li>
               ))}
             </ol>
+            )}
           </nav>
         )}
 
@@ -545,17 +603,11 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
           {real.status === 'missing' && (
             <p data-viewer-chrome role="status" className="bg-amber-100 px-3 py-1.5 text-center text-xs text-amber-900">Không tìm thấy nội dung tệp đã tải trong trình duyệt này; đang hiện bản mẫu.</p>
           )}
-          {mode === 'real-pdf' && file ? (
-            <div className="min-h-0 flex-1">
-              <RealPdf file={file} name={doc.name} frameRef={frame} />
-            </div>
-          ) : (
             <div ref={scroller} data-viewer-scroll onScroll={onScroll} className={`min-h-0 flex-1 overflow-auto overscroll-contain p-2 md:p-6 ${total > 1 ? 'px-12 md:px-20' : ''}`}>
               <div ref={content} data-viewer-content data-mode={mode} style={{ zoom: hasZoom ? zoom : 1 }} className={mode === 'synth-sheet' || mode === 'real-sheet' ? 'w-fit' : 'mx-auto w-fit'}>
                 {body()}
               </div>
             </div>
-          )}
 
           {sheets && sheets.length > 0 && (
             <div data-viewer-chrome role="tablist" aria-label="Các trang tính" className="flex h-9 shrink-0 items-end gap-0.5 overflow-x-auto border-t border-slate-300 bg-slate-100 px-2">

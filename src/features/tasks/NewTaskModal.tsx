@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { DEMO_NOW, ME } from '../../mock/demoToday'
 import { useDispatch, useStore } from '../../mock/store'
 import { projects } from '../../mock/projects'
@@ -27,7 +27,7 @@ import { RichEditor } from './components/RichEditor'
 import { REPEAT_LABELS } from './repeat'
 import { leaveDueWarning } from '../hr/leaveRules'
 import { PRIORITY_LABELS, PRIORITY_ORDER } from './labels'
-import { describeRelationSentence, formatTaskId, validateTaskName } from './rules'
+import { describeRelationSentence, formatTaskId, setTeam, TEAM_ROLES, validateTaskName, type Team } from './rules'
 
 type Group = 'time' | 'repeat' | 'project' | 'output' | 'checklist' | 'deps'
 
@@ -115,7 +115,12 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
   const [until, setUntil] = useState('')
   const [untilBad, setUntilBad] = useState(false)
   const [expectedOutput, setExpectedOutput] = useState('')
-  const [followerIds, setFollowerIds] = useState<string[]>(prefill?.followerIds ?? [])
+  const [team, setTeamState] = useState<Team>({ coOwnerIds: [], helperIds: [], followerIds: prefill?.followerIds ?? [] })
+  const { coOwnerIds, helperIds, followerIds } = team
+  const pickOwner = (id: string) => {
+    setOwnerId(id)
+    setTeamState((t) => ({ coOwnerIds: t.coOwnerIds.filter((x) => x !== id), helperIds: t.helperIds.filter((x) => x !== id), followerIds: t.followerIds.filter((x) => x !== id) }))
+  }
   const [items, setItems] = useState<string[]>([])
   const [itemDraft, setItemDraft] = useState('')
   const [rels, setRels] = useState<NewRelation[]>([])
@@ -143,6 +148,8 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
     description.trim() !== (prefill?.description ?? '').trim() ||
     projectId !== '' ||
     expectedOutput.trim() !== '' ||
+    coOwnerIds.length > 0 ||
+    helperIds.length > 0 ||
     followerIds.join() !== (prefill?.followerIds ?? []).join() ||
     items.length > 0 ||
     fileRows.length > 0 ||
@@ -194,6 +201,8 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
       ownerId,
       assignerId: ME,
       approverId: ME,
+      coOwnerIds,
+      helperIds,
       followerIds,
       status: 'MOI',
       priority,
@@ -302,7 +311,16 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-1">
           <div>
             <span className={label}>Phụ trách</span>
-            <PeoplePicker label="Phụ trách" value={ownerId} onChange={setOwnerId} className="h-10 w-full" />
+            <PeoplePicker label="Phụ trách" value={ownerId} onChange={pickOwner} className="h-10 w-full" />
+          </div>
+          {/* YK-064: ba vai trò độc lập, mỗi vai trò một dòng. */}
+          <div data-team className="sm:col-span-2 md:col-span-1 grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1.5">
+            {TEAM_ROLES.map((r) => (
+              <Fragment key={r.key}>
+                <span title={r.hint} className="flex h-7 items-center text-xs font-semibold text-slate-600">{r.label}</span>
+                <PeopleMultiPicker label={`người ${r.label.toLowerCase()}`} value={team[r.key]} onChange={(ids) => setTeamState((t) => setTeam(t, r.key, ids, ownerId))} />
+              </Fragment>
+            ))}
           </div>
           <div className="sm:col-span-2 md:col-span-1">
             <label htmlFor="nt-due" className={label}>Hạn</label>
@@ -354,10 +372,6 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
             {!noDue && !!due && !dueBad && leaveWarning(fromInputValue(due)) && <p data-leave-warning role="alert" className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">{leaveWarning(fromInputValue(due))}</p>}
           </div>
         </div>
-          <div>
-            <span className={label}>Người phối hợp / theo dõi</span>
-            <PeopleMultiPicker value={followerIds} onChange={setFollowerIds} />
-          </div>
           <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-slate-600">
             <label htmlFor="nt-priority">Ưu tiên</label>
             <select id="nt-priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className="h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-1.5 text-sm font-normal">
@@ -372,7 +386,7 @@ export function NewTaskModal({ onClose, onCreated, prefill, dueIso }: { onClose:
         <div className="min-w-0 space-y-3">
           <div>
             <span className={label}>Mô tả</span>
-            <RichEditor id="nt-desc" label="Mô tả" value={description} onChange={setDescription} relatedIds={[...new Set([ownerId, ...followerIds])].filter((x) => x !== ME)} />
+            <RichEditor id="nt-desc" label="Mô tả" value={description} onChange={setDescription} relatedIds={[...new Set([ownerId, ...coOwnerIds, ...helperIds, ...followerIds])].filter((x) => x !== ME)} />
           </div>
           <div data-files-group>
             <div className="mb-1 flex items-center justify-between">

@@ -225,6 +225,22 @@ export function statusPatch(task: Task, status: StatusCode): Partial<Task> {
   return { status }
 }
 
+/** YK-064: Đồng phụ trách, Phối hợp, Theo dõi là ba vai trò độc lập. */
+export type TeamRole = 'coOwnerIds' | 'helperIds' | 'followerIds'
+export type Team = Record<TeamRole, string[]>
+export const TEAM_ROLES: { key: TeamRole; label: string; hint: string }[] = [
+  { key: 'coOwnerIds', label: 'Đồng phụ trách', hint: 'Cùng chịu trách nhiệm về kết quả' },
+  { key: 'helperIds', label: 'Phối hợp', hint: 'Cùng làm, cập nhật tiến độ' },
+  { key: 'followerIds', label: 'Theo dõi', hint: 'Nắm tình hình, trao đổi; không làm việc này' },
+]
+export const teamOf = (t: Task): Team => ({ coOwnerIds: t.coOwnerIds ?? [], helperIds: t.helperIds ?? [], followerIds: t.followerIds })
+/** Đặt người cho một vai trò; mỗi người giữ một vai trò, chọn ở vai trò mới thì rời vai trò cũ. */
+export function setTeam(team: Team, key: TeamRole, ids: string[], ownerId: string): Team {
+  const out = {} as Team
+  for (const r of TEAM_ROLES) out[r.key] = r.key === key ? ids.filter((x) => x !== ownerId) : team[r.key].filter((x) => !ids.includes(x))
+  return out
+}
+
 export const formatTaskId = (n: number): string => `T-${String(n).padStart(3, '0')}`
 
 /** Lõi tạo việc nhỏ: owner/hạn/dự án theo mẹ (R-51, R-85). */
@@ -287,7 +303,7 @@ export function insertMention(text: string, caret: number, start: number, name: 
 /** R-83: tách text thành đoạn thường / đoạn @Tên được nhắc (để tô đậm). */
 export function splitMentions(text: string, names: string[]): { text: string; mention: boolean }[] {
   if (names.length === 0) return [{ text, mention: false }]
-  const esc = names.map((n) => `@${n}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const esc = [...names].sort((a, b) => b.length - a.length).map((n) => `@${n}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const parts = text.split(new RegExp(`(${esc.join('|')})`))
   return parts.filter((p) => p !== '').map((p) => ({ text: p, mention: names.some((n) => p === `@${n}`) }))
 }

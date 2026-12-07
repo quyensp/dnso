@@ -149,3 +149,8 @@ body[data-float="min-m"] .toast-stack {
 .rich td, .rich th { min-width: 72px; height: 26px; border: 1px solid #cbd5e1; padding: 2px 6px; }
 .rich blockquote { border-left: 3px solid #cbd5e1; padding-left: 8px; }
 .rich [data-mention] { color: #4338ca; font-weight: 600; }
+
+/* Lớp chữ trong suốt trên trang PDF (pdf.js): bôi đen, sao chép, tìm. */
+.pdf-text { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; z-index: 1; }
+.pdf-text span, .pdf-text br { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; }
+.pdf-text .markedContent { position: static; }

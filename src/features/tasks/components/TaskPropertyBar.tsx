@@ -11,7 +11,7 @@ import { DateTimeField } from '../../../shared/ui/DateTimeField'
 import { Popover } from '../../../shared/ui/Popover'
 import { PRIORITY_LABELS, PRIORITY_ORDER, PRIORITY_TONE, STATUS_LABELS, STATUS_ORDER, STATUS_TONE } from '../labels'
 import { isOverdue } from '../selectors'
-import { statusPatch } from '../rules'
+import { setTeam, statusPatch, teamOf, TEAM_ROLES, type TeamRole } from '../rules'
 import { REPEAT_LABELS } from '../repeat'
 import { PeopleList, PeoplePicker } from './PeoplePicker'
 
@@ -147,17 +147,19 @@ function RepeatChip({ task }: { task: Task }) {
   )
 }
 
-/** R-105: bấm số người liên quan → vai trò + Đã xem lúc … / Chưa xem. YK-050: thêm, gỡ người theo dõi. */
+/** R-105: bấm số người liên quan → vai trò + Đã xem lúc … / Chưa xem. YK-050, YK-064: thêm, gỡ theo từng vai trò. */
 export function RelatedPeople({ task }: { task: Task }) {
   const dispatch = useDispatch()
-  const [adding, setAdding] = useState(false)
-  const setFollowers = (followerIds: string[]) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { followerIds } })
+  const [adding, setAdding] = useState<TeamRole | null>(null)
+  const team = teamOf(task)
+  const put = (key: TeamRole, ids: string[]) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: setTeam(team, key, ids, task.ownerId) })
   const roles: { role: string; id: string }[] = [
     { role: "Phụ trách", id: task.ownerId },
     { role: "Người giao", id: task.assignerId },
     ...(task.approverId ? [{ role: "Người duyệt", id: task.approverId }] : []),
-    ...task.followerIds.map((id) => ({ role: "Theo dõi", id })),
+    ...TEAM_ROLES.flatMap((r) => team[r.key].map((id) => ({ role: r.label, id }))),
   ]
+  const held = (id: string) => TEAM_ROLES.find((r) => team[r.key].includes(id))
   const others = [...new Set(roles.map((r) => r.id))].map((id) => ({
     id,
     roles: roles.filter((r) => r.id === id).map((r) => r.role).join(", "),
@@ -168,7 +170,7 @@ export function RelatedPeople({ task }: { task: Task }) {
       align="right"
       width={330}
       trigger={({ toggle }) => (
-        <button type="button" aria-label="Người liên quan" onClick={() => { setAdding(false); toggle() }} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
+        <button type="button" aria-label="Người liên quan" onClick={() => { setAdding(null); toggle() }} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
           <Users size={15} /> {others.length}
           <span className="flex items-center -space-x-1.5">
             {others.slice(0, 4).map((o) => (
@@ -190,8 +192,8 @@ export function RelatedPeople({ task }: { task: Task }) {
               <span className={o.viewedAt ? "text-xs text-emerald-700" : "text-xs text-slate-400"}>
                 {o.viewedAt ? "Đã xem " + formatShortDateTime(o.viewedAt) : "Chưa xem"}
               </span>
-              {task.followerIds.includes(o.id) ? (
-                <button type="button" aria-label={`Gỡ ${personById.get(o.id)?.name ?? o.id} khỏi người theo dõi`} title="Gỡ khỏi người theo dõi" onClick={() => setFollowers(task.followerIds.filter((x) => x !== o.id))} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
+              {held(o.id) ? (
+                <button type="button" aria-label={`Gỡ ${personById.get(o.id)?.name ?? o.id} khỏi vai trò ${held(o.id)!.label}`} title={`Gỡ khỏi vai trò ${held(o.id)!.label}`} onClick={() => put(held(o.id)!.key, team[held(o.id)!.key].filter((x) => x !== o.id))} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
                   <X size={14} />
                 </button>
               ) : <span className="w-[22px] shrink-0" />}
@@ -200,9 +202,14 @@ export function RelatedPeople({ task }: { task: Task }) {
         </ul>
         <div className="mt-2 border-t border-slate-100 pt-2">
           {adding ? (
-            <PeopleList selected={others.map((o) => o.id)} onPick={(id) => { if (!others.some((o) => o.id === id)) setFollowers([...task.followerIds, id]); setAdding(false) }} />
+            <>
+              <p className="mb-1 text-xs font-semibold text-slate-600">Thêm người {TEAM_ROLES.find((r) => r.key === adding)!.label.toLowerCase()}</p>
+              <PeopleList selected={team[adding]} onPick={(id) => { if (!team[adding].includes(id)) put(adding, [...team[adding], id]); setAdding(null) }} />
+            </>
           ) : (
-            <Button size="sm" onClick={() => setAdding(true)}><Plus size={14} /> Thêm người theo dõi</Button>
+            <div className="flex flex-wrap gap-1.5">
+              {TEAM_ROLES.map((r) => <Button key={r.key} size="sm" title={r.hint} onClick={() => setAdding(r.key)}><Plus size={14} /> {r.label}</Button>)}
+            </div>
           )}
         </div>
         </>
@@ -261,7 +268,7 @@ export function TaskPropertyBar({ task }: { task: Task }) {
         options={STATUS_ORDER.map((s) => ({ value: s, label: STATUS_LABELS[s] }))}
         onPick={(s) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: statusPatch(task, s) })}
       />
-      <PeoplePicker className="!h-8 max-w-44" label="Phụ trách" value={task.ownerId} onChange={(id) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { ownerId: id } })} />
+      <PeoplePicker className="!h-8 max-w-44" label="Phụ trách" value={task.ownerId} onChange={(id) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { ownerId: id, coOwnerIds: task.coOwnerIds?.filter((x) => x !== id), helperIds: task.helperIds?.filter((x) => x !== id) } })} />
       <StartChip task={task} />
       <DueChip task={task} />
       <RepeatChip task={task} />

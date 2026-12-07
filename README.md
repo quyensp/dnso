@@ -60,6 +60,10 @@ Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.
 
 - **Đơn từ nhân sự (R-140…R-145, R-144)**: `/don-tu` (Nhân sự → Đơn từ nhân sự). Dùng chung bộ đổi vai trò duy nhất ở menu ▾ (không còn "Xem với tư cách" riêng); người gửi, người duyệt, tác giả tin trong tab Trao đổi của đơn đều là người dùng hiện tại. **Kịch bản 6**: vai Chuyên viên (Đinh Đức Vũ) → Đơn từ → Gửi đơn nghỉ phép năm 24/11 13:00 – 25/11 17:00 → "Số ngày: 1,5", người duyệt tự là Lê Khắc Quyền → đổi vai Trưởng phòng → Tổng quan, khối "Chờ tôi duyệt" gộp việc và đơn (nhãn "Việc" / loại đơn; số trên thẻ = số dòng của khối) → mở đơn, Duyệt → sau ~1 giây "Đã ghi vào bảng công tháng 11" → Giao việc cho Đinh Đức Vũ hạn 25/11: ô chọn người hiện "Nghỉ 20–21/11, 24–25/11" và có cảnh báo hạn rơi vào ngày nghỉ; Lịch/Gantt có vệt "Nghỉ", Khối lượng theo người đánh dấu người đang nghỉ, panel T-018 có "Bàn giao tạm cho Nguyễn Ngọc Thành 20–21/11", T-001 ↔ DT-2026-0001 liên kết hai chiều. Người gửi nhận thông báo khi đơn được duyệt hoặc bị từ chối (từ chối nằm ở "Cần xử lý").
 
+- **Tệp trong Trao đổi (YK-062)**: gõ `@` trong Trao đổi của việc để tag người hoặc tệp của việc; bấm tên tệp trong tin là mở. Thêm tệp vào việc thì tệp tự hiện trong Trao đổi.
+- **Mục lục trong trình xem (YK-063)**: Word và PDF có cột Mục lục bên trái (Heading / bookmark, không có thì nhận theo chữ đậm và cách đánh số). PDF vẽ bằng pdf.js.
+- **Vai trò (YK-064)**: Đồng phụ trách, Phối hợp, Theo dõi là ba vai trò độc lập (`coOwnerIds`, `helperIds`, `followerIds`).
+
 Deep link kiểm thêm: `/giao-viec?viec=T-007` (panel mở sẵn, Đóng vẫn ở trong app), `/giao-viec?viec=T-007&tab=trao-doi` (mở thẳng tab Trao đổi), `/giao-viec?xem=lich` (Lịch), `/nhan-tin?hoi-thoai=C-07` và `/giao-viec?viec=T-999` ("Không tìm thấy việc T-999").
 
 Danh mục đơn vị trong `src/mock/units.ts` là **tạm** (mã chuẩn đề xuất, Human sẽ chuẩn hoá). Người, việc và tài liệu chỉ trỏ bằng mã đơn vị.

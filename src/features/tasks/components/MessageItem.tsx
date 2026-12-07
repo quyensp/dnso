@@ -143,7 +143,10 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
 
   const files = m.attachments ?? (m.docId ? [{ docId: m.docId }] : [])
   const original = m.replyToId ? messages.find((x) => x.id === m.replyToId) : undefined
-  const mentionNames = m.mentionIds.map((id) => personName(id))
+  // YK-062: @Ten_tep trong câu là liên kết mở tệp.
+  const tagged = (m.docMentionIds ?? []).map((id) => docs.find((d) => d.id === id)).filter((d): d is Doc => !!d)
+  const mentionNames = [...m.mentionIds.map((id) => personName(id)), ...tagged.map((d) => d.name)]
+  const { openViewer } = useDocViewer()
   const mentionsMe = m.mentionIds.includes(ME)
   const acked = m.ackIds.includes(ME)
   const pinnedHere = (pins[scope.key] ?? []).includes(m.id)
@@ -323,7 +326,17 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
           </div>
         ) : m.text && (
           <p ref={textRef} onMouseUp={onSelect} onKeyUp={onSelect} className="select-text whitespace-pre-wrap break-words text-sm" data-msg-text>
-            {splitMentions(m.text, mentionNames).map((seg, i) => (seg.mention ? <strong key={i} className="font-bold text-indigo-800">{seg.text}</strong> : <span key={i}>{seg.text}</span>))}
+            {splitMentions(m.text, mentionNames).map((seg, i) => {
+              const at = seg.mention ? tagged.findIndex((d) => seg.text === `@${d.name}`) : -1
+              if (at >= 0) {
+                return (
+                  <button key={i} type="button" data-doc-tag={tagged[at].id} title={`Xem ${tagged[at].name}`} onClick={() => openViewer(tagged.map((d) => d.id), at)} className="inline rounded bg-indigo-50 px-1 text-left font-medium text-indigo-800 hover:underline [overflow-wrap:anywhere]">
+                    <span className="mr-1 inline-block align-[-2px]"><FileKindIcon kind={tagged[at].kind} size={14} /></span>{tagged[at].name}
+                  </button>
+                )
+              }
+              return seg.mention ? <strong key={i} className="font-bold text-indigo-800">{seg.text}</strong> : <span key={i}>{seg.text}</span>
+            })}
           </p>
         )}
         {files.map((a) => {

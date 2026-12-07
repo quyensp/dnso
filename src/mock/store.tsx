@@ -73,7 +73,7 @@ export type StoreAction =
   | { type: 'OPEN_CONV'; convId: string }
   | { type: 'LINK_MESSAGE_TASK'; messageId: string; taskId: string }
   | { type: 'MARK_NOTIFS_READ'; keys: string[] }
-  | { type: 'SEND_MESSAGE'; taskId?: string; convId?: string; text: string; replyToId?: string; quote?: string; mentionIds: string[]; files: DraftFile[] }
+  | { type: 'SEND_MESSAGE'; taskId?: string; convId?: string; text: string; replyToId?: string; quote?: string; mentionIds: string[]; docMentionIds?: string[]; files: DraftFile[] }
   | { type: 'SETTLE_UPLOADS'; messageId: string }
   | { type: 'TOGGLE_PIN'; key: string; messageId: string }
   | { type: 'FORWARD_MESSAGE'; messageId: string; from: string; to: { taskId: string } | { convId: string } }
@@ -252,6 +252,7 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
         replyToId: action.replyToId,
         quote: action.quote,
         mentionIds: action.mentionIds,
+        docMentionIds: action.docMentionIds?.length ? action.docMentionIds : undefined,
         attachments: att.attachments.length ? att.attachments : undefined,
       })
     }
@@ -281,14 +282,25 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
           }
         }
       }
-      return pushMessage(next, { ...action.to, text: src.text, forwardedFrom: action.from, attachments: atts })
+      return pushMessage(next, { ...action.to, text: src.text, docMentionIds: src.docMentionIds, forwardedFrom: action.from, attachments: atts })
     }
     case 'SYSTEM_MESSAGE':
       return pushMessage(state, { convId: action.convId, taskId: action.taskId, text: action.text, system: true })
     case 'ADD_FILES_TO_TASK': {
       let cur = state
-      for (const f of action.files) cur = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.fileKey, originalName: f.originalName }, action.role).state
-      return cur
+      const added: MessageAttachment[] = []
+      for (const f of action.files) {
+        const r = withFakeDoc(cur, action.taskId, 'VIEC', { name: f.name, sizeKb: f.sizeKb, caption: f.caption, fileKey: f.fileKey, originalName: f.originalName }, action.role)
+        cur = r.state
+        added.push({ docId: r.docId, caption: f.caption })
+      }
+      if (added.length === 0) return cur
+      // YK-062: tệp thêm vào việc hiện luôn trong Trao đổi; thêm liên tiếp thì gộp vào một tin.
+      const last = cur.messages[cur.messages.length - 1]
+      if (last?.fileNotice && !last.recalled && last.taskId === action.taskId && last.authorId === cur.meId) {
+        return { ...cur, messages: [...cur.messages.slice(0, -1), { ...last, attachments: [...(last.attachments ?? []), ...added] }] }
+      }
+      return pushMessage(cur, { taskId: action.taskId, text: 'Đã thêm tệp vào việc', attachments: added, fileNotice: true })
     }
     case 'ATTACH_DOC_TO_TASK':
       return state.taskDocs.some((td) => td.taskId === action.taskId && td.docId === action.docId)

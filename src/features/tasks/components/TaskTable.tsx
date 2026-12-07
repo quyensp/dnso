@@ -30,7 +30,7 @@ interface Props {
   onSort: (s: TaskSort | null) => void
 }
 
-const WIDTHS: Record<TaskColumn, number> = { title: 320, owner: 190, due: 120, status: 120, priority: 100, deps: 230, code: 90, unit: 150, progress: 120, assigner: 160, followers: 150, start: 110 }
+const WIDTHS: Record<TaskColumn, number> = { title: 320, owner: 190, due: 120, status: 120, priority: 100, deps: 230, code: 90, unit: 150, progress: 120, assigner: 160, coOwners: 150, helpers: 150, followers: 150, start: 110 }
 
 function ProgressCell({ task, ctx }: { task: Task; ctx: DataCtx }) {
   const p = progressOf(task, ctx.tasks)
@@ -45,7 +45,7 @@ function ProgressCell({ task, ctx }: { task: Task; ctx: DataCtx }) {
   )
 }
 
-/** Người phối hợp / theo dõi: chồng avatar (tối đa 3) + "+n", tên đầy đủ ở title. */
+/** Đồng phụ trách, Phối hợp, Theo dõi: chồng avatar (tối đa 3) + "+n", tên đầy đủ ở title. */
 function FollowersCell({ ids }: { ids: string[] }) {
   if (ids.length === 0) return <span className="text-slate-400">—</span>
   return (
@@ -199,6 +199,8 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId, sort
             {c === 'unit' && taskUnitName(t)}
             {c === 'progress' && <ProgressCell task={t} ctx={ctx} />}
             {c === 'assigner' && <PersonName id={t.assignerId} variant="chip" size={20} />}
+            {c === 'coOwners' && <FollowersCell ids={t.coOwnerIds ?? []} />}
+            {c === 'helpers' && <FollowersCell ids={t.helperIds ?? []} />}
             {c === 'followers' && <FollowersCell ids={t.followerIds} />}
             {c === 'start' && formatDate(t.startDate)}
           </td>

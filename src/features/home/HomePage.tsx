@@ -128,7 +128,7 @@ export function HomePage() {
       .sort((a, b) => b.imp.count - a.imp.count || b.wait - a.wait || a.t.id.localeCompare(b.t.id))
       .slice(0, 5)
 
-  const mineOpen = tasks.filter((t) => t.ownerId === ME && !isClosed(t.status)).sort((a, b) => compareDue(a, b) || a.id.localeCompare(b.id))
+  const mineOpen = tasks.filter((t) => (t.ownerId === ME || t.coOwnerIds?.includes(ME)) && !isClosed(t.status)).sort((a, b) => compareDue(a, b) || a.id.localeCompare(b.id))
 
   const activity = useMemo(() => {
     const related = new Set(tasks.filter((t) => relatedIdsOf(t).includes(ME)).map((t) => t.id))
