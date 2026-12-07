@@ -76,8 +76,6 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId, sort
   const mobile = useIsMobile()
   const [toggled, setToggled] = useState<Set<string>>(new Set())
   const cols = COLUMN_ORDER.filter((c) => c === 'title' || columns.includes(c))
-  // Mốc bên trái của panel việc (Drawer.measure): cột Phụ trách, ẩn thì cột đầu tiên sau Công việc.
-  const anchorCol = cols.includes('owner') ? 'owner' : cols[1]
   const totalRows = groups.reduce((n, g) => n + g.rows.length, 0)
 
   const isExpanded = (id: string) => (active ? !toggled.has(id) : toggled.has(id))
@@ -228,7 +226,7 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId, sort
       <thead>
         <tr>
           {cols.map((c) => (
-            <th key={c} data-col={c} aria-sort={sort?.col === c ? (sort.desc ? 'descending' : 'ascending') : undefined} data-col-owner={c === anchorCol ? '' : undefined} className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 px-3 py-2 text-left text-xs font-semibold uppercase text-slate-600">
+            <th key={c} data-col={c} aria-sort={sort?.col === c ? (sort.desc ? 'descending' : 'ascending') : undefined} className="sticky top-0 z-10 border-b border-slate-200 bg-slate-100 px-3 py-2 text-left text-xs font-semibold uppercase text-slate-600">
               <button
                 type="button"
                 data-sort={c}

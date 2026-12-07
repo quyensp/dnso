@@ -217,7 +217,7 @@ export function LeaveTable({ rows, cols, selected, eligible, highlightId, onTogg
             </th>
           )}
           {['Người gửi', 'Loại', 'Thời gian', 'Số ngày/giờ'].map((x) => <th key={x} className={th}>{x}</th>)}
-          <th data-col-owner="" className={th}>Người duyệt</th>
+          <th className={th}>Người duyệt</th>
           <th className={th}>Trạng thái</th>
           {extra.map((c) => <th key={c} className={th}>{EXTRA_LABELS[c]}</th>)}
           <th className={th} />

@@ -5,7 +5,13 @@ import { RIGHT_RESERVE, isPaired, markDetached, pairedRects, redock, setPanelBas
 
 const MIN_W = 480
 const MIN_H = 360
-const BOTTOM = 16
+const BOTTOM = 6
+/** YK-074: bề rộng mặc định, đo trên việc mẫu: 780 là mức nhỏ nhất để hàng thuộc tính nằm một dòng; rộng hơn 880 không bớt cuộn. */
+const DEF_W = 780
+const DEF_W_WIDE = 880
+const WIDE_VW = 1600
+/** Phần danh sách luôn chừa lại bên trái. */
+const LIST_KEEP = 240
 
 interface Layout {
   /** Vùng nội dung (main). */
@@ -16,7 +22,7 @@ interface Layout {
   toolbarBottom: number
 }
 
-/** Đo bố cục: mép trái cột Phụ trách, đáy nút hành động chính, vùng nội dung. */
+/** Đo bố cục: đáy nút hành động chính, vùng nội dung. */
 function measure(): Layout {
   const vw = window.innerWidth
   const vh = window.innerHeight
@@ -24,11 +30,9 @@ function measure(): Layout {
   const main: Rect = { x: m?.left ?? 0, y: m?.top ?? 0, w: m?.width ?? vw, h: m?.height ?? vh }
   const btn = document.querySelector('[data-primary-action]')?.getBoundingClientRect()
   const top = btn ? Math.round(btn.bottom + 8) : Math.round(main.y + 8)
-  const owner = document.querySelector('[data-col-owner]')?.getBoundingClientRect()
-  // Danh sách: mép trái = mép trái cột Phụ trách (ẩn thì cột đầu sau Công việc, YK-048). Bảng/Lịch/Gantt: chừa ≥ 360px bên trái.
-  let left = owner && owner.width > 0 ? owner.left : main.x + 360
   // YK-047: mép phải dừng trước cột nút chat nổi, thẳng hàng với khung chat; nút không che nút đáy panel.
-  left = Math.min(left, vw - RIGHT_RESERVE - MIN_W)
+  const room = vw - RIGHT_RESERVE - main.x - LIST_KEEP
+  const left = vw - RIGHT_RESERVE - Math.max(MIN_W, Math.min(vw >= WIDE_VW ? DEF_W_WIDE : DEF_W, room))
   const def: Rect = { x: Math.round(left), y: top, w: Math.round(vw - RIGHT_RESERVE - left), h: Math.max(MIN_H, Math.round(vh - BOTTOM - top)) }
   const stats = document.querySelector('[data-view-stats]')?.getBoundingClientRect()
   return { main, def, toolbarBottom: stats?.bottom ?? top }
@@ -44,7 +48,7 @@ export function Drawer({
   onClose,
   children,
   label = 'Chi tiết công việc',
-  storeKey = 'sp007.win.panel',
+  storeKey = 'sp007.win.panel.v2',
 }: {
   expanded: boolean
   onClose: () => void
