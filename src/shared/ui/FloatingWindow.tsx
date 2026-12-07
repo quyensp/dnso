@@ -119,7 +119,13 @@ export function FloatingWindow({
     const sx = e.clientX
     const sy = e.clientY
     const start = live.current
-    const move = (ev: MouseEvent) => onChange(clampRect({ ...start, x: start.x + ev.clientX - sx, y: start.y + ev.clientY - sy }, minW, minH))
+    let moved = false
+    const move = (ev: MouseEvent) => {
+      // Rung tay khi bấm thanh tiêu đề không tính là kéo.
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return
+      moved = true
+      onChange(clampRect({ ...start, x: start.x + ev.clientX - sx, y: start.y + ev.clientY - sy }, minW, minH))
+    }
     const up = () => {
       document.removeEventListener('mousemove', move)
       document.removeEventListener('mouseup', up)

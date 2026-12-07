@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useIsMobile } from '../useMediaQuery'
 import { FloatingWindow, clampRect, useStoredRect, type Rect } from './FloatingWindow'
-import { RIGHT_RESERVE, isPaired, markDetached, pairedRects, setPanelBase, useWindowLayout } from './windowLayout'
+import { RIGHT_RESERVE, isPaired, markDetached, pairedRects, redock, setPanelBase, useWindowLayout } from './windowLayout'
 
 const MIN_W = 480
 const MIN_H = 360
@@ -85,10 +85,14 @@ export function Drawer({
 
   const def = layout?.def ?? fallback.current
   const base = stored ? clampRect(stored, MIN_W, MIN_H) : def
-  const base0 = base
+  // YK-071: panel đang Mở rộng cũng ghép cặp với chat, không để chat đè lên.
+  const base0: Rect = expanded && layout ? { x: layout.main.x, y: def.y, w: Math.max(MIN_W, vw - RIGHT_RESERVE - layout.main.x), h: Math.max(MIN_H, window.innerHeight - def.y) } : base
   const lay = useWindowLayout()
-  const paired = !expanded && isPaired(lay)
-  const rect: Rect = paired ? pairedRects(base0, vw, MIN_W).panel : expanded && layout ? { x: layout.main.x, y: def.y, w: Math.max(MIN_W, vw - RIGHT_RESERVE - layout.main.x), h: Math.max(MIN_H, window.innerHeight - def.y) } : base
+  const paired = isPaired(lay)
+  useEffect(() => {
+    if (expanded) redock()
+  }, [expanded])
+  const rect: Rect = paired ? pairedRects(base0, vw, MIN_W).panel : base0
 
   // Công bố hình học gốc của panel để khung chat ghép cặp tính vị trí.
   useEffect(() => {
@@ -134,6 +138,7 @@ export function Drawer({
       minH={MIN_H}
       resizable={!expanded}
       onChange={(r) => {
+        if (expanded) return // đang Mở rộng thì không kéo
         if (paired) markDetached()
         saveRect(r)
       }}

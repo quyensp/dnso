@@ -4,7 +4,7 @@ import type { Rect } from './FloatingWindow'
 /**
  * Ghép cặp panel việc (R-137) và khung chat đang hoạt động (R-119): khi cùng hiện, chat luôn nằm bên phải
  * (sát trái cột nút chat nổi, cao bằng panel, rộng 380px), panel dồn sang trái cách chat 12px. Kéo/co giãn một trong hai
- * thì tách rời; lần sau cùng hiện lại thì ghép lại.
+ * thì tách rời; mở chat khác, bấm Mở rộng hoặc lần sau cùng hiện thì ghép lại (YK-071).
  */
 interface LayoutState {
   panelBase: Rect | null
@@ -31,6 +31,8 @@ export const setPanelBase = (r: Rect | null) => set({ panelBase: r })
 export const setChatCount = (n: number) => set({ chatCount: n })
 export const setBubbleCount = (n: number) => set({ bubbles: n })
 export const markDetached = () => set({ detached: true })
+/** YK-071: ghép lại (mở chat khác, hoặc bấm Mở rộng panel). */
+export const redock = () => set({ detached: false })
 
 export function useWindowLayout(): LayoutState {
   return useSyncExternalStore(

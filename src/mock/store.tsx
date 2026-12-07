@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatch, type ReactNode } from 'react'
 import { baselineDependencies } from './dependencies'
 import { baselineDocs, baselineTaskDocs } from './docs'
+import { sampleMdDocs, sampleMdTaskDocs } from './sampleMd'
 import { baselineConversations, baselineConvMessages } from './conversations'
 import { baselineMessages } from './messages'
 import { baselineLeaveRequests, type LeaveRequest, type LeaveStatus } from './leaveRequests'
@@ -104,8 +105,8 @@ export function createInitialState(): StoreState {
     unreadBy: baselineUnread(),
     tasks: baselineTasks,
     dependencies: baselineDependencies,
-    taskDocs: baselineTaskDocs,
-    docs: baselineDocs,
+    taskDocs: [...baselineTaskDocs, ...sampleMdTaskDocs],
+    docs: [...baselineDocs, ...sampleMdDocs],
     messages: [...baselineMessages, ...baselineConvMessages],
     conversations: baselineConversations,
     leaveRequests: baselineLeaveRequests,
@@ -453,6 +454,12 @@ function readSavedState(): StoreState | null {
     const parsed = JSON.parse(raw) as { v: number; state: StoreState }
     if (parsed.v !== STATE_VERSION || !parsed.state || !Array.isArray(parsed.state.tasks)) return null
     const st = { ...createInitialState(), ...parsed.state }
+    // YK-070: phiên mở từ trước chưa có tệp .md mẫu thì thêm vào, khỏi phải Reset.
+    const missing = sampleMdDocs.filter((d) => !st.docs.some((x) => x.id === d.id))
+    if (missing.length > 0) {
+      st.docs = [...st.docs, ...missing]
+      st.taskDocs = [...st.taskDocs, ...sampleMdTaskDocs.filter((td) => missing.some((d) => d.id === td.docId) && st.tasks.some((t) => t.id === td.taskId))]
+    }
     // Thanh tiến độ giả bị ngắt giữa chừng khi tải lại: coi như đã gửi xong.
     return { ...st, messages: st.messages.map((m) => (m.attachments?.some((a) => a.uploading) ? { ...m, attachments: m.attachments.map((a) => ({ ...a, uploading: false })) } : m)) }
   } catch {

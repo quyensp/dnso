@@ -6,7 +6,7 @@ import { useStore } from '../../mock/store'
 import type { Conversation } from '../../mock/types'
 import { Avatar } from '../../shared/ui/Avatar'
 import { FloatingWindow, clampRect, useStoredRect, type Rect } from '../../shared/ui/FloatingWindow'
-import { LAUNCHER_EDGE, LAUNCHER_SIZE, RIGHT_RESERVE, isPaired, markDetached, pairedRects, setBubbleCount, setChatCount, useWindowLayout } from '../../shared/ui/windowLayout'
+import { LAUNCHER_EDGE, LAUNCHER_SIZE, RIGHT_RESERVE, isPaired, markDetached, pairedRects, redock, setBubbleCount, setChatCount, useWindowLayout } from '../../shared/ui/windowLayout'
 import { useIsMobile } from '../../shared/useMediaQuery'
 import { splitDock, type DockAction, type DockState } from './dockState'
 import { ConversationView } from './ConversationView'
@@ -137,6 +137,10 @@ export function ChatDock({ dock, dispatch, onExpand, launcherShown }: { dock: Do
     setChatCount(mobile ? 0 : windows.length)
     return () => setChatCount(0)
   }, [mobile, windows.length])
+  const lastWindow = windows[windows.length - 1]
+  useEffect(() => {
+    if (lastWindow) redock()
+  }, [lastWindow])
   useEffect(() => {
     setBubbleCount(mobile ? 0 : bubbles.length > 3 ? 3 : bubbles.length)
     return () => setBubbleCount(0)

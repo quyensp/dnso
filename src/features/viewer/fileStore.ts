@@ -5,6 +5,10 @@
  * - Reset demo xoá cả hai.
  */
 
+/** YK-070: nội dung tệp .md mẫu, chỉ nạp khi mở. */
+const SAMPLE = 'sample:'
+const samples = import.meta.glob<string>('../../mock/mdSamples/*.md', { query: '?raw', import: 'default' })
+
 const mem = new Map<string, File>()
 const persisted = new Set<string>()
 
@@ -64,6 +68,11 @@ export async function loadRealFile(item: { id: string; fileKey?: string }): Prom
   if (!item.fileKey) return undefined
   const inMem = mem.get(item.fileKey)
   if (inMem) return inMem
+  if (item.fileKey.startsWith(SAMPLE)) {
+    const name = item.fileKey.slice(SAMPLE.length)
+    const text = await samples[`../../mock/mdSamples/${name}`]?.().catch(() => undefined)
+    return text === undefined ? undefined : new File([text], name, { type: 'text/markdown' })
+  }
   const got = (await tx<File>('readonly', (s) => s.get(item.id))) ?? (await tx<File>('readonly', (s) => s.get(item.fileKey!)))
   if (got instanceof Blob) {
     const file = got instanceof File ? got : new File([got], item.id)
