@@ -95,7 +95,7 @@ export function MessagePopover({
                   <span className="ml-auto shrink-0 text-xs text-slate-400">{last ? rowTime(last.at) : ''}</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="truncate text-xs text-slate-500">{last ? `${personName(last.authorId)}: ${last.text}` : 'Chưa có tin'}</span>
+                  <span className="truncate text-xs text-slate-500">{last ? `${personName(last.authorId)}: ${last.recalled ? 'Tin đã được thu hồi' : last.text}` : 'Chưa có tin'}</span>
                   {conv.unread > 0 && <span className="ml-auto shrink-0 rounded-full bg-indigo-600 px-1.5 text-xs font-semibold text-white">{conv.unread}</span>}
                 </span>
               </span>

@@ -133,7 +133,7 @@ export function HomePage() {
   const activity = useMemo(() => {
     const related = new Set(tasks.filter((t) => relatedIdsOf(t).includes(ME)).map((t) => t.id))
     const fromMsgs = messages
-      .filter((m) => m.taskId && related.has(m.taskId))
+      .filter((m) => m.taskId && !m.recalled && related.has(m.taskId))
       .map((m) => ({ id: m.id, taskId: m.taskId!, at: m.at, actorId: m.authorId, text: `đã nhắn trong ${m.taskId} · ${byId.get(m.taskId!)?.name ?? ''}: “${firstLine(m.text)}”` }))
     const fromStatus = baselineNotifications.map((n) => ({ id: n.id, taskId: n.taskId!, at: n.at, actorId: n.actorId, text: n.text }))
     return [...fromMsgs, ...fromStatus].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 6)

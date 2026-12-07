@@ -30,11 +30,11 @@ export function buildNotifications(tasks: Task[], messages: Message[], fired: st
   // R-147: "Nhắc tôi sau" đã đến giờ
   for (const mid of fired) {
     const m = messages.find((x) => x.id === mid)
-    if (m) out.push({ id: `rm-${mid}`, kind: 'NHAC', ...refOf(m),  text: `Đến giờ nhắc: ${firstLine(m.text) || 'tệp đính kèm'}`, at: DEMO_NOW, urgent: true })
+    if (m && !m.recalled) out.push({ id: `rm-${mid}`, kind: 'NHAC', ...refOf(m),  text: `Đến giờ nhắc: ${firstLine(m.text) || 'tệp đính kèm'}`, at: DEMO_NOW, urgent: true })
   }
   const byId = new Map(tasks.map((t) => [t.id, t]))
   for (const m of messages) {
-    if (m.authorId === ME) continue
+    if (m.authorId === ME || m.recalled) continue
     const mine = m.mentionIds.includes(ME)
     const mt = m.taskId ? byId.get(m.taskId) : undefined
     const followed = !!mt && [...(mt.coOwnerIds ?? []), ...(mt.helperIds ?? []), ...mt.followerIds].includes(ME)

@@ -281,6 +281,10 @@ export function buildSubtaskFromMessage(parent: Task, message: Message, id: stri
 /** R-80: giờ tin = DEMO_NOW + số phút theo bộ đếm, không dùng giờ thật (R-27). */
 export const messageAt = (minute: number): string => new Date(Date.parse(DEMO_NOW) + minute * 60_000).toISOString()
 
+/** YK-072: thu hồi được trong 24 giờ kể từ lúc gửi, cả Trao đổi của việc lẫn Nhắn tin. */
+export const RECALL_HOURS = 24
+export const canRecall = (m: Message, nowMinute: number): boolean => Date.parse(messageAt(nowMinute)) - Date.parse(m.at) <= RECALL_HOURS * 3_600_000
+
 /** R-84: tên tệp giả tự sinh. */
 export const fakeDocName = (n: number): string => `Tai_lieu_demo_${n}.pdf`
 

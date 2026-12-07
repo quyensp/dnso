@@ -14,7 +14,7 @@ import { readSession, writeSession } from '../shared/useSessionState'
 import { kindFromName } from '../features/tasks/docRules'
 import type { DraftFile } from '../features/tasks/useComposerDraft'
 import { nextOccurrence } from '../features/tasks/repeat'
-import { fakeDocName, formatTaskId, messageAt } from '../features/tasks/rules'
+import { canRecall, fakeDocName, formatTaskId, messageAt } from '../features/tasks/rules'
 import { persistUpload } from '../features/viewer/fileStore'
 
 export interface StoreState {
@@ -336,11 +336,13 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
       return { ...state, messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, text: action.text, edited: true } : m)) }
     case 'RECALL_MESSAGE': {
       const target = state.messages.find((m) => m.id === action.messageId)
-      if (!target) return state
+      if (!target || target.authorId !== state.meId || !canRecall(target, state.nextMinute)) return state
       const docIds = (target.attachments ?? (target.docId ? [{ docId: target.docId }] : [])).map((a) => a.docId)
       return {
         ...state,
-        messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, recalled: true, text: '', attachments: undefined, docId: undefined, reactions: undefined } : m)),
+        messages: state.messages.map((m) => (m.id === action.messageId ? { ...m, recalled: true, text: '', attachments: undefined, docId: undefined, reactions: undefined, mentionIds: [], docMentionIds: undefined, quote: undefined } : m.replyToId === action.messageId ? { ...m, quote: undefined } : m)),
+        pins: Object.fromEntries(Object.entries(state.pins).map(([k, ids]) => [k, ids.filter((id) => id !== action.messageId)])),
+        reminders: state.reminders.filter((r) => r.messageId !== action.messageId),
         // Tệp gửi trong việc bị gỡ khỏi Chưa phân loại nếu chưa đổi vai trò
         taskDocs: state.taskDocs.filter((td) => !(td.taskId === target.taskId && docIds.includes(td.docId) && td.role === 'CHUA_PHAN_LOAI' && td.source === 'TRAO_DOI')),
       }

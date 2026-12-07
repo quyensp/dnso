@@ -10,7 +10,7 @@ import { formatDateTime, formatSize } from '../../../shared/format'
 import { useContextMenu } from '../../../shared/ui/ContextMenu'
 import { useToast } from '../../../shared/ui/Toast'
 import { ROLE_LABELS } from '../labels'
-import { applyDocRole, firstLine, splitMentions } from '../rules'
+import { RECALL_HOURS, applyDocRole, canRecall, firstLine, splitMentions } from '../rules'
 import { FileKindIcon } from './AttachStrip'
 import { Button } from '../../../shared/ui/Button'
 import { Modal } from '../../../shared/ui/Modal'
@@ -128,7 +128,7 @@ function AttachmentChip({ att, doc, onOpenFile }: { att: MessageAttachment; doc:
 
 /** Một tin: thanh thao tác nhanh khi rê chuột, trích đoạn, chuyển tiếp, ghim, tệp đính kèm (R-81…R-85, R-101, R-109, R-124…R-126). */
 export function MessageItem({ message: m, showHeader, highlighted, onReply, onJump, onOpenFile, create, onOpenCreated }: Props) {
-  const { messages, docs, pins } = useStore()
+  const { messages, docs, pins, nextMinute } = useStore()
   const dispatch = useDispatch()
   const toast = useToast()
   const scope = useChatScope()
@@ -197,7 +197,7 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
           { label: 'Xem ai đã xem', onClick: () => setViewers(true) },
         ],
       },
-      ...(own ? [{ separator: true as const }, { label: 'Sửa', onClick: () => setEditing(m.text) }, { label: 'Thu hồi', danger: true, onClick: () => setRecalling(true) }] : []),
+      ...(own ? [{ separator: true as const }, { label: 'Sửa', onClick: () => setEditing(m.text) }, canRecall(m, nextMinute) ? { label: 'Thu hồi', danger: true, onClick: () => setRecalling(true) } : { label: `Thu hồi (quá ${RECALL_HOURS} giờ)`, danger: true, disabled: true, reason: `Chỉ thu hồi được trong ${RECALL_HOURS} giờ sau khi gửi` }] : []),
     ],
     (close) => (
       <div data-emoji-row className="flex items-center gap-1">
@@ -251,7 +251,7 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
     return <li data-msg-id={m.id} data-system className="my-2 text-center text-xs italic text-slate-500">{m.text}</li>
   }
 
-  const replyPreview = m.quote ? `“${m.quote}”` : original ? firstLine(original.text) || 'Tệp đính kèm' : ''
+  const replyPreview = original?.recalled ? 'Tin đã được thu hồi' : m.quote ? `“${m.quote}”` : original ? firstLine(original.text) || 'Tệp đính kèm' : ''
   const barBtn = 'inline-flex h-7 w-7 items-center justify-center rounded text-slate-600 hover:bg-slate-100'
 
   return (
@@ -385,7 +385,7 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
             </>
           }
         >
-          <p className="text-sm">Tin sẽ hiện là "Tin đã được thu hồi"; tệp kèm trong Chưa phân loại (nếu chưa đổi vai trò) sẽ được gỡ.</p>
+          <p className="text-sm">Mọi người sẽ thấy "Tin đã được thu hồi". Chỉ thu hồi được trong {RECALL_HOURS} giờ sau khi gửi. Tệp kèm trong Chưa phân loại (nếu chưa đổi vai trò) sẽ được gỡ.</p>
         </Modal>
       )}
       {viewers && <ViewersDialog message={m} taskId={m.taskId} onClose={() => setViewers(false)} tasks={tasks} conv={conv} />}
