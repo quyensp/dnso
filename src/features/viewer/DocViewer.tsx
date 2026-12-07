@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Download,
   ExternalLink,
+  FileOutput,
   Image as ImageIcon,
   Info,
   Minus,
@@ -26,7 +27,7 @@ import { useContextMenu, type MenuItem } from '../../shared/ui/ContextMenu'
 import { useToast } from '../../shared/ui/Toast'
 import { isTopmostModal } from '../../shared/ui/topmost'
 import { FileKindIcon } from '../tasks/components/AttachStrip'
-import { downloadItem, loadRealFile, openBlobInNewTab, printPdf } from './fileStore'
+import { downloadItem, loadRealFile, openBlobInNewTab, printPdf, saveBlob } from './fileStore'
 import { InfoPanel } from './InfoPanel'
 import type { ViewerEntry } from './items'
 import { PT } from './pdf'
@@ -294,6 +295,18 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
   }
 
   const download = () => void downloadItem(doc, toast)
+  // YK-068: .md → Word, chuyển ngay trong trình duyệt.
+  const toWord = async () => {
+    if (!file) return
+    try {
+      const { mdToDocx } = await import('./mdToDocx')
+      const name = doc.name.replace(/\.[^.]+$/, '') + '.docx'
+      saveBlob(await mdToDocx(file), name)
+      toast({ title: `Đã lưu thành Word: ${name}` })
+    } catch {
+      toast({ title: 'Không lưu được tệp này thành Word' })
+    }
+  }
   const print = () => {
     // PDF: in bản gốc để đủ trang.
     if (mode === 'real-pdf') {
@@ -363,6 +376,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
       { label: infoOpen ? 'Ẩn thông tin' : 'Thông tin', icon: <Info size={14} />, onClick: () => setInfoOpen(!infoOpen) },
       { separator: true },
       { label: 'Tải về', icon: <Download size={14} />, onClick: download },
+      ...(mode === 'real-md' ? [{ label: 'Lưu thành Word', icon: <FileOutput size={14} />, onClick: () => void toWord() }] : []),
       { label: 'In', icon: <Printer size={14} />, onClick: print },
       { label: 'Mở trong tab mới', icon: <ExternalLink size={14} />, onClick: openNewTab },
       ...(hasZoom
@@ -452,6 +466,7 @@ function ViewerFrame({ doc, index, total, mobile, infoOpen, setInfoOpen, railOpe
 
   const topActions = (
     <>
+      {mode === 'real-md' && <button type="button" data-to-word className={`${tb} bg-[#2B579A] hover:bg-[#3a6ab5]`} onClick={() => void toWord()} title="Lưu tệp này thành Word (.docx)"><FileOutput size={16} /> Lưu thành Word</button>}
       <button type="button" className={tb} onClick={download} aria-label="Tải về" title="Tải về"><Download size={16} /> <span className="hidden lg:inline">Tải về</span></button>
       <button type="button" className={tb} onClick={print} aria-label="In" title="In (Ctrl+P)"><Printer size={16} /> <span className="hidden lg:inline">In</span></button>
       <button type="button" className={tb} onClick={openNewTab} aria-label="Mở trong tab mới" title="Mở trong tab mới"><ExternalLink size={16} /> <span className="hidden lg:inline">Mở trong tab mới</span></button>

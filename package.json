@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "4.3.5",
+    "docx": "^9.16.2",
     "docx-preview": "0.4.1",
     "jszip": "3.10.1",
     "lucide-react": "1.74.0",
@@ -20,10 +21,13 @@
     "react-markdown": "^10.1.0",
     "react-router-dom": "7.18.5",
     "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
     "tailwindcss": "4.3.5",
+    "unified": "^11.0.5",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@types/mdast": "^4.0.4",
     "@types/node": "24.19.2",
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",

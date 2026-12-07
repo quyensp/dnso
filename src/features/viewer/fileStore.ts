@@ -89,10 +89,15 @@ export async function downloadItem(item: { id: string; name: string; fileKey?: s
     toast({ title: MOCK_DOWNLOAD_TOAST })
     return
   }
-  const url = URL.createObjectURL(f)
+  saveBlob(f, item.name)
+}
+
+/** Lưu một Blob về máy. */
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = item.name
+  a.download = name
   document.body.appendChild(a)
   a.click()
   a.remove()

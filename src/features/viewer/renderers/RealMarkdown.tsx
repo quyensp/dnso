@@ -1,13 +1,8 @@
 import { useEffect, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { splitFrontMatter } from '../frontMatter'
 import { Loading } from './RealRenderers'
-
-/** Tách phần khai báo đầu tệp (front matter) khỏi nội dung. */
-function splitFrontMatter(src: string): { meta: string; body: string } {
-  const m = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(src)
-  return m && /^[\w-]+:/m.test(m[1]) ? { meta: m[1], body: src.slice(m[0].length) } : { meta: '', body: src }
-}
 
 /** YK-066: tệp .md hiển thị có định dạng (tiêu đề, bảng, danh sách, ô đánh dấu, mã). Không chạy HTML trong tệp. */
 export function RealMarkdown({ file, onReady, onError }: { file: File; onReady: () => void; onError: () => void }) {
