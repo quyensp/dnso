@@ -1,5 +1,5 @@
-import { ArrowLeft, CheckCircle2, Maximize2, Minimize2, Plus, Undo2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, CheckCircle2, Maximize2, Minimize2, Pencil, Plus, Undo2, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ME } from '../../mock/demoToday'
 import { projectById } from '../../mock/directory'
 import { units } from '../../mock/units'
@@ -15,8 +15,9 @@ import { DependencyPanel } from './components/DependencyPanel'
 import { TaskChatTab } from './components/TaskChatTab'
 import { TaskDocs } from './components/TaskDocs'
 import { TaskLeaveNotes } from './components/TaskLeaveNotes'
-import { TaskPropertyBar } from './components/TaskPropertyBar'
+import { RelatedPeople, TaskPropertyBar } from './components/TaskPropertyBar'
 import { TaskResult } from './components/TaskResult'
+import { HeadButton, SectionHead } from './components/SectionHead'
 import { RichEditor, RichView } from './components/RichEditor'
 import { relatedIdsOf, taskUnit } from './selectors'
 import { validateTaskName } from './rules'
@@ -34,10 +35,10 @@ function ApproveBlock({ task }: { task: Task }) {
     return <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Chờ <PersonName id={task.approverId ?? ''} variant="approver" /> duyệt</p>
   }
   return (
-    <section aria-label="Duyệt" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-      <h3 className="text-sm font-semibold text-amber-900">Việc này đang chờ bạn duyệt</h3>
-      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Ghi chú khi trả lại (tuỳ chọn)" aria-label="Ghi chú khi trả lại" className="w-full rounded border border-amber-200 bg-white p-2 text-sm" />
-      <div className="flex gap-2">
+    <section aria-label="Duyệt" className="rounded-lg border border-amber-300 bg-amber-50 p-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold text-amber-900">Chờ bạn duyệt</h3>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú khi trả lại (tuỳ chọn)" aria-label="Ghi chú khi trả lại" className="h-8 min-w-40 flex-1 rounded border border-amber-200 bg-white px-2 text-sm" />
         <Button variant="primary" size="sm" onClick={() => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { status: 'HOAN_THANH' } })}>
           <CheckCircle2 size={14} /> Duyệt
         </Button>
@@ -61,6 +62,11 @@ function Description({ task }: { task: Task }) {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(task.description)
+  const box = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  useLayoutEffect(() => {
+    if (box.current && !open) setMore(box.current.scrollHeight > box.current.clientHeight + 2)
+  }, [task.description, open, editing])
   const save = () => {
     dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { description: draft.trim() } })
     setEditing(false)
@@ -79,18 +85,21 @@ function Description({ task }: { task: Task }) {
   }
   if (!task.description) {
     return (
-      <Button size="sm" onClick={() => { setDraft(''); setEditing(true) }}>
-        <Plus size={14} /> Thêm mô tả
-      </Button>
+      <section aria-label="Mô tả">
+        <SectionHead title="Mô tả">
+          <HeadButton onClick={() => { setDraft(''); setEditing(true) }}><Plus size={14} /> Thêm mô tả</HeadButton>
+        </SectionHead>
+      </section>
     )
   }
   return (
-    <section aria-label="Mô tả" className="space-y-1">
-      <h3 className="text-sm font-semibold text-slate-800">Mô tả</h3>
-      <RichView value={task.description} className={`text-sm text-slate-700 ${open ? '' : 'max-h-20 overflow-hidden'}`} />
-      <div className="flex gap-3 text-xs">
-        <button type="button" className="text-indigo-700 underline" onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem thêm'}</button>
-        <button type="button" className="text-slate-600 underline" onClick={() => { setDraft(task.description); setEditing(true) }}>Sửa</button>
+    <section aria-label="Mô tả">
+      <SectionHead title="Mô tả">
+        {(more || open) && <HeadButton onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem thêm'}</HeadButton>}
+        <HeadButton aria-label="Sửa mô tả" onClick={() => { setDraft(task.description); setEditing(true) }}><Pencil size={13} /> Sửa</HeadButton>
+      </SectionHead>
+      <div ref={box} className={open ? '' : 'max-h-24 overflow-hidden'}>
+        <RichView value={task.description} className="text-sm text-slate-700" />
       </div>
     </section>
   )
@@ -185,7 +194,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
     if (!pendingDoc || tab !== 'detail') return
     const root = bodyRef.current
     const item = root?.querySelector<HTMLElement>(`[data-doc-id="${pendingDoc}"]`)
-    const target = item?.closest<HTMLElement>('[data-role-group]') ?? root?.querySelector<HTMLElement>('section[aria-label="Tài liệu"]')
+    const target = item ?? root?.querySelector<HTMLElement>('section[aria-label="Tài liệu"]')
     target?.scrollIntoView({ block: 'center' })
     if (item) {
       item.classList.add('ring-2', 'ring-yellow-300')
@@ -195,12 +204,20 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
   }, [pendingDoc, tab])
 
   const toolbar = (
-    <div data-drag-handle className="flex cursor-grab items-center gap-2 border-b border-slate-200 px-3 py-2 active:cursor-grabbing">
+    <div data-drag-handle className="flex min-h-11 cursor-grab items-center gap-2 border-b border-slate-200 px-3 active:cursor-grabbing">
       {url.previous && (
-        <button type="button" data-no-drag onClick={url.goBack} className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-indigo-700 hover:underline">
-          <ArrowLeft size={15} className="shrink-0" />
-          <span className="truncate">Quay lại {url.previous}{prev ? ` · ${prev.name}` : ''}</span>
+        <button type="button" data-no-drag onClick={url.goBack} title={`Quay lại ${url.previous}${prev ? ` · ${prev.name}` : ''}`} className="inline-flex shrink-0 items-center gap-1 py-2 text-sm font-medium text-indigo-700 hover:underline">
+          <ArrowLeft size={15} /> {url.previous}
         </button>
+      )}
+      {task && (
+        <div role="tablist" data-no-drag className="flex gap-1 self-stretch">
+          {([['detail', 'Chi tiết'], ['chat', `Trao đổi (${messages.filter((m) => m.taskId === task.id).length})`]] as const).map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => url.setTab(k === 'chat' ? 'trao-doi' : null)} className={`border-b-2 px-3 text-sm font-medium ${tab === k ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
       )}
       <span className="ml-auto flex shrink-0 gap-1">
         {!mobile && (
@@ -262,13 +279,6 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
     <Drawer expanded={expanded} onClose={url.closePanel}>
       <div {...dropProps} className="relative flex min-h-0 flex-1 flex-col">
       {toolbar}
-      <div role="tablist" className="flex border-b border-slate-200">
-        {([['detail', 'Chi tiết'], ['chat', `Trao đổi (${messages.filter((m) => m.taskId === task.id).length})`]] as const).map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => url.setTab(k === 'chat' ? 'trao-doi' : null)} className={`flex-1 py-2 text-sm font-medium ${tab === k ? 'border-b-2 border-indigo-600 text-indigo-700' : 'text-slate-500'}`}>
-            {label}
-          </button>
-        ))}
-      </div>
       {tab === 'chat' ? (
         <>
           <p className="truncate border-b border-slate-100 px-4 py-1.5 text-xs text-slate-500">
@@ -290,10 +300,11 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
         <div
           ref={bodyRef}
           data-detail-body
-          className="relative min-h-0 flex-1 overflow-y-auto"
+          className="@container relative min-h-0 flex-1 overflow-y-auto"
         >
-          <div className="px-4 pb-2 pt-3">
-            <p className="text-xs text-slate-500">
+          <div className="flex items-start gap-3 px-4 pb-1 pt-2">
+           <div className="min-w-0 flex-1">
+            <p className="truncate text-xs text-slate-500">
               {task.id}
               {project ? ` · ${project.name}` : ' · Không thuộc dự án'}
               {' · '}
@@ -302,7 +313,7 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
                 title="Đơn vị phụ trách"
                 value={taskUnit(task) ?? ''}
                 onChange={(e) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { unitId: e.target.value } })}
-                className="max-w-full cursor-pointer rounded border-0 bg-transparent p-0 text-xs text-slate-500 hover:text-indigo-700"
+                className="field-sizing-content max-w-full cursor-pointer rounded border-0 bg-transparent p-0 text-xs text-slate-500 hover:text-indigo-700"
               >
                 {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>
@@ -313,17 +324,25 @@ export function TaskDetailPanel({ url }: { url: TaskUrlState }) {
                 Việc nhỏ của {parent.id} · {parent.name}
               </button>
             )}
+           </div>
+           <RelatedPeople task={task} />
           </div>
           <TaskPropertyBar task={task} />
           <TaskLeaveNotes task={task} />
-          <div key={task.id} data-panel-order={inputFirst ? 'dau-vao-truoc' : 'ket-qua-truoc'} className="space-y-4 px-4 py-4">
+          <div key={task.id} data-panel-order={inputFirst ? 'dau-vao-truoc' : 'ket-qua-truoc'} className="space-y-2 px-4 pb-2 pt-2">
             <ApproveBlock task={task} />
-            {inputFirst && <TaskDocs task={task} onlyRole="DAU_VAO" />}
-            <TaskResult task={task} />
-            <DependencyPanel task={task} url={url} />
-            <ChecklistSection task={task} url={url} />
-            <TaskDocs task={task} exceptRole={inputFirst ? 'DAU_VAO' : undefined} />
-            <Description task={task} />
+            <TaskDocs task={task} inputFirst={inputFirst} />
+            {/* YK-059: hai cột khi cửa sổ đủ rộng; hẹp (ghép với chat, điện thoại) thì một cột. */}
+            <div className="grid grid-cols-1 gap-x-5 gap-y-3 @xl:grid-cols-2">
+              <div className="min-w-0 space-y-3">
+                <Description task={task} />
+                <ChecklistSection task={task} url={url} />
+              </div>
+              <div className="min-w-0 space-y-3">
+                <TaskResult task={task} />
+                <DependencyPanel task={task} url={url} />
+              </div>
+            </div>
           </div>
         </div>
       )}

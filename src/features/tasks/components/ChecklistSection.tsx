@@ -6,7 +6,8 @@ import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
 import { MoreButton, useContextMenu } from '../../../shared/ui/ContextMenu'
 import { useToast } from '../../../shared/ui/Toast'
-import { PersonName } from '../../people/PersonName'
+import { personById, personName } from '../../../mock/directory'
+import { Avatar } from '../../../shared/ui/Avatar'
 import { formatShortDate, fromInputValue, toInputValue } from '../../../shared/format'
 import { DateTimeField } from '../../../shared/ui/DateTimeField'
 import { STATUS_LABELS, STATUS_TONE } from '../labels'
@@ -14,6 +15,7 @@ import { buildSubtask, formatTaskId, progressOf, subtaskBase, validateTaskName }
 import { isOverdue } from '../selectors'
 import type { TaskUrlState } from '../useTaskUrlState'
 import { PeoplePicker } from './PeoplePicker'
+import { HeadButton, SectionHead } from './SectionHead'
 
 interface RowProps {
   item: ChecklistItem
@@ -35,7 +37,7 @@ function ChecklistRow({ item: c, editing, canConvert, onToggle, onStartEdit, onS
     { label: 'Xoá', icon: <Trash2 size={14} />, danger: true, onClick: onDelete },
   ])
   return (
-    <li onContextMenu={cm.onContextMenu} className="group flex items-center gap-2 rounded px-1 py-1 hover:bg-slate-50">
+    <li onContextMenu={cm.onContextMenu} className="group flex items-center gap-1.5 rounded px-1 hover:bg-slate-50">
       <input type="checkbox" aria-label={`Hoàn thành: ${c.text}`} checked={c.done} onChange={onToggle} />
       {editing ? (
         <input
@@ -57,19 +59,11 @@ function ChecklistRow({ item: c, editing, canConvert, onToggle, onStartEdit, onS
           }}
         />
       ) : (
-        <button type="button" onClick={onStartEdit} className={`min-w-0 flex-1 truncate text-left text-sm ${c.done ? 'text-slate-400 line-through' : ''}`}>
+        <button type="button" onClick={onStartEdit} title={c.text} className={`min-w-0 flex-1 truncate text-left text-sm ${c.done ? 'text-slate-400 line-through' : ''}`}>
           {c.text}
         </button>
       )}
-      {canConvert && (
-        <button type="button" title="Chuyển thành việc nhỏ" onClick={onConvert} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-indigo-700 hover:bg-indigo-50">
-          <ListPlus size={13} /> Chuyển thành việc nhỏ
-        </button>
-      )}
-      <button type="button" aria-label="Xoá mục" onClick={onDelete} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
-        <Trash2 size={14} />
-      </button>
-      <MoreButton cm={cm} label="Thao tác với mục checklist" />
+      <span className="-my-0.5 flex"><MoreButton cm={cm} label="Thao tác với mục checklist" /></span>
       {cm.menu}
     </li>
   )
@@ -85,10 +79,10 @@ function SubtaskRow({ sub, url, onRemove }: { sub: Task; url: TaskUrlState; onRe
   return (
     <li onContextMenu={cm.onContextMenu} className="group">
       <div className="flex items-center gap-1">
-      <button type="button" onClick={() => url.openTask(sub.id, true)} className="flex min-w-0 flex-1 items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-        <span className="font-medium text-slate-500">{sub.id}</span>
-        <span className="min-w-0 flex-1 truncate">{sub.name}</span>
-        <span className="hidden max-w-36 truncate text-xs text-slate-600 sm:block"><PersonName id={sub.ownerId} variant="inline" interactive={false} /></span>
+      <button type="button" onClick={() => url.openTask(sub.id, true)} className="flex min-w-0 flex-1 items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1 text-left text-sm hover:bg-slate-50">
+        <span className="shrink-0 font-medium text-slate-500">{sub.id}</span>
+        <span title={sub.name} className="min-w-0 flex-1 truncate">{sub.name}</span>
+        <span title={personName(sub.ownerId)} className="shrink-0"><Avatar name={personById.get(sub.ownerId)?.name ?? sub.ownerId} id={sub.ownerId} size={20} /></span>
         {sub.due && <span className={`shrink-0 text-xs ${isOverdue(sub) ? 'font-semibold text-red-700' : 'text-slate-500'}`}>{formatShortDate(sub.due)}</span>}
         <Badge tone={STATUS_TONE[sub.status]}>{STATUS_LABELS[sub.status]}</Badge>
       </button>
@@ -166,7 +160,6 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
   const subs = tasks.filter((t) => t.parentId === task.id)
   const progress = progressOf(task, tasks)
   const isSub = !!task.parentId
-  const empty = task.checklist.length === 0 && subs.length === 0
 
   const setChecklist = (checklist: ChecklistItem[]) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { checklist } })
 
@@ -188,21 +181,17 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
   }
 
   return (
-    <section aria-label="Checklist và việc nhỏ" className="space-y-2">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-800">Checklist và việc nhỏ</h3>
-        {progress && <span className="text-xs text-slate-600">Tiến độ {progress.done}/{progress.total}</span>}
-      </div>
-
-      {!empty && (
-        <p className="text-xs text-slate-500">
-          Checklist là bước nhỏ không có người phụ trách riêng. Việc nhỏ có người phụ trách, hạn và trạng thái riêng.
-        </p>
-      )}
-      {isSub && <p className="text-xs text-slate-500">Việc nhỏ kế thừa người xem từ việc mẹ.</p>}
+    <section aria-label="Checklist và việc nhỏ">
+      <SectionHead
+        title={<>Checklist và việc nhỏ{progress && <span data-progress className="ml-1.5 text-xs font-medium text-emerald-700">{progress.done}/{progress.total}</span>}</>}
+        hint={isSub ? 'Việc nhỏ kế thừa người xem từ việc mẹ.' : 'Checklist là bước nhỏ không có người phụ trách riêng. Việc nhỏ có người phụ trách, hạn và trạng thái riêng.'}
+      >
+        {!adding && <HeadButton onClick={() => setAdding(true)}><Plus size={14} /> Checklist</HeadButton>}
+        {!isSub && !addingSub && <HeadButton data-add-subtask onClick={() => setAddingSub(true)}><Plus size={14} /> Việc nhỏ</HeadButton>}
+      </SectionHead>
 
       {task.checklist.length > 0 && (
-        <ul className="space-y-1">
+        <ul>
           {task.checklist.map((c) => (
             <ChecklistRow
               key={c.id}
@@ -225,7 +214,6 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
 
       {subs.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase text-slate-500">Việc nhỏ ({subs.length})</p>
           <ul className="space-y-1">
             {subs.map((s) => (
               <SubtaskRow key={s.id} sub={s} url={url} onRemove={() => dispatch({ type: 'REMOVE_TASK', id: s.id })} />
@@ -236,33 +224,27 @@ export function ChecklistSection({ task, url }: { task: Task; url: TaskUrlState 
 
       {addingSub && !isSub && <SubtaskAdder task={task} onDone={() => setAddingSub(false)} />}
 
-      {adding || task.checklist.length > 0 ? (
+      {adding ? (
         <div className="flex gap-2">
           <input
+            autoFocus
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') addItem()
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) addItem()
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                setAdding(false)
+              }
             }}
-            placeholder="Thêm mục checklist"
+            onBlur={() => !draft.trim() && setAdding(false)}
+            placeholder="Thêm mục checklist, Enter để thêm"
             aria-label="Thêm mục checklist"
             className="h-8 min-w-0 flex-1 rounded border border-slate-300 px-2 text-sm"
           />
           <Button size="sm" onClick={addItem} disabled={!draft.trim()}>Thêm</Button>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2 empty:hidden">
-        {!adding && task.checklist.length === 0 && (
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus size={14} /> Thêm checklist
-          </Button>
-        )}
-        {!isSub && !addingSub && (
-          <Button size="sm" data-add-subtask onClick={() => setAddingSub(true)}>
-            <Plus size={14} /> Thêm việc nhỏ
-          </Button>
-        )}
-      </div>
     </section>
   )
 }

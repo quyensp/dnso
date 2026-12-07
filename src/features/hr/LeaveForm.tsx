@@ -259,7 +259,7 @@ export function LeaveForm({ actorId, editing, onClose, onSent }: { actorId: stri
   const showErrors = touched && errors.length > 0
 
   return (
-    <Modal title="Gửi đơn" onClose={confirming ? () => setConfirming(false) : requestClose} footer={footer}>
+    <Modal title="Gửi đơn" width={760} onClose={confirming ? () => setConfirming(false) : requestClose} footer={footer}>
       <div
         data-leave-form
         className="relative space-y-4"

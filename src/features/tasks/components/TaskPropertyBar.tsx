@@ -1,18 +1,17 @@
-import { CalendarClock, CalendarCheck, ChevronDown, Flag, Plus, Repeat, Users, X } from 'lucide-react'
+import { CalendarClock, CalendarCheck, ChevronDown, Plus, Repeat, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import { personById } from '../../../mock/directory'
-import { useDispatch, useStore } from '../../../mock/store'
+import { useDispatch } from '../../../mock/store'
 import type { Priority, StatusCode, Task } from '../../../mock/types'
 import { formatDate, formatDateTime, formatShortDateTime, fromInputValue, isBefore, toInputValue } from '../../../shared/format'
 import { Avatar } from '../../../shared/ui/Avatar'
 import { PersonName } from '../../people/PersonName'
-import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
 import { DateTimeField } from '../../../shared/ui/DateTimeField'
 import { Popover } from '../../../shared/ui/Popover'
 import { PRIORITY_LABELS, PRIORITY_ORDER, PRIORITY_TONE, STATUS_LABELS, STATUS_ORDER, STATUS_TONE } from '../labels'
 import { isOverdue } from '../selectors'
-import { progressOf, statusPatch } from '../rules'
+import { statusPatch } from '../rules'
 import { REPEAT_LABELS } from '../repeat'
 import { PeopleList, PeoplePicker } from './PeoplePicker'
 
@@ -27,11 +26,12 @@ function DueChip({ task }: { task: Task }) {
       trigger={({ toggle }) => (
         <button
           type="button"
+          title={task.due ? formatDateTime(task.due) : undefined}
           onClick={() => { setValue(toInputValue(task.due)); toggle() }}
-          className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-2 text-sm ${over ? 'border-red-300 bg-red-50 text-red-800' : 'border-slate-300 bg-white hover:bg-slate-50'}`}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-sm ${over ? 'border-red-300 bg-red-50 text-red-800' : 'border-slate-300 bg-white hover:bg-slate-50'}`}
         >
           <CalendarClock size={15} />
-          <span className="text-xs text-slate-500">Hạn</span> {formatDateTime(task.due)}
+          <span className="text-xs text-slate-500">Hạn</span> {task.due ? formatShortDateTime(task.due) : 'chưa có'}
           {over && <span className="text-xs font-semibold">· Quá hạn</span>}
         </button>
       )}
@@ -87,12 +87,12 @@ function StartChip({ task }: { task: Task }) {
         <button
           type="button"
           aria-label="Bắt đầu"
-          title={warn ? 'Ngày bắt đầu sau hạn' : undefined}
+          title={warn ? 'Ngày bắt đầu sau hạn' : formatDateTime(task.startDate)}
           onClick={() => { setValue(toInputValue(task.startDate)); toggle() }}
-          className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-2 text-sm ${warn ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-300 bg-white hover:bg-slate-50"}`}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-sm ${warn ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-300 bg-white hover:bg-slate-50"}`}
         >
           <CalendarCheck size={15} />
-          <span className="text-xs text-slate-500">Bắt đầu</span> {formatDateTime(task.startDate)}
+          <span className="text-xs text-slate-500">Bắt đầu</span> {formatShortDateTime(task.startDate)}
         </button>
       )}
     >
@@ -123,7 +123,7 @@ function RepeatChip({ task }: { task: Task }) {
     <Popover
       width={250}
       trigger={({ toggle }) => (
-        <button type="button" data-repeat-chip onClick={toggle} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
+        <button type="button" data-repeat-chip onClick={toggle} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
           <Repeat size={15} /> {REPEAT_LABELS[r.every]}
         </button>
       )}
@@ -148,7 +148,7 @@ function RepeatChip({ task }: { task: Task }) {
 }
 
 /** R-105: bấm số người liên quan → vai trò + Đã xem lúc … / Chưa xem. YK-050: thêm, gỡ người theo dõi. */
-function RelatedPeople({ task }: { task: Task }) {
+export function RelatedPeople({ task }: { task: Task }) {
   const dispatch = useDispatch()
   const [adding, setAdding] = useState(false)
   const setFollowers = (followerIds: string[]) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { followerIds } })
@@ -168,7 +168,7 @@ function RelatedPeople({ task }: { task: Task }) {
       align="right"
       width={330}
       trigger={({ toggle }) => (
-        <button type="button" aria-label="Người liên quan" onClick={() => { setAdding(false); toggle() }} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
+        <button type="button" aria-label="Người liên quan" onClick={() => { setAdding(false); toggle() }} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-sm hover:bg-slate-50">
           <Users size={15} /> {others.length}
           <span className="flex items-center -space-x-1.5">
             {others.slice(0, 4).map((o) => (
@@ -228,7 +228,7 @@ export function OptionChip<T extends string>({
     <Popover
       width={180}
       trigger={({ toggle }) => (
-        <button type="button" aria-label={ariaLabel} onClick={toggle} className={`inline-flex h-9 items-center gap-1 rounded-md px-2.5 text-sm font-medium ${tone}`}>
+        <button type="button" aria-label={ariaLabel} onClick={toggle} className={`inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-sm font-medium ${tone}`}>
           {label} <ChevronDown size={14} />
         </button>
       )}
@@ -250,12 +250,10 @@ export function OptionChip<T extends string>({
 
 /** R-40: chip sửa nhanh; chỉ nhận giá trị hợp lệ. */
 export function TaskPropertyBar({ task }: { task: Task }) {
-  const { tasks } = useStore()
   const dispatch = useDispatch()
-  const progress = progressOf(task, tasks)
 
   return (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white/95 px-4 py-2 backdrop-blur">
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-white/95 px-4 py-1.5 backdrop-blur">
       <OptionChip<StatusCode>
         ariaLabel="Trạng thái"
         label={STATUS_LABELS[task.status]}
@@ -263,7 +261,7 @@ export function TaskPropertyBar({ task }: { task: Task }) {
         options={STATUS_ORDER.map((s) => ({ value: s, label: STATUS_LABELS[s] }))}
         onPick={(s) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: statusPatch(task, s) })}
       />
-      <PeoplePicker label="Phụ trách" value={task.ownerId} onChange={(id) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { ownerId: id } })} />
+      <PeoplePicker className="!h-8 max-w-44" label="Phụ trách" value={task.ownerId} onChange={(id) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { ownerId: id } })} />
       <StartChip task={task} />
       <DueChip task={task} />
       <RepeatChip task={task} />
@@ -274,12 +272,6 @@ export function TaskPropertyBar({ task }: { task: Task }) {
         options={PRIORITY_ORDER.map((p) => ({ value: p, label: PRIORITY_LABELS[p] }))}
         onPick={(p) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { priority: p } })}
       />
-      {progress && (
-        <Badge tone="bg-emerald-50 text-emerald-800" title="Tiến độ">
-          <Flag size={11} /> {progress.done}/{progress.total}
-        </Badge>
-      )}
-      <span className="ml-auto"><RelatedPeople task={task} /></span>
     </div>
   )
 }

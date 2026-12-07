@@ -43,12 +43,12 @@ const locOf = (f: Partial<Filters>): string => {
   return t.join(',')
 }
 
-const box = 'rounded-xl border border-slate-200 bg-white p-4'
+const box = 'rounded-xl border border-slate-200 bg-white px-4 py-2.5'
 
 function Block({ id, title, children, more }: { id: string; title: string; children: ReactNode; more?: { to: string; label: string } }) {
   return (
     <section aria-label={title} data-home-block={id} className={box}>
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-1 flex items-center justify-between">
         <h2 className="text-base font-semibold">{title}</h2>
         {more && <Link to={more.to} className="text-sm font-medium text-indigo-700 hover:underline">{more.label}</Link>}
       </div>
@@ -140,8 +140,8 @@ export function HomePage() {
   }, [tasks, messages, byId])
 
   const taskBtn = (t: Task, attr: string, tail: ReactNode) => (
-    <button type="button" {...{ [attr]: t.id }} onClick={() => open(t.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-      <strong>{t.id}</strong> · {t.name} · {tail}
+    <button type="button" {...{ [attr]: t.id }} onClick={() => open(t.id)} title={t.name} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
+      <strong className="shrink-0">{t.id}</strong> <span className="min-w-0 flex-1 truncate">{t.name}</span> <span className="max-w-[60%] shrink-0 truncate text-xs">{tail}</span>
     </button>
   )
 
@@ -151,7 +151,7 @@ export function HomePage() {
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id))
   const approvalsBlock = (
     <section aria-label="Chờ tôi duyệt" data-home-block="cho-duyet" className={box}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Chờ tôi duyệt <span data-approvals-count className="text-slate-500">({approvalRows.length})</span></h2>
         <span className="flex gap-3 text-sm font-medium">
           <Link to="/giao-viec?loc=scope:approve" data-approvals-tasks-link className="text-indigo-700 hover:underline">Xem việc ({pendingTasks.length})</Link>
@@ -162,16 +162,19 @@ export function HomePage() {
         {approvalRows.map((row) =>
           row.kind === 'task' ? (
             <li key={row.id} data-approval-row="task">
-              <button type="button" data-approval={row.id} onClick={() => open(row.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-                <span className="mr-2 rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-800">Việc</span>
-                <strong>{row.id}</strong> · {row.task.name} · chờ từ {formatDate(row.task.startDate).slice(0, 5)} · <PersonName id={row.task.ownerId} variant="inline" interactive={false} />
+              <button type="button" data-approval={row.id} onClick={() => open(row.id)} title={row.task.name} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
+                <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-800">Việc</span>
+                <strong className="shrink-0">{row.id}</strong> <span className="min-w-0 flex-1 truncate">{row.task.name}</span>
+                <span className="shrink-0 text-xs"><PersonName id={row.task.ownerId} variant="inline" interactive={false} /></span>
+                <span className="shrink-0 text-xs text-slate-500">từ {formatDate(row.task.startDate).slice(0, 5)}</span>
               </button>
             </li>
           ) : (
             <li key={row.id} data-approval-row="leave">
-              <button type="button" data-approval-leave={row.id} onClick={() => navigate(`/don-tu?don=${row.id}`)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-                <span className="mr-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{TYPE_LABELS[row.req.type]}</span>
-                <strong>{row.id}</strong> · <PersonName id={row.req.senderId} variant="inline" interactive={false} /> · {row.req.type === 'DE_NGHI' ? (row.req.group ? GROUP_LABELS[row.req.group] : 'Khác') : describePeriod(row.req)}{row.req.type !== 'DE_NGHI' ? ` · ${formatAmount(row.req)}` : row.req.money ? ` · ${formatAmount(row.req)}` : ''} · {LEAVE_STATUS_LABELS[row.req.status]}
+              <button type="button" data-approval-leave={row.id} onClick={() => navigate(`/don-tu?don=${row.id}`)} title={`${row.id} · ${LEAVE_STATUS_LABELS[row.req.status]}`} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
+                <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">{TYPE_LABELS[row.req.type]}</span>
+                <span className="shrink-0 text-xs"><PersonName id={row.req.senderId} variant="inline" interactive={false} /></span>
+                <span className="min-w-0 flex-1 truncate">{row.req.type === 'DE_NGHI' ? (row.req.group ? GROUP_LABELS[row.req.group] : 'Khác') : describePeriod(row.req)}{row.req.type !== 'DE_NGHI' || row.req.money ? ` · ${formatAmount(row.req)}` : ''}</span>
               </button>
             </li>
           ),
@@ -185,8 +188,10 @@ export function HomePage() {
     <ol data-bottlenecks className="space-y-1">
       {items.map(({ t, imp, wait }) => (
         <li key={t.id}>
-          <button type="button" data-bottleneck={t.id} onClick={() => open(t.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
-            <strong>{t.id}</strong> · {t.name} · <PersonName id={t.ownerId} variant="inline" interactive={false} /> · gây nghẽn {imp.count} việc của {imp.people} người · chờ lâu nhất {wait} ngày
+          <button type="button" data-bottleneck={t.id} onClick={() => open(t.id)} title={`${t.name} · gây nghẽn ${imp.count} việc của ${imp.people} người · chờ lâu nhất ${wait} ngày`} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
+            <strong className="shrink-0">{t.id}</strong> <span className="min-w-0 flex-1 truncate">{t.name}</span>
+            <span className="shrink-0 text-xs"><PersonName id={t.ownerId} variant="inline" interactive={false} /></span>
+            <span className="shrink-0 text-xs text-slate-600">nghẽn {imp.count} việc · {wait} ngày</span>
           </button>
         </li>
       ))}
@@ -209,7 +214,7 @@ export function HomePage() {
             return (
               <li key={t.id}>
                 {showHead && <p data-bucket={b} className="mb-0.5 mt-2 text-xs font-semibold uppercase text-slate-500">{b}</p>}
-                <button type="button" data-mine={t.id} onClick={() => open(t.id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left hover:bg-slate-50">
+                <button type="button" data-mine={t.id} onClick={() => open(t.id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-1 text-left hover:bg-slate-50">
                   {/* Mobile: tên việc một dòng riêng ở trên, mã và hạn xuống dòng dưới (không bị ép còn một chữ). */}
                   <span className="order-2 w-14 text-xs font-medium text-slate-500 md:order-none">{t.id}</span>
                   <span className="order-1 w-full min-w-0 text-sm font-medium md:order-none md:w-auto md:flex-1 md:truncate">{t.name}</span>
@@ -296,7 +301,7 @@ export function HomePage() {
           <ul className="space-y-1">
             {risky.map(({ p, first, overdue, blocked }) => (
               <li key={p.id}>
-                <button type="button" data-risk={p.id} onClick={() => first && open(first.id)} className="block w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                <button type="button" data-risk={p.id} onClick={() => first && open(first.id)} className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
                   <strong>{p.code}</strong> · {projectById.get(p.id)?.name} · {overdue} quá hạn · {blocked} nghẽn
                 </button>
               </li>
@@ -335,7 +340,7 @@ export function HomePage() {
             {members.map((m) => (
               <li key={m.id}>
                 <Link to={`/giao-viec?loc=owner:${m.id}`} data-workload={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-2 py-1 hover:bg-slate-50 md:flex-nowrap">
-                  <span className="flex w-full min-w-0 items-center gap-1.5 text-sm md:w-80 md:shrink-0">
+                  <span className="flex w-full min-w-0 items-center gap-1.5 text-sm md:w-80 md:shrink-0 lg:w-56">
                     <PersonName id={m.id} variant="inline" interactive={false} className="min-w-0 shrink" />
                     {(() => {
                       // Hiện mọi kỳ nghỉ sắp tới như PeoplePicker; không cắt chữ, chi tiết mã đơn ở tooltip.
@@ -371,7 +376,7 @@ export function HomePage() {
           <ul className="space-y-1">
             {waitingOnMe.map(({ d, blocker, waiting }) => (
               <li key={d.id}>
-                <button type="button" data-waiting-on-me={waiting.id} onClick={() => open(blocker.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                <button type="button" data-waiting-on-me={waiting.id} onClick={() => open(blocker.id)} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
                   <PersonName id={waiting.ownerId} variant="inline" interactive={false} /> đang chờ bạn {daysSince(d.since)} ngày · <strong>{waiting.id}</strong> chờ <strong>{blocker.id}</strong>
                 </button>
               </li>
@@ -383,14 +388,14 @@ export function HomePage() {
           <ul className="space-y-1">
             {iWait.map(({ d, waiting, blocker }) => (
               <li key={d.id}>
-                <button type="button" data-i-wait={blocker.id} onClick={() => open(waiting.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                <button type="button" data-i-wait={blocker.id} onClick={() => open(waiting.id)} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
                   <strong>{waiting.id}</strong> chờ <strong>{blocker.id}</strong> của <PersonName id={blocker.ownerId} variant="inline" interactive={false} /> · {daysSince(d.since)} ngày
                 </button>
               </li>
             ))}
             {mineOpen.filter(isStuck).map((t) => (
               <li key={t.id}>
-                <button type="button" data-i-stuck={t.id} onClick={() => open(t.id)} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                <button type="button" data-i-stuck={t.id} onClick={() => open(t.id)} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
                   <strong>{t.id}</strong> chờ: {t.stuck!.note} · {daysSince(t.stuck!.since)} ngày
                 </button>
               </li>
@@ -402,7 +407,7 @@ export function HomePage() {
           <ul className="space-y-1">
             {notifs.slice(0, 5).map((n) => (
               <li key={n.id}>
-                <button type="button" data-reminder={n.id} onClick={() => (n.taskId ? navigate(`/giao-viec?viec=${n.taskId}&tab=trao-doi`) : navigate(`/nhan-tin?hoi-thoai=${n.convId}`))} className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-slate-50">
+                <button type="button" data-reminder={n.id} onClick={() => (n.taskId ? navigate(`/giao-viec?viec=${n.taskId}&tab=trao-doi`) : navigate(`/nhan-tin?hoi-thoai=${n.convId}`))} className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50">
                   {n.actorId && <PersonName id={n.actorId} variant="inline" interactive={false} />} {n.text} <span className="text-xs text-slate-400">· {formatShortDateTime(n.at)}</span>
                 </button>
               </li>
@@ -416,28 +421,31 @@ export function HomePage() {
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-slate-50 px-3 py-4 md:px-6">
-      <div className="mx-auto max-w-5xl space-y-4" data-home-role={role}>
-        <header>
-          <h1 className="text-xl font-bold">Chào buổi sáng, {me.name.split(' ').slice(-1)[0]}</h1>
-          <p className="text-sm text-slate-600">{ROLE_LABELS[role]} · Hôm nay là {formatDate(DEMO_NOW)} (ngày mô phỏng).</p>
-        </header>
-        <section aria-label="Số liệu nhanh" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {cards.map((c) => {
-            const inner = (
-              <>
-                <span data-card-count className="block text-3xl font-bold leading-none">{c.count}</span>
-                <span className="mt-1 block text-sm text-slate-600">{c.label}</span>
-              </>
-            )
-            return c.to ? (
-              <Link key={c.key} to={c.to} data-home-card={c.key} className={`${box} hover:border-indigo-400`}>{inner}</Link>
-            ) : (
-              <button key={c.key} type="button" data-home-card={c.key} onClick={c.onClick} className={`${box} text-left hover:border-indigo-400`}>{inner}</button>
-            )
-          })}
-        </section>
-        {blocks}
+    <div className="h-full overflow-y-auto bg-slate-50 px-3 py-3 md:px-6">
+      <div className="mx-auto max-w-7xl space-y-3" data-home-role={role}>
+        {/* YK-059: lời chào và số liệu một hàng, các khối hai cột, vừa một màn hình. */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <header className="lg:w-60 lg:shrink-0">
+            <h1 className="text-lg font-bold">Chào buổi sáng, {me.name.split(' ').slice(-1)[0]}</h1>
+            <p className="text-xs text-slate-600">{ROLE_LABELS[role]} · {formatDate(DEMO_NOW)}</p>
+          </header>
+          <section aria-label="Số liệu nhanh" className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4">
+            {cards.map((c) => {
+              const inner = (
+                <span className="flex items-center gap-2">
+                  <span data-card-count className="text-2xl font-bold leading-none">{c.count}</span>
+                  <span className="text-sm leading-tight text-slate-600">{c.label}</span>
+                </span>
+              )
+              return c.to ? (
+                <Link key={c.key} to={c.to} data-home-card={c.key} className={`${box} flex items-center hover:border-indigo-400`}>{inner}</Link>
+              ) : (
+                <button key={c.key} type="button" data-home-card={c.key} onClick={c.onClick} className={`${box} text-left hover:border-indigo-400`}>{inner}</button>
+              )
+            })}
+          </section>
+        </div>
+        <div className="gap-3 lg:columns-2 [&>section]:mb-3 [&>section]:break-inside-avoid">{blocks}</div>
       </div>
     </div>
   )

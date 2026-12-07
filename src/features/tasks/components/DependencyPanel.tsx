@@ -22,6 +22,7 @@ import { isStuck } from '../selectors'
 import type { TaskUrlState } from '../useTaskUrlState'
 import { DepTypeBadge, toneClass } from './DependencyBadge'
 import { DependencyAdder } from './DependencyAdder'
+import { HeadButton, SectionHead } from './SectionHead'
 import { StuckDialog } from './StuckDialog'
 
 function RelationRow({ dep, task, url }: { dep: Dependency; task: Task; url: TaskUrlState }) {
@@ -51,29 +52,25 @@ function RelationRow({ dep, task, url }: { dep: Dependency; task: Task; url: Tas
   const editInvalid = !!editError || (type === 'MOC' && !label.trim())
 
   return (
-    <li onContextMenu={cm.onContextMenu} className="group rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
+    <li onContextMenu={cm.onContextMenu} className="group rounded-md border border-slate-200 bg-white px-2 py-1 text-sm">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${toneClass(tone)}`}>{text}</span>
         <DepTypeBadge type={dep.type} />
         {showSince && <span className="text-xs text-slate-600">{sinceText(dep)}</span>}
-        <span className="ml-auto"><MoreButton cm={cm} label="Thao tác với phụ thuộc" /></span>
       </div>
+      <div className="flex items-center gap-1">
       {other && (
-        <button type="button" onClick={() => url.openTask(other.id, true)} className="mt-1 block max-w-full truncate text-left text-indigo-700 hover:underline">
+        <button type="button" onClick={() => url.openTask(other.id, true)} className="block min-w-0 truncate text-left text-indigo-700 hover:underline">
           {other.id} · {other.name}
         </button>
       )}
-      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+        <span className="-my-1 ml-auto"><MoreButton cm={cm} label="Thao tác với phụ thuộc" alwaysVisible /></span>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs empty:hidden">
         {!asWaiting && dep.type === 'MOC' && !sat && blockerTask && !isClosed(blockerTask.status) && (
           <Button size="sm" onClick={() => dispatch({ type: 'UPDATE_DEP', id: dep.id, patch: { checkpointSatisfied: true } })}>
             Đánh dấu đã đạt mốc
           </Button>
-        )}
-        {!editing && !confirming && (
-          <>
-            <button type="button" className="text-slate-600 underline" onClick={() => setEditing(true)}>Đổi loại</button>
-            <button type="button" className="text-red-700 underline" onClick={() => setConfirming(true)}>Gỡ</button>
-          </>
         )}
         {confirming && (
           <span className="flex items-center gap-2">
@@ -131,21 +128,24 @@ export function DependencyPanel({ task, url }: { task: Task; url: TaskUrlState }
   const impact = impactOf(task.id, dependencies, byId)
 
   return (
-    <section aria-label="Phụ thuộc" className="space-y-2">
-      <h3 className="text-sm font-semibold text-slate-800">Phụ thuộc</h3>
+    <section aria-label="Phụ thuộc" className="space-y-1">
+      <SectionHead title="Phụ thuộc">
+        {!adding && <HeadButton onClick={() => setAdding(true)}><Plus size={14} /> Thêm phụ thuộc</HeadButton>}
+        {!isStuck(task) && !isClosed(task.status) && <HeadButton onClick={() => setReporting(true)}><Hourglass size={13} /> Báo nghẽn</HeadButton>}
+      </SectionHead>
       {impact.count > 0 && (
-        <p className="rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+        <p className="rounded-md bg-red-50 px-2 py-1 text-sm font-semibold text-red-800">
           Gây nghẽn {impact.count} việc của {impact.people} người
         </p>
       )}
       {isStuck(task) && (
-        <div data-stuck className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <div data-stuck className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-2 py-1 text-sm text-amber-900">
           <span className="min-w-0 flex-1 break-words"><strong>⏳ Chờ:</strong> {task.stuck!.note} <span className="text-xs">· {daysSince(task.stuck!.since)} ngày</span></span>
           <Button size="sm" onClick={() => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { stuck: undefined } })}>Gỡ báo nghẽn</Button>
         </div>
       )}
       {rows.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="space-y-1">
           {rows.map((d) => <RelationRow key={d.id} dep={d} task={task} url={url} />)}
         </ul>
       )}
@@ -160,18 +160,7 @@ export function DependencyPanel({ task, url }: { task: Task; url: TaskUrlState }
             setAdding(false)
           }}
         />
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus size={14} /> Thêm phụ thuộc
-          </Button>
-          {!isStuck(task) && !isClosed(task.status) && (
-            <Button size="sm" onClick={() => setReporting(true)}>
-              <Hourglass size={14} /> Báo nghẽn
-            </Button>
-          )}
-        </div>
-      )}
+      ) : null}
       {reporting && <StuckDialog onClose={() => setReporting(false)} onSave={(note) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { stuck: { note, since: DEMO_NOW } } })} />}
     </section>
   )

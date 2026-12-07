@@ -6,6 +6,7 @@ import type { Acceptance, Task } from '../../../mock/types'
 import { Button } from '../../../shared/ui/Button'
 import { PersonName } from '../../people/PersonName'
 import { ACCEPTANCE_LABELS } from '../labels'
+import { HeadButton, SectionHead } from './SectionHead'
 import { OptionChip } from './TaskPropertyBar'
 
 const ACCEPT_TONE: Record<Acceptance, string> = { CHUA: 'bg-slate-100 text-slate-700', DAT: 'bg-emerald-100 text-emerald-800', KHONG_DAT: 'bg-red-100 text-red-800' }
@@ -28,10 +29,20 @@ export function TaskResult({ task }: { task: Task }) {
   }
 
   return (
-    <section aria-label="Kết quả" className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <h3 className="text-sm font-semibold text-slate-800">Kết quả</h3>
+    <section aria-label="Kết quả" className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+      <SectionHead title="Kết quả">
+        {!task.expectedOutput && !editing && <HeadButton onClick={() => setEditing(true)}><Plus size={14} /> Thêm kết quả phải đạt</HeadButton>}
+        {canAccept && (
+          <OptionChip<Acceptance>
+            ariaLabel="Nghiệm thu"
+            label={ACCEPTANCE_LABELS[task.outputAcceptance]}
+            tone={ACCEPT_TONE[task.outputAcceptance]}
+            options={ORDER.map((a) => ({ value: a, label: ACCEPTANCE_LABELS[a] }))}
+            onPick={(a) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { outputAcceptance: a } })}
+          />
+        )}
+      </SectionHead>
       <div>
-        <p className="text-xs font-semibold uppercase text-slate-500">Kết quả phải đạt</p>
         {editing ? (
           <div className="mt-1 space-y-2">
             <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} className="w-full rounded border border-slate-300 p-2 text-sm" aria-label="Kết quả phải đạt" />
@@ -47,37 +58,18 @@ export function TaskResult({ task }: { task: Task }) {
               <Pencil size={14} />
             </button>
           </p>
-        ) : (
-          <Button size="sm" className="mt-1" onClick={() => setEditing(true)}><Plus size={14} /> Thêm kết quả phải đạt</Button>
-        )}
+        ) : null}
       </div>
-      <div>
-        <p className="text-xs font-semibold uppercase text-slate-500">Output chính</p>
-        {doc ? (
-          <p className="mt-0.5 flex items-center gap-1.5 text-sm font-medium"><Star size={14} className="text-amber-500" /> {doc.name}</p>
-        ) : (
-          <p className="mt-0.5 text-sm text-slate-500">Chưa có Output chính. Đổi tệp sang vai trò Kết quả rồi đánh dấu ở mục Tài liệu.</p>
-        )}
-      </div>
-      <div>
-        <p className="text-xs font-semibold uppercase text-slate-500">Nghiệm thu</p>
-        {canAccept ? (
-          <div className="mt-0.5">
-            <OptionChip<Acceptance>
-              ariaLabel="Nghiệm thu"
-              label={ACCEPTANCE_LABELS[task.outputAcceptance]}
-              tone={ACCEPT_TONE[task.outputAcceptance]}
-              options={ORDER.map((a) => ({ value: a, label: ACCEPTANCE_LABELS[a] }))}
-              onPick={(a) => dispatch({ type: 'UPDATE_TASK', id: task.id, patch: { outputAcceptance: a } })}
-            />
-          </div>
-        ) : (
-          <p className="mt-0.5 text-sm">
-            {ACCEPTANCE_LABELS[task.outputAcceptance]}
-            <span className="text-slate-500"> · người duyệt: <PersonName id={task.approverId ?? ''} variant="approver" /></span>
-          </p>
-        )}
-      </div>
+      <p className="flex items-center gap-1.5 text-sm" title={doc ? undefined : 'Đổi tệp sang vai trò Kết quả rồi đánh dấu Output chính ở mục Tài liệu.'}>
+        <Star size={14} className={doc ? 'shrink-0 text-amber-500' : 'shrink-0 text-slate-300'} />
+        {doc ? <span className="min-w-0 truncate font-medium">{doc.name}</span> : <span className="text-slate-500">Chưa có Output chính</span>}
+      </p>
+      {!canAccept && (
+        <p className="truncate text-sm">
+          {ACCEPTANCE_LABELS[task.outputAcceptance]}
+          <span className="text-slate-500"> · <PersonName id={task.approverId ?? ''} variant="inline" /> duyệt</span>
+        </p>
+      )}
     </section>
   )
 }
