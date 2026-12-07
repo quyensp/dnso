@@ -414,7 +414,7 @@ export function HomePage() {
     <div className="h-full overflow-y-auto bg-slate-50 px-3 py-4 md:px-6">
       <div className="mx-auto max-w-5xl space-y-4" data-home-role={role}>
         <header>
-          <h1 className="text-xl font-bold">Chào buổi sáng{me.name === 'Chưa có tên' ? '' : `, ${me.name.split(' ').slice(-1)[0]}`}</h1>
+          <h1 className="text-xl font-bold">Chào buổi sáng, {me.name.split(' ').slice(-1)[0]}</h1>
           <p className="text-sm text-slate-600">{ROLE_LABELS[role]} · Hôm nay là {formatDate(DEMO_NOW)} (ngày mô phỏng).</p>
         </header>
         <section aria-label="Số liệu nhanh" className="grid grid-cols-2 gap-3 md:grid-cols-4">

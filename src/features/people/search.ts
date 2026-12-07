@@ -22,7 +22,7 @@ export function personScore(p: Person, q: string): number {
     if (nameWords.some((w) => w.startsWith(t))) return 70
     if (normalize(p.name).includes(t)) return 60
     if (normalize(p.unitId).includes(t)) return 40
-    if (normalize(maskedGmail(p)).includes(t)) return 30
+    if (normalize(p.email ?? maskedGmail(p)).includes(t)) return 30
     return 0
   }
   return toks.every((t) => nameWords.some((w) => w.startsWith(t)) || normalize(p.name).includes(t)) ? 70 : 0

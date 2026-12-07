@@ -81,7 +81,7 @@ export function PersonCard({ id, at, onClose }: { id: string; at: { x: number; y
       )}
       <dl className="mt-2 space-y-0.5 text-xs text-slate-600">
         <div><dt className="inline font-semibold">Tên đăng nhập: </dt><dd className="inline">@{p.username}</dd></div>
-        <div><dt className="inline font-semibold">Gmail: </dt><dd className="inline">{gmailLine(p)}</dd></div>
+        <div><dt className="inline font-semibold">{p.email ? 'E-mail' : 'Gmail'}: </dt><dd className="inline break-all">{p.email ?? gmailLine(p)}</dd></div>
         <div><dt className="inline font-semibold">Mã nhân viên: </dt><dd className="inline">{p.staffCode}</dd></div>
       </dl>
       <div className="mt-3 flex flex-wrap gap-2">

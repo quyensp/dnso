@@ -17,6 +17,8 @@ export interface Person {
   title: string
   unitId: string
   staffCode: string
+  /** Email thật, chỉ khi Human yêu cầu (YK-049); không có thì hiện Gmail dạng che. */
+  email?: string
   /** R-139: tên đăng nhập sinh theo quy tắc, duy nhất, cố định. */
   username: string
   /** R-139: chức danh ngắn để hiển thị (title là bản đầy đủ). */
