@@ -64,10 +64,10 @@ export function useTaskUrlState() {
 
   /** R-10: push viec. `related` = mở từ trong panel, đẩy việc hiện tại vào stack. */
   const openTask = useCallback(
-    (id: string, related = false) => {
+    (id: string, related = false, tab: 'trao-doi' | null = null) => {
       const current = new URLSearchParams(window.location.search).get('viec')
       const next = related && current && current !== id ? [...currentStack(), current] : related ? currentStack() : []
-      go({ viec: id, tab: null }, false, next)
+      go({ viec: id, tab }, false, next)
     },
     [go],
   )

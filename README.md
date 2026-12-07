@@ -67,6 +67,8 @@ Deploy: `vercel.json` rewrite mọi đường dẫn về `/index.html`.
 - **Gom việc (YK-065)**: chuột phải một hoặc nhiều việc → Đưa vào việc khác… (chọn việc cha hoặc tạo mới), Tách ra; trong chi tiết việc cha: Chọn việc có sẵn. Một cấp.
 - **Tệp .md (YK-066)**: xem có định dạng (react-markdown, không chạy HTML), có Mục lục, nút Lưu thành Word (YK-068, thư viện docx). **In (YK-067)**: nút In trong trình xem; PDF in thẳng bản gốc.
 
+- **Dấu hiệu tệp, trao đổi ở Danh sách (YK-069)**: rê chuột vào biểu tượng ghim để thấy từng tệp, bấm để mở; biểu tượng tin: xám đã đọc, xanh có tin mới, đỏ có nhắc tên.
+
 Deep link kiểm thêm: `/giao-viec?viec=T-007` (panel mở sẵn, Đóng vẫn ở trong app), `/giao-viec?viec=T-007&tab=trao-doi` (mở thẳng tab Trao đổi), `/giao-viec?xem=lich` (Lịch), `/nhan-tin?hoi-thoai=C-07` và `/giao-viec?viec=T-999` ("Không tìm thấy việc T-999").
 
 Danh mục đơn vị trong `src/mock/units.ts` là **tạm** (mã chuẩn đề xuất, Human sẽ chuẩn hoá). Người, việc và tài liệu chỉ trỏ bằng mã đơn vị.

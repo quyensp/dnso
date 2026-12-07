@@ -15,6 +15,7 @@ import { isClosed, progressOf } from '../rules'
 import { dependencyCell, isOverdue, taskFlags, taskUnitName, type DataCtx, type Group, type Row, type TaskSort } from '../selectors'
 import type { TaskUrlState } from '../useTaskUrlState'
 import { DependencyBadge } from './DependencyBadge'
+import { TaskSignals } from './TaskSignals'
 import { COLUMN_LABELS, COLUMN_ORDER, type TaskColumn } from './TaskToolbar'
 
 interface Props {
@@ -128,6 +129,14 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId, sort
       </button>
     ) : null
 
+  // YK-069: dòng đang thu gọn thì gộp cả tệp, trao đổi của việc nhỏ.
+  const under = (row: Row) => (
+    <div className="flex flex-wrap items-center gap-x-2">
+      {toggleBtn(row)}
+      <TaskSignals url={url} tasks={[row.task, ...(isExpanded(row.task.id) ? [] : row.children.map((c) => c.task))]} />
+    </div>
+  )
+
   if (mobile) {
     return (
       <div className="space-y-4 px-3 py-3">
@@ -157,7 +166,7 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId, sort
                     <div className="mt-2">
                       <DependencyBadge lines={dependencyCell(t, ctx)} />
                     </div>
-                    {toggleBtn(row)}
+                    {under(row)}
                   </article>
                 )
               })}
@@ -179,7 +188,7 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId, sort
           <td key={c} className={`px-3 py-2 ${child ? 'pl-8' : ''}`}>
             <p className="font-medium">{child && <span className="mr-1 text-slate-400">↳</span>}{t.name}{t.repeat && !t.repeatNextId && <Repeat size={13} aria-label="Lặp lại" className="ml-1 inline text-indigo-600" />}</p>
             {t.parentId && !child && <p className="text-xs text-slate-500">Việc nhỏ của {t.parentId}{ctx.byId.get(t.parentId) ? ` · ${ctx.byId.get(t.parentId)!.name}` : ''}</p>}
-            {toggleBtn(row)}
+            {under(row)}
           </td>
         )
       case 'owner':
@@ -249,7 +258,7 @@ export function TaskTable({ groups, ctx, columns, url, active, highlightId, sort
                   {...tm.hostProps(t.id)}
                   onClick={(e) => click(t, e)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') open(t)
+                    if (e.key === 'Enter' && e.target === e.currentTarget) open(t)
                     else tm.hostProps(t.id).onKeyDown(e)
                   }}
                   className={`cursor-pointer border-b border-slate-100 ${tm.isSelected(t.id) ? 'bg-indigo-100' : 'bg-white'} align-top hover:bg-indigo-50/50 ${row.muted ? 'opacity-60' : ''} ${highlightId === t.id ? 'row-flash' : ''}`}

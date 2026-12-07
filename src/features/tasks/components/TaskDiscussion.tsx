@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useDispatch, useStore } from '../../../mock/store'
 import type { Message, Task } from '../../../mock/types'
 import { useToast } from '../../../shared/ui/Toast'
@@ -26,6 +27,13 @@ export function TaskDiscussion({
   const dispatch = useDispatch()
   const toast = useToast()
 
+  // YK-069: mở Trao đổi (hoặc có tin mới khi đang mở) thì coi như đã đọc.
+  const thread = messagesOf(messages, task.id)
+  const lastAt = thread[thread.length - 1]?.at
+  useEffect(() => {
+    if (lastAt) dispatch({ type: 'SET_CHAT_READ', taskId: task.id, at: lastAt })
+  }, [dispatch, task.id, lastAt])
+
   const createSubtask = (m: Message) => {
     const id = formatTaskId(nextTaskNum)
     const sub = buildSubtaskFromMessage(task, m, id)
@@ -38,7 +46,7 @@ export function TaskDiscussion({
 
   return (
     <MessageList
-      list={messagesOf(messages, task.id)}
+      list={thread}
       emptyText="Chưa có trao đổi. Gửi tin đầu tiên…"
       sentTick={sentTick}
       onReply={onReply}

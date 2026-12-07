@@ -174,6 +174,7 @@ export function MessageItem({ message: m, showHeader, highlighted, onReply, onJu
       const after = messages.filter((x) => x.convId === conv.id && Date.parse(x.at) >= Date.parse(m.at) && x.authorId !== ME).length
       dispatch({ type: 'SET_CONV_UNREAD', convId: conv.id, unread: Math.max(1, after) })
     }
+    if (m.taskId) dispatch({ type: 'SET_CHAT_READ', taskId: m.taskId, at: new Date(Date.parse(m.at) - 1).toISOString() })
     toast({ title: 'Đã đánh dấu chưa đọc từ tin này' })
   }
   // R-148: cấp đầu ≤ 8, nhóm có vạch ngăn, nguy hiểm cuối cùng; hàng emoji ở đỉnh menu (không phải menu con)

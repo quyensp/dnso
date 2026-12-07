@@ -43,6 +43,8 @@ export interface StoreState {
   meId: string
   /** Số tin chưa đọc theo người xem: personId -> convId -> số (R-134). */
   unreadBy: Record<string, Record<string, number>>
+  /** YK-069: Trao đổi của việc đã đọc đến lúc nào: personId -> taskId -> giờ. */
+  chatRead?: Record<string, Record<string, string>>
   /** Bộ đếm phút của tin mới: giờ tin = DEMO_NOW + số phút (R-80, R-27). */
   nextMinute: number
 }
@@ -70,6 +72,7 @@ export type StoreAction =
   | { type: 'MUTE_TASK_NOTIFS'; taskId: string }
   | { type: 'FORWARD_DOC'; docId: string; from: string; to: { taskId: string } | { convId: string } }
   | { type: 'MARK_VIEWED'; taskId: string; personId: string }
+  | { type: 'SET_CHAT_READ'; taskId: string; at: string }
   | { type: 'OPEN_CONV'; convId: string }
   | { type: 'LINK_MESSAGE_TASK'; messageId: string; taskId: string }
   | { type: 'MARK_NOTIFS_READ'; keys: string[] }
@@ -387,6 +390,8 @@ function reducer(state: StoreState, action: StoreAction): StoreState {
         ),
         nextMinute: state.tasks.some((t) => t.id === action.taskId && !t.viewedBy.some((v) => v.personId === action.personId)) ? state.nextMinute + 1 : state.nextMinute,
       }
+    case 'SET_CHAT_READ':
+      return { ...state, chatRead: { ...state.chatRead, [state.meId]: { ...state.chatRead?.[state.meId], [action.taskId]: action.at } } }
     case 'OPEN_CONV':
       return { ...state, unreadBy: { ...state.unreadBy, [state.meId]: { ...state.unreadBy[state.meId], [action.convId]: 0 } } }
     case 'LINK_MESSAGE_TASK':
